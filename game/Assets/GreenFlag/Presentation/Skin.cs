@@ -21,7 +21,7 @@ namespace GreenFlag.Presentation
             Red = Hex("#e5484d"), Orange = Hex("#f08a24"), ComboBlue = Hex("#36c5ff"), FocusBlue = Hex("#7fd4ff"),
             Card = Hex("#f4f5f8"), CardInk = Hex("#121722"), CardMuted = Hex("#5b6476"), CardChip = Hex("#e3e6ee"), CardChipInk = Hex("#3a4152"),
             OddsHi = Hex("#178a4c"), OddsMid = Hex("#a37800"), OddsLo = Hex("#c62b2b"),
-            Dash = Hex("#161b26"), Dash2 = Hex("#1d2432"), ModLine = Hex("#2c3546"), Bevel = new Color(1, 1, 1, 0.13f),
+            Dash = Hex("#161b26"), Dash2 = Hex("#1d2432"), ModEdge = Hex("#2c3546"), Bevel = new Color(1, 1, 1, 0.13f),
             Lcd = Hex("#0d1a12"), LcdInk = Hex("#a6ff6b"), LcdGhost = new Color(0.65f, 1f, 0.42f, 0.09f),
             Plate = Hex("#e9b52f"), PlateInk = Hex("#1a1300"), PlateShadow = Hex("#6b4d00"), GreenInk = Hex("#04150b");
 
@@ -306,7 +306,7 @@ namespace GreenFlag.Presentation
             Shadow(r, 7 * s, s, 0.35f, 3);
             Grad(r, Dash2, Dash, 7 * s, 0.6f);
             Fill(new Rect(r.x + 6 * s, r.y + 2 * s, r.width - 12 * s, 1), Bevel);
-            var e = edge ?? ModLine;
+            var e = edge ?? ModEdge;
             if (glow) Stroke(new Rect(r.x - 3 * s, r.y - 3 * s, r.width + 6 * s, r.height + 6 * s), A(e, 0.25f), 3 * s, 9 * s);
             Stroke(r, e, 2 * s, 7 * s);
             if (plate != null) PlateTab(r.x + 9 * s, r.y - 8 * s, plate, icon, s);
@@ -369,7 +369,7 @@ namespace GreenFlag.Presentation
                 case B.ChipOn: bg = tint.HasValue ? A(tint.Value, 0.3f) : Ink; edge = tint ?? Ink; ink = tint.HasValue ? Ink : Bg; break;
                 case B.Ghost: bg = new Color(0, 0, 0, 0); edge = LineC; ink = Muted; break;
                 case B.Danger: bg = A(Red, 0.18f); edge = Red; ink = Ink; break;
-                case B.Dash: bg = Hex("#111725"); edge = ModLine; ink = Ink; break;
+                case B.Dash: bg = Hex("#111725"); edge = ModEdge; ink = Ink; break;
                 default: bg = Panel3; edge = LineC; ink = Ink; break;
             }
             if (!enabled) { bg = A(bg, 0.45f); edge = A(edge, 0.5f); ink = A(ink, 0.45f); }

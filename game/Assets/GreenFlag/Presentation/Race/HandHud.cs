@@ -555,7 +555,7 @@ namespace GreenFlag.Presentation
             var heat = new Rect(rx, mom.yMax + 14 * s, rw, mh);
 
             // CAR: a top-down car in the condition colours, tires at the corners
-            var carEdge = d.CarThreat is Threat ct ? Threatened(ct, ModLine, clock) : ModLine;
+            var carEdge = d.CarThreat is Threat ct ? Threatened(ct, ModEdge, clock) : ModEdge;
             Module(car, s, d.Kart ? "Kart" : "Car", "car", carEdge, d.CarThreat != null);
             var tc = C(CardStyle.Condition(d.Tires)); var bc = C(CardStyle.Condition(d.Body));
             if (d.Tires < 20 && Mathf.Repeat((float)clock, 0.6f) < 0.3f) tc = A(tc, 0.4f);
@@ -588,7 +588,7 @@ namespace GreenFlag.Presentation
             Text(new Rect(leg.x, leg.yMax + 1 * s, leg.width, 12 * s), "100%", F.Mono, 9 * s, Muted, TextAnchor.MiddleRight);
 
             // POSITION: the LCD, expected and the gap ahead / behind
-            var pe = d.PosThreat is Threat ptt ? Threatened(ptt, ModLine, clock) : ModLine;
+            var pe = d.PosThreat is Threat ptt ? Threatened(ptt, ModEdge, clock) : ModEdge;
             Module(pos, s, "Position", "pos", pe, d.PosThreat != null);
             var lcd = new Rect(pos.x + 10 * s, pos.y + 14 * s, pos.width * 0.52f, pos.height - 24 * s);
             LcdBox(lcd, "P" + d.Pos, 46 * s, s, d.Pos <= d.Expected ? LcdInk : Ink, TextAnchor.MiddleLeft, "P88");
@@ -610,7 +610,7 @@ namespace GreenFlag.Presentation
         {
             float s = sc;
             double clock = view.Desk.Clock;
-            var edge = threat is Threat t ? Threatened(t, ModLine, clock) : full ? on : ModLine;
+            var edge = threat is Threat t ? Threatened(t, ModEdge, clock) : full ? on : ModEdge;
             Module(r, s, label, icon, edge, threat != null || full);
             Text(new Rect(r.x + 12 * s, r.y + 12 * s, r.width * 0.6f, 20 * s), state, F.Display, 12 * s, threat is Threat tt ? (tt.Red ? Hex("#ff7b7f") : Amber) : Muted);
             if (threat is Threat t3) Text(new Rect(r.x + 50 * s, r.y + 12 * s, r.width - 90 * s, 20 * s), t3.Tag, F.Display, 11 * s, t3.Red ? Hex("#ff7b7f") : Amber);

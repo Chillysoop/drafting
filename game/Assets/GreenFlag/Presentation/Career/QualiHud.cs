@@ -59,7 +59,7 @@ namespace GreenFlag.Presentation
             float by = map.yMax + 46 * s, bw = Mathf.Min(W - 2 * pad, 900 * s), bx = (W - bw) / 2, bh = 46 * s;
             var bar = new Rect(bx, by, bw, bh);
             Fill(bar, Hex("#111725"), 6 * s);
-            Stroke(bar, ModLine, 2 * s, 6 * s);
+            Stroke(bar, ModEdge, 2 * s, 6 * s);
             var cur = run.Current;
             if (cur != null)
             {

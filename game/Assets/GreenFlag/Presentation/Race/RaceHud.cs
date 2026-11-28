@@ -165,10 +165,10 @@ namespace GreenFlag.Presentation
             };
             if (cards) keys.Add(("Autoplay", "A", () => view.Autoplay = !view.Autoplay, view.Autoplay, true));
             if (!view.InCareer) keys.Add(("Track: " + Pylon.ShortName(d.Race.Track), "T", () => view.NextTrack(1), false, true));
-            keys.Add(("Look: " + view.Look.Name + (view.Look.Finished ? "" : "*"), "L", view.NextLook, false, true));
-            if (view.InCareer) keys.Add(("Rewards", "Enter", view.FinishOrRestart, d.Race.Done, d.Race.Done));
+            keys.Add(("Look: " + view.Look.Name + (view.Look.Finished ? "" : "*"), "L", () => view.NextLook(), false, true));
+            if (view.InCareer) keys.Add(("Rewards", "Enter", () => view.FinishOrRestart(), d.Race.Done, d.Race.Done));
             else keys.Add(("New race", "R", () => view.Restart(true), false, true));
-            keys.Add(("Skip to flag", "F", d.Finish, false, true));
+            keys.Add(("Skip to flag", "F", () => d.Finish(), false, true));
 
             float total = 0;
             var widths = new float[keys.Count];
@@ -181,7 +181,7 @@ namespace GreenFlag.Presentation
                 bool hover = k.enabled && Hover(r);
                 Shadow(r, 4 * s, s, 0.3f, 2);
                 Fill(r, k.on ? Ink : hover ? Hex("#1b2333") : Hex("#111725", 0.95f), 4 * s);
-                Stroke(r, k.on ? Ink : hover ? Accent : ModLine, Mathf.Max(1, 1.5f * s), 4 * s);
+                Stroke(r, k.on ? Ink : hover ? Accent : ModEdge, Mathf.Max(1, 1.5f * s), 4 * s);
                 var ink = k.on ? Bg : k.enabled ? Ink : A(Ink, 0.4f);
                 Text(new Rect(r.x, r.y + 4 * s, r.width, 20 * s), k.label, F.DisplayBold, 14 * s, ink, TextAnchor.MiddleCenter);
                 Text(new Rect(r.x, r.y + 22 * s, r.width, 14 * s), k.key, F.Mono, 10 * s, k.on ? A(Bg, 0.7f) : Muted, TextAnchor.MiddleCenter);
