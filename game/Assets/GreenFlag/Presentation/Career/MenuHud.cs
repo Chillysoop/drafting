@@ -1,130 +1,135 @@
 using GreenFlag.View;
 using UnityEngine;
+using static GreenFlag.Presentation.Skin;
 
 namespace GreenFlag.Presentation
 {
     /// <summary>
-    /// Draws a CareerMenu page in immediate-mode GUI (step 34), in the race HUD's plain dark style until the art pass (step
-    /// 45): the header with your bank, the sections in two columns on a wide screen (one on a narrow or Switch-sized one), and
-    /// the action bar along the bottom. Cards carry their family colour; the focused control gets an amber ring when the
-    /// controller or the arrow keys are in use.
+    /// Draws a CareerMenu page in immediate-mode GUI (step 34), in the browser slice's look (Skin): a centred column on the
+    /// slice's dark background, the mono eyebrow, the big condensed title with your bank, the sections as rounded panels in
+    /// two columns on a wide screen (one on a narrow or Switch-sized one), list rows as the slice's dark row buttons with a
+    /// family-colour edge, and the action bar along the bottom with the green primary button. The focused control gets an
+    /// amber ring when the controller or the arrow keys are in use.
     /// </summary>
     public sealed class MenuHud
     {
         readonly CareerFlow flow;
-        GUIStyle eyebrow, title, sub, h3, text, small, row, rowR, btn, btnOn, money, card;
         float scale = -1;
         Vector2 scroll;
         Rect focusRect;
         bool focusSeen;
 
-        static readonly Color Bg = new Color(0.035f, 0.05f, 0.094f), Panel = new Color(1, 1, 1, 0.05f), Line = new Color(1, 1, 1, 0.12f);
-        static readonly Color Ink = new Color(0.93f, 0.95f, 0.98f), Dim = new Color(0.55f, 0.58f, 0.65f), Amber = new Color(0.91f, 0.71f, 0.18f), Green = new Color(0.18f, 0.7f, 0.42f);
-
         public MenuHud(CareerFlow flow) { this.flow = flow; }
 
-        void Styles()
-        {
-            float s = Mathf.Clamp(Screen.height / 1080f, 0.6f, 2f);
-            if (Mathf.Approximately(s, scale)) return;
-            scale = s;
-            int F(float px) => Mathf.RoundToInt(px * s);
-            text = new GUIStyle(GUI.skin.label) { fontSize = F(16), wordWrap = true, richText = false };
-            text.normal.textColor = Ink;
-            small = new GUIStyle(text) { fontSize = F(13) }; small.normal.textColor = Dim;
-            eyebrow = new GUIStyle(small) { fontSize = F(13), fontStyle = FontStyle.Bold };
-            eyebrow.normal.textColor = Amber;
-            title = new GUIStyle(text) { fontSize = F(40), fontStyle = FontStyle.Bold, wordWrap = false };
-            sub = new GUIStyle(text) { fontSize = F(15) }; sub.normal.textColor = Dim;
-            h3 = new GUIStyle(text) { fontSize = F(18), fontStyle = FontStyle.Bold };
-            row = new GUIStyle(text) { fontSize = F(15), wordWrap = true };
-            rowR = new GUIStyle(row) { alignment = TextAnchor.UpperRight, wordWrap = false, fontStyle = FontStyle.Bold };
-            btn = new GUIStyle(GUI.skin.button) { fontSize = F(15), wordWrap = true, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(F(10), F(10), F(6), F(6)) };
-            btnOn = new GUIStyle(btn) { fontStyle = FontStyle.Bold };
-            btnOn.normal.textColor = btnOn.hover.textColor = Green;
-            money = new GUIStyle(text) { fontSize = F(28), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight, wordWrap = false };
-            money.normal.textColor = Green;
-            card = new GUIStyle(btn) { alignment = TextAnchor.UpperLeft };
-        }
-
-        static void Fill(Rect r, Color c)
-        {
-            var old = GUI.color; GUI.color = c;
-            GUI.DrawTexture(r, Texture2D.whiteTexture);
-            GUI.color = old;
-        }
-
-        static void Frame(Rect r, Color c, float w)
-        {
-            Fill(new Rect(r.x, r.y, r.width, w), c); Fill(new Rect(r.x, r.yMax - w, r.width, w), c);
-            Fill(new Rect(r.x, r.y, w, r.height), c); Fill(new Rect(r.xMax - w, r.y, w, r.height), c);
-        }
+        // text sizes at 1080p
+        const float TextPx = 15, SmallPx = 13, RowPx = 15, BtnPx = 15, H3Px = 19;
 
         public void Draw()
         {
-            Styles();
+            scale = Mathf.Clamp(Screen.height / 1080f, 0.6f, 2f);
             var m = flow.Menu;
             var e = Event.current;
             if (e.type == EventType.KeyDown) Keys(e);
             if (e.type == EventType.MouseMove || e.type == EventType.MouseDown) flow.PadActive = false;
             var page = m.Page();
             if (flow.PadActive) flow.Focus.Current(page);
-            float s = scale, pad = 24 * s, W = Screen.width, H = Screen.height;
+            float s = scale, W = Screen.width, H = Screen.height;
             Fill(new Rect(0, 0, W, H), Bg);
+            // a faint green glow at the top, as the slice's body background
+            Grad(new Rect(0, 0, W, 260 * s), Hex("#2fb36a", 0.05f), new Color(0, 0, 0, 0));
+
+            // the column: the slice's pages are 1080 px wide, centred
+            float colW = Mathf.Min(W - 48 * s, 1080 * s), L = (W - colW) / 2;
 
             // header
-            float y = pad;
-            GUI.Label(new Rect(pad, y, W - 2 * pad, 20 * s), page.Eyebrow ?? "", eyebrow); y += 22 * s;
-            var ts = new GUIStyle(title); if (page.TitleColor is Rgb tc) ts.normal.textColor = Kit.C(tc);
-            GUI.Label(new Rect(pad, y, W - 2 * pad - 260 * s, 48 * s), page.Title ?? "", ts);
-            if (page.Money != null) GUI.Label(new Rect(W - pad - 260 * s, y, 260 * s, 48 * s), page.Money, money);
-            y += 50 * s;
-            if (!string.IsNullOrEmpty(page.Sub)) { float h = sub.CalcHeight(new GUIContent(page.Sub), W - 2 * pad); GUI.Label(new Rect(pad, y, W - 2 * pad, h), page.Sub, sub); y += h + 4 * s; }
+            float y = 26 * s;
+            Text(new Rect(L, y, colW, 18 * s), (page.Eyebrow ?? "").ToUpperInvariant(), F.Mono, 12 * s, Muted);
+            y += 20 * s;
+            float moneyW = page.Money != null ? Width(page.Money, F.Display, 30 * s) + 10 * s : 0;
+            bool titlePage = page.Screen == CareerScreen.Title;
+            float tpx = titlePage ? 76 * s : 34 * s, th = titlePage ? 82 * s : 44 * s;
+            var tc = page.TitleColor is Rgb tcol ? Kit.C(tcol) : Ink;
+            string title = page.Title ?? "";
+            if (titlePage && title.LastIndexOf(' ') > 0)
+            {
+                // GREEN FLAG DECK: the last word in green
+                int k = title.LastIndexOf(' ');
+                string a = title.Substring(0, k + 1), b = title.Substring(k + 1);
+                float aw = Width(a, F.Display, tpx);
+                Text(new Rect(L, y, aw + 4 * s, th), a, F.Display, tpx, tc);
+                Text(new Rect(L + aw, y, colW - aw, th), b, F.Display, tpx, Green);
+            }
+            else Text(new Rect(L, y, colW - moneyW, th), title, F.Display, tpx, tc);
+            if (page.Money != null) Text(new Rect(L + colW - moneyW, y, moneyW, th), page.Money, F.Display, 30 * s, Amber, TextAnchor.MiddleRight);
+            y += th + 2 * s;
+            if (!string.IsNullOrEmpty(page.Sub))
+            {
+                float sw = titlePage ? Mathf.Min(colW, 620 * s) : colW;
+                float h = Height(page.Sub, F.Body, (titlePage ? 15 : 13) * s, sw);
+                Text(new Rect(L, y, sw, h), page.Sub, F.Body, (titlePage ? 15 : 13) * s, Muted, TextAnchor.UpperLeft, true);
+                y += h + 10 * s;
+            }
             if (!string.IsNullOrEmpty(page.Notice))
             {
-                var ns = new GUIStyle(text); ns.normal.textColor = Amber;
-                float h = ns.CalcHeight(new GUIContent(page.Notice), W - 2 * pad - 20 * s) + 12 * s;
-                Fill(new Rect(pad, y, W - 2 * pad, h), new Color(0.91f, 0.71f, 0.18f, 0.12f));
-                GUI.Label(new Rect(pad + 10 * s, y + 6 * s, W - 2 * pad - 20 * s, h), page.Notice, ns);
-                y += h + 6 * s;
+                float h = Height(page.Notice, F.BodyBold, TextPx * s, colW - 40 * s) + 16 * s;
+                var nr = new Rect(L, y, colW, h);
+                Fill(nr, Hex("#e9b52f", 0.1f), 6 * s);
+                Stroke(nr, Hex("#e9b52f", 0.5f), 1, 6 * s);
+                Fill(new Rect(nr.x, nr.y, 4 * s, nr.height), Amber, 2 * s);
+                Text(new Rect(L + 16 * s, y + 8 * s, colW - 32 * s, h - 16 * s), page.Notice, F.BodyBold, TextPx * s, Amber, TextAnchor.UpperLeft, true);
+                y += h + 10 * s;
             }
 
             // the action bar
-            float barH = 64 * s, barY = H - barH;
-            Fill(new Rect(0, barY, W, barH), new Color(0, 0, 0, 0.35f));
-            float bx = pad;
+            float barH = 72 * s, barY = H - barH;
+            Fill(new Rect(0, barY, W, barH), Hex("#070a12", 0.96f));
+            Fill(new Rect(0, barY, W, 1), LineC);
+            float bx = L;
             foreach (var a in page.Actions)
             {
-                var bs = new GUIStyle(btn) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt((a.Primary ? 18 : 15) * s), fontStyle = a.Primary ? FontStyle.Bold : FontStyle.Normal };
-                float bw = Mathf.Max(160 * s, bs.CalcSize(new GUIContent(a.Label)).x + 30 * s);
-                var r = new Rect(bx, barY + 10 * s, bw, barH - 20 * s);
-                GUI.enabled = a.Pressable;
-                if (a.Primary && a.Pressable) Fill(r, new Color(0.18f, 0.7f, 0.42f, 0.35f));
-                if (GUI.Button(r, a.Label, bs)) flow.Click(a.Id);
-                GUI.enabled = true;
-                if (flow.PadActive && a.Id == flow.Focus.Id) Frame(r, Amber, 3 * s);
-                bx += bw + 12 * s;
-                if (!a.Pressable && !string.IsNullOrEmpty(a.Note)) { var ns = new GUIStyle(small); ns.normal.textColor = Amber; var nw = Mathf.Min(420 * s, W - bx - pad); GUI.Label(new Rect(bx, barY + 10 * s, nw, barH - 20 * s), a.Note, ns); bx += nw; }
+                float px = (a.Primary ? 20 : 15) * s;
+                float bw = Mathf.Max(150 * s, Width(a.Label, F.DisplayBold, px) + 36 * s);
+                var r = new Rect(bx, barY + 14 * s, bw, barH - 28 * s);
+                if (Button(r, a.Label, s, a.Primary ? B.Primary : B.Normal, a.Pressable, null, null, px)) flow.Click(a.Id);
+                if (flow.PadActive && a.Id == flow.Focus.Id) Ring(r, s);
+                bx += bw + 10 * s;
+                if (!a.Pressable && !string.IsNullOrEmpty(a.Note))
+                {
+                    var nw = Mathf.Min(420 * s, L + colW - bx);
+                    Text(new Rect(bx, barY + 10 * s, nw, barH - 20 * s), a.Note, F.Body, SmallPx * s, Amber, TextAnchor.MiddleLeft, true);
+                    bx += nw;
+                }
             }
-            var hint = new GUIStyle(small) { alignment = TextAnchor.MiddleRight, wordWrap = false };
             string keys = flow.PadActive ? $"{PadGlyphs.Of(flow.PadStyle, PadButton.Confirm)} press · {PadGlyphs.Of(flow.PadStyle, PadButton.Back)} back · d-pad move" : "Arrows move · Enter press · Esc back";
-            GUI.Label(new Rect(bx, barY, W - bx - pad, barH), keys, hint);
+            Text(new Rect(bx, barY, Mathf.Max(0, L + colW - bx), barH), keys, F.Mono, 11 * s, Muted, TextAnchor.MiddleRight);
 
             // sections
-            bool two = W >= 1100 * s;
-            float colGap = 18 * s, cw = two ? (W - 2 * pad - colGap) / 2 : W - 2 * pad;
+            bool two = colW >= 900 * s;
+            float colGap = 20 * s, cw = two ? (colW - colGap) / 2 : colW;
             var view = new Rect(0, y, W, barY - y - 6 * s);
             focusSeen = false;
-            scroll = GUI.BeginScrollView(view, scroll, new Rect(0, 0, W - 20 * s, Mathf.Max(view.height, Height(page, cw, two, s))));
+            scroll = GUI.BeginScrollView(view, scroll, new Rect(0, 0, W - 20 * s, Mathf.Max(view.height, PageHeight(page, cw, two, s))), GUIStyle.none, GUIStyle.none);
             float[] cy = { 0, 0 };
             foreach (var sec in page.Sections)
             {
                 int col = two ? sec.Column : 0;
-                float x = pad + col * (cw + colGap);
-                cy[col] += DrawSection(sec, x, cy[col], cw, s) + 14 * s;
+                float x = L + col * (cw + colGap);
+                cy[col] += DrawSection(sec, x, cy[col], cw, s) + 18 * s;
                 if (!two) cy[1] = cy[0];
             }
             GUI.EndScrollView();
+            // a thin scroll hint on the right when the page is longer than the screen
+            float full = PageHeight(page, cw, two, s);
+            if (full > view.height + 1)
+            {
+                float k = view.height / full, ty = view.y + scroll.y / full * view.height;
+                Fill(new Rect(L + colW + 10 * s, ty, 4 * s, view.height * k), A(Muted, 0.4f), 2 * s);
+            }
+            if (e.type == EventType.ScrollWheel && view.Contains(e.mousePosition))
+            {
+                scroll.y = Mathf.Clamp(scroll.y + e.delta.y * 30 * s, 0, Mathf.Max(0, full - view.height));
+                e.Use();
+            }
             // keep the focused control on screen
             if (flow.PadActive && focusSeen && e.type == EventType.Repaint)
             {
@@ -133,10 +138,12 @@ namespace GreenFlag.Presentation
             }
         }
 
-        float Height(MenuPage p, float cw, bool two, float s)
+        static void Ring(Rect r, float s) => Stroke(new Rect(r.x - 3 * s, r.y - 3 * s, r.width + 6 * s, r.height + 6 * s), Amber, 3 * s, 7 * s);
+
+        float PageHeight(MenuPage p, float cw, bool two, float s)
         {
             float[] h = { 0, 0 };
-            foreach (var sec in p.Sections) { int col = two ? sec.Column : 0; h[col] += SectionHeight(sec, cw, s) + 14 * s; }
+            foreach (var sec in p.Sections) { int col = two ? sec.Column : 0; h[col] += SectionHeight(sec, cw, s) + 18 * s; }
             return Mathf.Max(h[0], h[1]) + 20 * s;
         }
 
@@ -144,42 +151,79 @@ namespace GreenFlag.Presentation
         {
             switch (i.Kind)
             {
-                case MenuKind.Text: return text.CalcHeight(new GUIContent(i.Label), w) + 4 * s;
-                case MenuKind.Row: return Mathf.Max(row.CalcHeight(new GUIContent(i.Label), w * 0.62f), rowR.CalcHeight(new GUIContent(i.Value ?? ""), w * 0.38f)) + 4 * s;
+                case MenuKind.Text: return Height(i.Label, F.Body, TextPx * s, w) + 4 * s;
+                case MenuKind.Row: return Mathf.Max(Height(i.Label, F.Body, RowPx * s, w * 0.62f), 20 * s) + 8 * s;
                 case MenuKind.Card:
                 case MenuKind.Part:
-                    return 30 * s + (string.IsNullOrEmpty(i.Note) ? 0 : small.CalcHeight(new GUIContent(i.Note), w - 70 * s)) + 10 * s;
+                    return 32 * s + (string.IsNullOrEmpty(i.Note) ? 0 : Height(i.Note, F.Body, 12 * s, w - 40 * s - (i.AltId != null ? 52 * s : 0))) + 10 * s;
+                case MenuKind.Chip:
+                    return 36 * s;
                 default:
-                    return Mathf.Max(34 * s, btn.CalcHeight(new GUIContent(Label(i)), w)) + (string.IsNullOrEmpty(i.Note) || i.Kind == MenuKind.Chip ? 0 : small.CalcHeight(new GUIContent(i.Note), w) + 2 * s) + 4 * s;
+                    return ButtonH(i, w, s) + (string.IsNullOrEmpty(i.Note) ? 0 : Height(i.Note, F.Body, 12 * s, w) + 4 * s) + 2 * s;
             }
+        }
+
+        float ButtonH(MenuItem i, float w, float s)
+        {
+            float vw = i.Value != null ? Width(i.Value, F.MonoMed, 13 * s) + 16 * s : 0;
+            return Mathf.Max(40 * s, Height(i.Label, F.BodyBold, BtnPx * s, w - 28 * s - vw) + 18 * s);
         }
 
         float SectionHeight(MenuSection sec, float w, float s)
         {
-            float iw = w - 24 * s, h = 12 * s + 26 * s;
-            if (!string.IsNullOrEmpty(sec.Note)) h += small.CalcHeight(new GUIContent(sec.Note), iw) + 6 * s;
-            foreach (var i in sec.Items) h += ItemHeight(i, iw, s) + 4 * s;
-            return h + 8 * s;
+            float iw = w - 32 * s, h = 16 * s + 30 * s;
+            if (!string.IsNullOrEmpty(sec.Note)) h += Height(sec.Note, F.Body, SmallPx * s, iw) + 8 * s;
+            float chipX = 0; bool chipRow = false;
+            foreach (var i in sec.Items)
+            {
+                if (i.Kind == MenuKind.Chip)
+                {
+                    float cw = ChipW(i, s);
+                    if (!chipRow || chipX + cw > iw) { h += 36 * s + 6 * s; chipX = 0; chipRow = true; }
+                    chipX += cw + 8 * s;
+                    continue;
+                }
+                chipRow = false;
+                h += ItemHeight(i, iw, s) + 6 * s;
+            }
+            return h + 10 * s;
         }
-
-        static string Label(MenuItem i) => i.Value != null ? $"{i.Label}   {i.Value}" : i.Label;
 
         float DrawSection(MenuSection sec, float x, float y, float w, float s)
         {
             float h = SectionHeight(sec, w, s);
             var box = new Rect(x, y, w, h);
-            Fill(box, Panel);
-            Frame(box, sec.Border is Rgb b ? Kit.C(b) : Line, 1.5f * s);
-            float ix = x + 12 * s, iw = w - 24 * s, iy = y + 10 * s;
-            GUI.Label(new Rect(ix, iy, iw, 24 * s), sec.Title, h3); iy += 26 * s;
-            if (!string.IsNullOrEmpty(sec.Note)) { float nh = small.CalcHeight(new GUIContent(sec.Note), iw); GUI.Label(new Rect(ix, iy, iw, nh), sec.Note, small); iy += nh + 6 * s; }
+            PanelBox(box, s, sec.Border is Rgb b ? Kit.C(b) : (Color?)null);
+            float ix = x + 16 * s, iw = w - 32 * s, iy = y + 14 * s;
+            Text(new Rect(ix, iy, iw, 26 * s), sec.Title, F.Display, H3Px * s, Ink); iy += 30 * s;
+            if (!string.IsNullOrEmpty(sec.Note)) { float nh = Height(sec.Note, F.Body, SmallPx * s, iw); Text(new Rect(ix, iy, iw, nh), sec.Note, F.Body, SmallPx * s, Muted, TextAnchor.UpperLeft, true); iy += nh + 8 * s; }
+            // chips sit in a row; everything else stacks
+            float chipX = ix, chipY = -1;
             foreach (var i in sec.Items)
             {
                 float ih = ItemHeight(i, iw, s);
+                if (i.Kind == MenuKind.Chip)
+                {
+                    float cw = ChipW(i, s);
+                    if (chipY < 0 || chipX + cw > ix + iw) { if (chipY >= 0) iy += 36 * s + 6 * s; chipX = ix; chipY = iy; }
+                    DrawChip(i, new Rect(chipX, chipY, cw, 32 * s), s);
+                    chipX += cw + 8 * s;
+                    continue;
+                }
+                if (chipY >= 0) { iy += 36 * s + 6 * s; chipY = -1; }
                 DrawItem(i, new Rect(ix, iy, iw, ih), s);
-                iy += ih + 4 * s;
+                iy += ih + 6 * s;
             }
             return h;
+        }
+
+        static float ChipW(MenuItem i, float s) => Width(i.Label, F.DisplayBold, 13 * s) + 28 * s;
+
+        void DrawChip(MenuItem i, Rect r, float s)
+        {
+            Color? c = i.Color is Rgb rgb ? Kit.C(rgb) : (Color?)null;
+            if (Button(r, i.Label, s, i.On ? B.ChipOn : B.Chip, i.Pressable, null, i.On ? c : null, 13 * s)) flow.Click(i.Id);
+            Focus(i, r, s);
         }
 
         void DrawItem(MenuItem i, Rect r, float s)
@@ -188,55 +232,65 @@ namespace GreenFlag.Presentation
             switch (i.Kind)
             {
                 case MenuKind.Text:
-                {
-                    var st = new GUIStyle(text); if (c.HasValue) st.normal.textColor = c.Value;
-                    GUI.Label(r, i.Label, st);
+                    Text(r, i.Label, F.Body, TextPx * s, c ?? Ink, TextAnchor.UpperLeft, true);
                     return;
-                }
                 case MenuKind.Row:
                 {
-                    var l = new GUIStyle(row); var v = new GUIStyle(rowR);
-                    if (c.HasValue) { l.normal.textColor = c.Value; v.normal.textColor = c.Value; }
-                    GUI.Label(new Rect(r.x, r.y, r.width * 0.62f, r.height), i.Label, l);
-                    GUI.Label(new Rect(r.x + r.width * 0.62f, r.y, r.width * 0.38f, r.height), i.Value ?? "", v);
-                    Fill(new Rect(r.x, r.yMax - 1, r.width, 1), Line);
+                    Text(new Rect(r.x, r.y + 2 * s, r.width * 0.62f, r.height - 8 * s), i.Label, F.Body, RowPx * s, c ?? Ink, TextAnchor.UpperLeft, true);
+                    Text(new Rect(r.x + r.width * 0.62f, r.y + 2 * s, r.width * 0.38f, 20 * s), i.Value ?? "", F.MonoMed, RowPx * s, c ?? Ink, TextAnchor.UpperRight);
+                    Fill(new Rect(r.x, r.yMax - 1, r.width, 1), new Color(1, 1, 1, 0.06f));
                     return;
                 }
                 case MenuKind.Card:
                 case MenuKind.Part:
                 {
+                    // the slice's row buttons (rivals, cards, parts): dark, a colour edge on the left, name, value, note
                     bool alt = i.AltId != null;
                     var main = new Rect(r.x, r.y, r.width - (alt ? 52 * s : 0), r.height);
-                    if (i.On) Fill(main, new Color(0.18f, 0.7f, 0.42f, 0.16f));
-                    GUI.enabled = i.Pressable;
-                    if (GUI.Button(main, GUIContent.none, card) && i.Id != null) flow.Click(i.Id);
-                    GUI.enabled = true;
-                    Fill(new Rect(main.x, main.y, 5 * s, main.height), c ?? (i.Kind == MenuKind.Part ? Amber : Dim));
-                    var nm = new GUIStyle(text) { fontStyle = FontStyle.Bold, wordWrap = false };
-                    if (i.Id != null && !i.Enabled) nm.normal.textColor = Dim;
-                    GUI.Label(new Rect(main.x + 14 * s, main.y + 4 * s, main.width * 0.6f, 24 * s), (i.Id != null && i.Kind == MenuKind.Card && i.AltId != null ? "+ " : "") + i.Label, nm);
-                    var vs = new GUIStyle(small) { alignment = TextAnchor.UpperRight, wordWrap = false };
-                    GUI.Label(new Rect(main.x + main.width * 0.4f, main.y + 6 * s, main.width * 0.6f - 10 * s, 22 * s), i.Value ?? "", vs);
-                    if (!string.IsNullOrEmpty(i.Note)) GUI.Label(new Rect(main.x + 14 * s, main.y + 30 * s, main.width - 24 * s, main.height - 34 * s), i.Note, small);
-                    if (alt)
-                    {
-                        GUI.enabled = i.AltEnabled;
-                        if (GUI.Button(new Rect(r.xMax - 46 * s, r.y, 46 * s, r.height), i.AltLabel ?? "−", new GUIStyle(btn) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(22 * s) })) flow.Click(i.AltId);
-                        GUI.enabled = true;
-                    }
+                    bool hover = i.Pressable && Hover(main);
+                    Fill(main, i.On ? Hex("#2fb36a", 0.14f) : hover ? Hex("#202c4d") : Panel3, 4 * s);
+                    Stroke(main, i.On ? Green : hover ? A(Accent, 0.6f) : LineC, 1, 4 * s);
+                    Fill(new Rect(main.x + 8 * s, main.y + 8 * s, 4 * s, main.height - 16 * s), c ?? (i.Kind == MenuKind.Part ? Amber : Muted), 1 * s);
+                    bool dim = i.Id != null && !i.Enabled;
+                    string name = (i.Id != null && i.Kind == MenuKind.Card && alt ? "+ " : "") + i.Label;
+                    float vw = Width(i.Value ?? "", F.Mono, 12 * s);
+                    Text(new Rect(main.x + 22 * s, main.y + 6 * s, main.width - 36 * s - vw, 22 * s), name, F.BodyBold, RowPx * s, dim ? Muted : Ink);
+                    Text(new Rect(main.xMax - 10 * s - vw, main.y + 7 * s, vw, 20 * s), i.Value ?? "", F.Mono, 12 * s, Muted, TextAnchor.MiddleRight);
+                    if (!string.IsNullOrEmpty(i.Note)) Text(new Rect(main.x + 22 * s, main.y + 30 * s, main.width - 32 * s, main.height - 34 * s), i.Note, F.Body, 12 * s, Muted, TextAnchor.UpperLeft, true);
+                    var was = GUI.enabled; GUI.enabled = was && i.Pressable;
+                    if (GUI.Button(main, GUIContent.none, GUIStyle.none) && i.Id != null) flow.Click(i.Id);
+                    GUI.enabled = was;
+                    if (alt && Button(new Rect(r.xMax - 46 * s, r.y, 46 * s, r.height), i.AltLabel ?? "−", s, B.Normal, i.AltEnabled, null, null, 22 * s)) flow.Click(i.AltId);
                     Focus(i, main, s);
                     return;
                 }
                 default:
                 {
-                    float bh = Mathf.Max(34 * s, btn.CalcHeight(new GUIContent(Label(i)), r.width));
+                    float bh = ButtonH(i, r.width, s);
                     var br = new Rect(r.x, r.y, r.width, bh);
-                    var st = new GUIStyle(i.On ? btnOn : btn); if (c.HasValue && !i.On) st.normal.textColor = c.Value;
-                    if (i.Primary) st.fontStyle = FontStyle.Bold;
-                    GUI.enabled = i.Pressable;
-                    if (GUI.Button(br, (i.On ? "● " : "") + Label(i), st)) flow.Click(i.Id);
-                    GUI.enabled = true;
-                    if (!string.IsNullOrEmpty(i.Note) && i.Kind != MenuKind.Chip) GUI.Label(new Rect(r.x, r.y + bh + 2 * s, r.width, r.height - bh), i.Note, small);
+                    bool hover = i.Pressable && Hover(br);
+                    if (i.Primary)
+                    {
+                        if (Button(br, i.Label + (i.Value != null ? "  ·  " + i.Value : ""), s, B.Primary, i.Pressable, null, null, 18 * s)) flow.Click(i.Id);
+                    }
+                    else
+                    {
+                        // a list button: the slice's dark row with the label left and the value right
+                        Color fill = i.On ? Hex("#2fb36a", 0.16f) : hover ? Hex("#202c4d") : Panel3;
+                        if (!i.Pressable) fill = A(fill, 0.55f);
+                        Fill(br, fill, 4 * s);
+                        Stroke(br, i.On ? Green : hover ? A(Accent, 0.6f) : LineC, i.On ? 1.5f * s : 1, 4 * s);
+                        float vw = i.Value != null ? Width(i.Value, F.MonoMed, 13 * s) + 16 * s : 0;
+                        var ink = !i.Pressable && i.Id != null ? Muted : i.On ? Hex("#7ee2a8") : c ?? Ink;
+                        float lx = br.x + 14 * s;
+                        if (i.On) { Fill(new Rect(lx, br.center.y - 4 * s, 8 * s, 8 * s), Green, 4 * s); lx += 16 * s; }
+                        Text(new Rect(lx, br.y, br.xMax - 14 * s - vw - lx, bh), i.Label, F.BodyBold, BtnPx * s, ink, TextAnchor.MiddleLeft, true);
+                        if (i.Value != null) Text(new Rect(br.xMax - 10 * s - vw, br.y, vw, bh), i.Value, F.MonoMed, 13 * s, i.On ? Hex("#7ee2a8") : Muted, TextAnchor.MiddleRight);
+                        var was = GUI.enabled; GUI.enabled = was && i.Pressable;
+                        if (GUI.Button(br, GUIContent.none, GUIStyle.none)) flow.Click(i.Id);
+                        GUI.enabled = was;
+                    }
+                    if (!string.IsNullOrEmpty(i.Note)) Text(new Rect(r.x + 2 * s, r.y + bh + 4 * s, r.width - 4 * s, r.height - bh), i.Note, F.Body, 12 * s, Muted, TextAnchor.UpperLeft, true);
                     Focus(i, br, s);
                     return;
                 }
@@ -246,7 +300,7 @@ namespace GreenFlag.Presentation
         void Focus(MenuItem i, Rect r, float s)
         {
             if (!flow.PadActive || i.Id == null || i.Id != flow.Focus.Id) return;
-            Frame(r, Amber, 3 * s);
+            Ring(r, s);
             focusRect = r; focusSeen = true;
         }
 

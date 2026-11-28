@@ -50,8 +50,9 @@ namespace GreenFlag.View
             S = Math.Max(0.6, Math.Min(2, h / 1080));
             double s = S, m = 16 * s, side = 300 * s;
 
-            Dash = new Box(m, h - m - 250 * s, side, 250 * s);
-            Gauge = new Box(w - m - side, h - m - 250 * s, side, 250 * s);
+            // the corner modules are as tall as the slice's dash (car, position, Momentum, Heat on the left; the odds gauge right)
+            Dash = new Box(m, h - m - 290 * s, side, 290 * s);
+            Gauge = new Box(w - m - side, h - m - 290 * s, side, 290 * s);
             PlayButton = new Box(Gauge.X + 12 * s, Gauge.Bottom - 50 * s, Gauge.W - 24 * s, 38 * s);
             Clock = new Box(Gauge.X, Gauge.Y - 8 * s - 104 * s, side, 104 * s);
             PitDock = new Box(Gauge.X, Clock.Y - 8 * s - 150 * s, side, 150 * s);
@@ -61,12 +62,13 @@ namespace GreenFlag.View
             CardH = 196 * s; CardW = 136 * s;
             Hand = new Box(hx, Chips.Y - 8 * s - CardH, hw, CardH);
             PlayLine = Hand.Y - 14 * s;
-            double cw = Math.Min(hw, 760 * s);
-            Console = new Box(hx + (hw - cw) / 2, PlayLine - 10 * s - 46 * s, cw, 46 * s);
-            TossBin = new Box(Console.Right - 124 * s, Console.Y + 4 * s, 120 * s, Console.H - 8 * s);
-            FocusBar = new Box(Console.X + 6 * s, Console.Y + 6 * s, cw * 0.38, Console.H - 12 * s);
-            ComboBar = new Box(FocusBar.Right + 10 * s, Console.Y + 6 * s, TossBin.X - FocusBar.Right - 20 * s, Console.H - 12 * s);
-            Tiles = new Box(Console.X, Console.Y - 30 * s, cw, 26 * s);
+            // the hud3 console: Focus across the top row, the combo row under it, the toss bin on the right
+            double cw = Math.Min(hw, 940 * s);
+            Console = new Box(hx + (hw - cw) / 2, PlayLine - 12 * s - 84 * s, cw, 84 * s);
+            TossBin = new Box(Console.Right - 118 * s, Console.Y + 8 * s, 110 * s, Console.H - 16 * s);
+            FocusBar = new Box(Console.X + 12 * s, Console.Y + 10 * s, TossBin.X - Console.X - 24 * s, 34 * s);
+            ComboBar = new Box(Console.X + 12 * s, FocusBar.Bottom + 6 * s, FocusBar.W, Console.Bottom - FocusBar.Bottom - 14 * s);
+            Tiles = new Box(Console.X, Console.Y - 34 * s, cw, 24 * s);
             LayRadio(ro.Radio, hx, hw);
             double over = ro.Radio.Show ? Radio.Y : Tiles.Y;
             Booth = new Box(Console.X, over - 6 * s - 92 * s, Math.Min(cw, 560 * s), 92 * s);
@@ -129,14 +131,18 @@ namespace GreenFlag.View
                 ChipBoxes.Add((hit, new Box(x, Chips.Y, width, h), label));
                 x += width + 6 * s;
             }
-            Add(new Hit(HitKind.Sort, (int)HandSort.BestOdds), "Best odds", 88 * s);
-            Add(new Hit(HitKind.Sort, (int)HandSort.Safest), "Safest", 66 * s);
-            Add(new Hit(HitKind.Sort, (int)HandSort.Family), "Family", 66 * s);
+            Add(new Hit(HitKind.Sort, (int)HandSort.BestOdds), "Best odds", 104 * s);
+            Add(new Hit(HitKind.Sort, (int)HandSort.Safest), "Safest", 82 * s);
+            Add(new Hit(HitKind.Sort, (int)HandSort.Family), "Family", 82 * s);
             x += 8 * s;
-            Add(new Hit(HitKind.AllFamilies), "All", 40 * s);
-            foreach (var f in d.Families()) Add(new Hit(HitKind.Family, (int)f), CardRules.FamilyName(f), (CardRules.FamilyName(f).Length * 8 + 18) * s);
+            Add(new Hit(HitKind.AllFamilies), "All", 44 * s);
+            foreach (var f in d.Families()) Add(new Hit(HitKind.Family, (int)f), CardRules.FamilyName(f), (CardRules.FamilyName(f).Length * 8 + 34) * s);
             x += 8 * s;
-            Add(new Hit(HitKind.FadeRisk), "Fade wreck risk 5%+", 150 * s);
+            Add(new Hit(HitKind.FadeRisk), "Fade wreck risk 5%+", 160 * s);
+            // centred under the hand, as on the slice
+            if (ChipBoxes.Count == 0) return;
+            double shift = Math.Max(0, (Chips.Right - ChipBoxes[ChipBoxes.Count - 1].box.Right) / 2);
+            for (int i = 0; i < ChipBoxes.Count; i++) { var c = ChipBoxes[i]; ChipBoxes[i] = (c.hit, c.box.Move(shift, 0), c.label); }
         }
 
         void LayPit(PlayDesk d, HudReadouts ro)
