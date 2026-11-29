@@ -866,6 +866,11 @@ body.look-tv .hcard .fl,body.look-tv .hcard .ct{color:#fff}
 body.look-tv .hcard .pc{font-style:italic}
 body.look-tv .hcard .nm{font-style:italic}
 body.look-tv .ctl,body.look-tv .btn,body.look-tv .chip{background:linear-gradient(180deg,#3a63bb,#14306e 50%,#0c1f50 51%,#14306e);border-color:#8fb0ff;font-style:italic}
+
+/* Q158: compact race HUD for 1280x720-class screens (Switch handheld, Steam Deck): the dash, hand and right column shrink so the track gets the screen */
+@media (min-width:701px) and (max-height:800px){
+ #pylon,#res,#m-pos,#m-mom,#m-heat,#pitmod,#setups,#beatclock,#gauges,#focusbar,#combo,#tossbin,#hand,#handband,#hfilters,#radio,#prpanel{zoom:.8}
+}
 </style>
 <style id="quali-css">
 /* step 16: qualifying */
@@ -1158,7 +1163,7 @@ const SEASON_LEN=10;
 // races in a season: the length of the schedule (step 22, board Q82: kart and late model seasons are shorter)
 function evName(i,g){return i===seasonLen(g)-1?'Season Finale':EVENT_NAMES[i]||'Race '+(i+1);}
 function seasonLen(g){const k=g?g.sched:(screen==='title'||!G)?titleSel.sched:G.sched,S=SCHED[k];return S?S.ids.length:SEASON_LEN;}
-const SCHED={ovals:{n:'Ovals',ids:['mill','carver','talon','mill','carver','talon','mill','carver','talon','mill']},mixed:{n:'Mixed shapes',ids:['mill','pine','carver','ridge','talon','mill','pine','carver','ridge','mill']}};
+const SCHED={ovals:{n:'Ovals',ids:['mill','carver','talon','mill','carver','talon','mill','carver','talon','mill']},mixed:{n:'Mixed shapes',ids:['mill','carver','ridge','talon','mill','carver','ridge','talon','mill','carver']}};
 const EVENT_NAMES=['Season Opener','Spring Sprint','Memorial 200','Summer Showdown','Midseason 300','Night Race','Harvest Cup','Fall Classic','Cutoff Race','Season Finale'];
 // points for each finishing spot (index 0 = winner): 40 for a win, 35 for 2nd, then one less per place (17 for 20th)
 const PTS=i=>i===0?40:Math.max(1,36-i);
@@ -1446,7 +1451,7 @@ function tuneFx(u){u=u||tuneOf();const out=[];const pct=x=>(x>=1?'+':'−')+Math
  const od=[];if(u.hand>0)od.push(`Passing & High risk +${2*u.hand}`);if(u.hand<0)od.push(`Defending & Car +${-2*u.hand}, Passing ${u.hand}`);if(u.aero>0)od.push(`Drafting +${2*u.aero}`);if(u.aero<0)od.push(`Passing in corners +${-3*u.aero}`);
  if(od.length)out.push(['Odds',od.join(', ')]);
  const w=tuneWear(u);if(Math.abs(w-1)>0.005)out.push(['Tire wear',pct(w)]);
- if(u.aero)out.push(['Speed',TRACKS.map(t=>`${t.short} ${((tunePace(t,u)-1)*100>=0?'+':'')}${((tunePace(t,u)-1)*100).toFixed(1)}%`).join(' · ')]);
+ if(u.aero)out.push(['Speed',(typeof trackSeries==='function'&&G?TRACKS.filter(t=>trackSeries(t)===(G.series||'stock')):TRACKS).map(t=>`${t.short} ${((tunePace(t,u)-1)*100>=0?'+':'')}${((tunePace(t,u)-1)*100).toFixed(1)}%`).join(' · ')]);
  if(FOCUS[u.focus])out.push(['Combo focus',FOCUS[u.focus].txt+(FOCUS[u.focus].freeze?'':` Other chains −${TUNE_OFF} s.`)]);
  return out;}
 
@@ -1505,10 +1510,10 @@ function ensureColl(){if(G&&!G.coll)G.coll=[...G.deck];if(G&&!G.trackDecks)G.tra
 
 /* Three separate dials. AI skill sets how good the field is, Information sets what the cards tell you, Stakes sets what a wreck costs. Presets are just named combos. */
 const DIFF={
- easy:{n:'Easy',ai:0.994,me:1.005,vsMe:-12,auto:12,aggr:0.8,aiBlock:0.05,purse:1.25,reroll:1000,wreck:0.7,wear:0.85,desc:'Slower AI that rarely defends. Bigger purses, cheap rerolls, softer wrecks.'},
- normal:{n:'Normal',ai:1,me:1,vsMe:0,auto:0,aggr:1,aiBlock:0.15,purse:1,reroll:1500,wreck:1,wear:1,desc:'An even field. AI blocks you now and then.'},
- hard:{n:'Hard',ai:1.004,me:1,vsMe:6,auto:-5,aggr:1.15,aiBlock:0.3,purse:0.85,reroll:2000,wreck:1.2,wear:1.1,desc:'Faster, pushier AI that blocks often. Tighter money, harder wrecks, faster tire wear.'},
- brutal:{n:'Brutal',ai:1.007,me:1,vsMe:10,auto:-8,aggr:1.3,aiBlock:0.45,purse:0.7,reroll:2500,wreck:1.4,wear:1.2,desc:'The field is out for you. Every mistake costs real money.'}
+ easy:{n:'Easy',cards:2,ai:0.994,me:1.005,vsMe:-12,auto:12,aggr:0.8,aiBlock:0.05,purse:1.25,reroll:1000,wreck:0.7,wear:0.85,desc:'Slower AI that rarely defends. Bigger purses, cheap rerolls, softer wrecks.'},
+ normal:{n:'Normal',cards:-4,ai:1,me:1,vsMe:0,auto:0,aggr:1,aiBlock:0.15,purse:1,reroll:1500,wreck:1,wear:1,desc:'An even field. AI blocks you now and then.'},
+ hard:{n:'Hard',cards:-9,ai:1.004,me:1,vsMe:6,auto:-5,aggr:1.15,aiBlock:0.3,purse:0.85,reroll:2000,wreck:1.2,wear:1.1,desc:'Faster, pushier AI that blocks often. Tighter money, harder wrecks, faster tire wear.'},
+ brutal:{n:'Brutal',cards:-13,ai:1.007,me:1,vsMe:10,auto:-8,aggr:1.3,aiBlock:0.45,purse:0.7,reroll:2500,wreck:1.4,wear:1.2,desc:'The field is out for you. Every mistake costs real money.'}
 };
 const INFO={
  full:{n:'Full odds',bonus:0,desc:'Live odds, ranges and every factor on the cards and the gauge.'},
@@ -1544,7 +1549,10 @@ const finTop=e=>Math.max(1,e-3),runTop=e=>Math.max(3,e-8);
 const objOf=id=>OBJECTIVES.find(o=>o.id===id);
 const objName=(o,e)=>typeof o.n==='function'?o.n(e):o.n;
 // your expected finish from car ratings alone (ties go your way); race objectives use it so the garage and the race agree
-function expFinish(){const m=G&&G.cars&&G.cars.find(c=>c.isMe);if(!m)return 10;const ms=carRating(m);return 1+G.cars.filter(c=>!c.isMe&&carRating(c)>ms).length;}
+function expFinish(){const m=G&&G.cars&&G.cars.find(c=>c.isMe);if(!m)return 10;const ms=carRating(m);return formExp(1+G.cars.filter(c=>!c.isMe&&carRating(c)>ms).length);}
+// Q156: expected finish blends the car's rank with your last few finishes this season (a DNF counts as P15 or worse), so objectives follow your form
+const FORM={per:0.15,max:0.6,n:5,bonusCap:6};
+function formExp(carE){const xs=(G&&G.results||[]).slice(-FORM.n).map(r=>r.dnf?Math.max(15,r.finish):r.finish);if(!xs.length)return carE;const w=Math.min(FORM.max,FORM.per*xs.length),av=xs.reduce((a,b)=>a+b,0)/xs.length;return clamp(Math.round(carE*(1-w)+av*w),1,20);}
 // old saves store objective ids; step 17 stores {id,ask}
 const normObjs=l=>(l||[]).map(x=>typeof x==='string'?{id:x}:x).filter(x=>objOf(x.id));
 
@@ -1709,7 +1717,7 @@ function startRace(){
  if(qg&&G.qual.card){const k=race.pile.lastIndexOf(G.qual.card);if(k>=0){race.pile.splice(k,1);race.discard.push(G.qual.card);}}
  const mine=race.cars.find(c=>c.isMe);race.stats.start=mine.start;race.lastPos=mine.start;
  // expected finish
- const exp=[...race.cars].sort((a,b)=>carRating(b.ref)-carRating(a.ref));race.expected=exp.indexOf(mine)+1;
+ const exp=[...race.cars].sort((a,b)=>carRating(b.ref)-carRating(a.ref));race.carExpected=exp.indexOf(mine)+1;race.expected=formExp(race.carExpected);
  // rival and objectives
  const rivalCands=exp.slice(Math.max(0,race.expected-5),race.expected-1).filter(c=>!c.isMe);
  race.rival=rivalCands.length?pick(rivalCands):exp[0];
@@ -1846,6 +1854,7 @@ function computeOdds(cardId,c){
  if((cd.fam==='pass'||cd.fam==='draft')&&c.ahead&&c.ahead.effects.some(e=>e.type==='block'))R.a(-22,'He is blocking','block');
  if(typeof rivalOdds==='function')rivalOdds(cd,c,R); // step 20: a rival with a Grudge races you harder
  if(typeof driverOdds==='function')driverOdds(cd,c,R); // step 23: driver attributes on race day (Grit late in the race)
+ {const dv=Math.round(((DIFF[G.diff]||{}).cards||0)*(race&&race.track&&race.track.kart?0.6:1));if(dv)R.a(dv,`${DIFF[G.diff].n} field`,'diff');} // Q153: difficulty reads on your cards
  if(BAL.oddsAdj)R.b(BAL.oddsAdj);/*BAL_STEP10*/const read=R.v;const sd=Math.max(9,21-st.consistency*1.1);
  const F=x=>Phi((x-read)/sd);
  let p={cf:F(BAL.cfLine),f:F(35)-F(BAL.cfLine),n:F(58)-F(35),s:F(90)-F(58),cs:1-F(90)};
@@ -1853,7 +1862,7 @@ function computeOdds(cardId,c){
  if(cd.noFail){p.n+=p.f;p.f=0;}
  let cfm=1;for(const r of equippedRelics())if(r.cf)cfm*=r.cf(cd);
  if(cfm<1){const mv=p.cf*(1-cfm);p.cf-=mv;p.f+=mv;}
- {const sc=p.s+p.cs;if(BAL.oddsCap<1&&sc>BAL.oddsCap){const k=BAL.oddsCap/sc,ex=sc-BAL.oddsCap;p.s*=k;p.cs*=k;if(cd.noFail)p.n+=ex;else{p.f+=ex*0.6;p.n+=ex*0.4;}}}
+ {const sc=p.s+p.cs,cap=race&&race.track&&race.track.kart&&BAL.kartOddsCap?Math.min(BAL.oddsCap,BAL.kartOddsCap):BAL.oddsCap;if(cap<1&&sc>cap){const k=cap/sc,ex=sc-cap;p.s*=k;p.cs*=k;if(cd.noFail)p.n+=ex;else{p.f+=ex*0.6;p.n+=ex*0.4;}}}
  const range=Math.max(1,(11-st.spotter)*0.7*relicMul('range'));
  const tags=R.tags.filter(t=>Math.abs(t[0])>=3).sort((a,b)=>Math.abs(b[0])-Math.abs(a[0]));
  let msum=0;for(const k in R.mods)msum+=R.mods[k];
@@ -3260,7 +3269,7 @@ function endRace(){
  if(typeof rivalEndRace==='function')rivalEndRace(res,r,fo); // step 20: Grudge, head-to-head, inbox
  res.tier=m.dnf||finish>r.expected+3?'rough':finish===1||(finish<=3&&diff>=8)?'victory':diff>=4?'strong':'solid';
  const mul=DIFF[G.diff].purse*(1+INFO[res.info].bonus+STAKES[G.stakes].bonus)*(typeof econMul==='function'?econMul():1);res.mul=mul; // step 23: econMul scales race pay by series
- res.purse=Math.round((1500+(21-finish)*350)*mul);res.bonus=Math.round(Math.max(0,diff)*400*mul);
+ res.purse=Math.round((1500+(21-finish)*350)*mul);res.bonus=Math.round(Math.min(FORM.bonusCap,Math.max(0,diff))*400*mul);
  res.objs=normObjs(r.objectives).map(x=>{const o=objOf(x.id);return {id:x.id,n:objName(o,res.objE),ask:!!x.ask,rv:!!x.rv,pay:r100(o.pay*(x.ask?ASK_MUL:1)*mul),ok:!!o.test(res)};});
  // step 17: meet every objective (and finish) and the rewards move up one tier
  res.objMet=res.objs.filter(o=>o.ok).length;
@@ -6380,7 +6389,7 @@ const LATE={spec:0.6,crossMe:0.45,crossAI:0.004,crossCd:14,crossWin:0.6};
 const SERIES={kart:{n:'Karts',one:'kart',rung:1,next:'late',sched:'kart',car:'kart',pay:150},late:{n:'Late models',one:'late model',rung:2,next:'stock',sched:'late',car:'late',pay:250},stock:{n:'Stock cars',one:'stock car',rung:3,next:null,sched:'mixed',car:'stock',pay:400}};
 CAR_TYPES.late={n:'Late model',min:11,max:15};
 const schedSeries=k=>(SCHED[k]||{}).series||'stock';
-const trackSeries=t=>t.kart?'kart':t.late?'late':'stock';
+const trackSeries=t=>t.kart?'kart':t.late?'late':t.id==='pine'?'retired':'stock'; // Q90: Pinewood is a kart track only
 const uiSeries=()=>(screen==='title'||!G)?schedSeries(titleSel.sched):(G.series||'stock');
 isKart=function(){if(race&&race.track)return !!race.track.kart;if(screen==='title'||!G)return schedSeries(titleSel.sched)==='kart';return G.series==='kart';};
 const isLate=()=>race&&race.track?!!race.track.late:uiSeries()==='late';
@@ -6499,16 +6508,17 @@ function signOffer(i){const o=G.offers.list[i];if(!o)return;const from=G.series|
   }
   seatMe(o.team);
   // the car is the new team's car; the crew is the new team's crew
-  const a=ARCH[G.arch],bo=a.bonus||{};for(const k of ['power','handling','aero'])G.stats[k]=clamp(r+(bo[k]||0),1,10);G.stats.durability=clamp(4+(bo.durability||0),1,10);
+  const a=ARCH[G.arch],bo=a.bonus||{},up=carUpgrades();for(const k of ['power','handling','aero'])G.stats[k]=clamp(r+(bo[k]||0)+up[k],1,10);G.stats.durability=clamp(4+(bo.durability||0)+up.durability,1,10);G.carIssued=carIssue(r);
+  if(CAR_KEYS.some(k=>up[k]))lines.push(`Your upgrades came with you: ${CAR_KEYS.filter(k=>up[k]).map(k=>`${STAT_INFO[k][0]} +${up[k]}`).join(', ')}.`);
   const cb=crewBase(r);for(const k of CREW_ROLES)G.stats[k]=cb;G.crew=newCrew();G.pitDeck=[...PIT_DECK0];
-  lines.unshift(`Car: power, handling and aero ${r}. Crew level ${cb}, new faces, perks and pit cards start over.`);
+  lines.unshift(`Car: power, handling and aero ${r}, plus your upgrades. Crew level ${cb}, new faces, perks and pit cards start over.`);
  }
  G.offers=null;G.notice=`${o.kind==='stay'?'Re-signed with':'Signed with'} ${o.name}${o.kind==='promote'?` · ${SERIES[o.series].n}`:''}. ${money(o.per)} a race${o.sign?` and ${money(o.sign)} to sign`:''}. ${lines.join(' ')}`;
  saveSeason();return o;}
 
 /* ---------- the offers screen (after the season review) ---------- */
 function offerHTML(o,i,pick){const S=SERIES[o.series],cur=myTeam(),b=negBuild(o),od=b.odds,good=od.crit+od.succ,bad=od.fail+od.fumble,st=G.stats,cb=crewBase(o.r);
- const what=o.kind==='stay'?['Same car, same crew, same series.']:[`New car: power, handling, aero ${o.r} (yours now ${st.power}/${st.handling}/${st.aero}).`,`New crew at level ${cb}: perks, traits and pit card upgrades start over.`,'You keep your driver, money, cards and parts.'];
+ const what=o.kind==='stay'?['Same car, same crew, same series.']:[(()=>{const up=carUpgrades(),n=CAR_KEYS.filter(k=>up[k]).map(k=>`${STAT_INFO[k][0].toLowerCase()} +${up[k]}`);return `New car: power, handling, aero ${o.r}${n.length?`, and your upgrades come with you (${n.join(', ')})`:''}.`;})(),`New crew at level ${cb}: perks, traits and pit card upgrades start over.`,'You keep your driver, money, cards and parts.'];
  if(o.kind==='promote'&&G.series==='kart')what.push('Kart cards turn into late model cards; your persona grows into its stock car self.');
  if(o.kind==='promote')what.push(`New series: ${S.n}. ${o.series==='late'?'Pit stops and cautions, an 11 to 15 card deck.':'The full stock car schedule, 12 to 16 cards.'}`);
  const neg=o.neg?`<div class="neg"><span class="roll">d20 ${o.neg.kept} ${sgn(o.neg.mod)} = ${o.neg.total} vs DC ${o.neg.dc}</span> · ${esc(o.neg.txt)}</div>`
@@ -6613,4 +6623,162 @@ function driverOdds(cd,c,R){toughOdds(cd,c,R);fieldOdds(R);const m=gritMod();if(
   el.querySelectorAll('.eyebrow').forEach(e=>{if(e.textContent==='Driver coaching')e.textContent='Driver coaching · stays with you when you change teams';else if(e.textContent==='Car')e.textContent='Car · belongs to the team';});};}
 window.__gfdSeason={TOUGH,toughOdds,FIELD,fieldOdds,ECON,econMul,GRIT,WITS,gritMod,witsMod,driverOdds,shopCost:k=>{for(const [,keys,cost] of SHOP)if(keys.includes(k))return cost(G.stats[k]);return CREW_TRAIN(G.stats[k]);}};
 Object.assign(window.__gfd,{spawnRadio,showCrewHQ,showGarage,signOffer,addRelic,evRound,chkBuild,chkOdds,evChoose,evNext,evWalk,arcTi,CREW_ROLES,CREW_TRAIN});
+
+/* ================= Nov 28 playtest fixes (board Q153 to Q159) ================= */
+// Q153: difficulty reads on your cards (DIFF[...].cards, applied in computeOdds) and kart cards cap lower than stock cards
+BAL.kartOddsCap=0.85;
+
+// Q157: car upgrades you paid for move with you to a new team. G.carIssued is the car the team handed you;
+// anything above it is yours. Saves from before this change fall back to the team's rating.
+const CAR_KEYS=['power','handling','aero','durability'];
+function carIssue(r){const bo=(ARCH[G.arch]||{}).bonus||{};return {power:clamp(r+(bo.power||0),1,10),handling:clamp(r+(bo.handling||0),1,10),aero:clamp(r+(bo.aero||0),1,10),durability:clamp(4+(bo.durability||0),1,10)};}
+function carUpgrades(){const out={};const base=G.carIssued||carIssue(((TEAMS[G.team]||{}).r)||3);for(const k of CAR_KEYS)out[k]=Math.max(0,(G.stats[k]||0)-(base[k]||0));return out;}
+{const _nc=newCareer;newCareer=function(){_nc.apply(this,arguments);G.carIssued={};for(const k of CAR_KEYS)G.carIssued[k]=G.stats[k];};}
+
+/* ---------- Q154 + Q155: the first-lap tutorial is a kart practice lap that never touches your career ---------- */
+const TUT_OLD=t=>TUT_STEPS.find(s=>s.title===t);
+function kartTutSteps(){
+ const pick=t=>Object.assign({},TUT_OLD(t));
+ return [
+  {title:'Your first laps',center:1,next:'Let’s go',
+   html:()=>`<p>A practice race in a kart at Pinewood. Nothing here counts for your career, and you can leave any time.</p><p>The race runs by itself. You race it with the cards at the bottom. The list on the left is the running order: your row is green.</p><p>Underlined words like ${K('Focus','focus')} explain themselves when you hover or tap them.</p>`},
+  pick('Your hand'),
+  {t:'#hand',title:'Go green',next:'Start the race',
+   html:()=>`<p>Five seconds to green. The race pauses by itself at the next braking zone so you can draw and plan.</p>`,
+   leave:()=>{if(race.phase==='start')flag('GREEN FLAG IN '+Math.max(1,Math.ceil(5-race.phaseT)),'#e9b52f','#241a00',2);}},
+  pick('Racing to the first draw beat'),
+  pick('Draw beat'),
+  Object.assign(pick('Pick a card'),{html:()=>`<p>Selecting a card puts it on the live odds gauge (bottom right), so you can watch its chance move before you commit. The ▲▼ tags there say what is pushing it up or down.</p>`}),
+  {t:'#focusbar',title:'Slow-mo and Focus',keys:[' '],skip:()=>!BAL.focusSec||!race.sel||race.attempt||!race.paused,
+   html:()=>`<p>While you aim a card the race runs in ${K('slow-mo','slowmo')} so you can time it. Slow-mo spends ${K('Focus','focus')}, the bar above your cards.</p>`,
+   act:'Hold Space. The race goes green in slow-mo with this card aimed. Keep holding for a moment.',wait:()=>!race.paused},
+  {t:'#focusbar',banner:1,hold:0,keys:[' '],title:'Watch the Focus bar',skip:()=>!BAL.focusSec||race.attempt||!aim,
+   html:()=>`<p>Slow motion. Focus drains while you aim, and every draw beat refills half of it. Let go of Space when you like the odds.</p>`,wait:()=>race.focusMeter<=0.6||!aim},
+  {t:'#hand',title:'Play it',keys:['num','enter','escape',' '],skip:()=>race.attempt,
+   html:()=>`<p>Commit the move.</p>`,act:'Let go of Space, or drag a card up out of your hand and let go.',wait:()=>race.attempt},
+  pick('Setting up the move'),
+  pick('The result'),
+  {t:'#combo',title:'Combos',keys:['num','enter','escape',' '],skip:()=>!BAL.chainDraw,
+   enter:()=>{tutComboSetup();},
+   html:()=>`<p>Every card that lands starts a ${K('combo','combo')}. Cards that glow blue chain off it for bonus odds, and in a kart the chain is worth more. The ▸ icons on each card show what it sets up.</p>`,
+   act:'Drag a blue-glowing card up and let go (or hold Space and let go).',wait:()=>race.attempt},
+  {t:'#pitmod',title:'Tow and fairing',next:1,skip:()=>!race.track.kart,
+   html:()=>`<ul><li>${K('Tow pips','tow')} come from sitting in a train of karts or from Tuck In the Tow. Pull Out and Late Brake spend them for big odds.</li><li>Every scruffy push bends your ${K('fairing','fairing')}. The third one costs +5 s at the flag.</li></ul>`},
+  pick('Crew call'),
+  {title:'You’re on your own',center:1,next:'Keep practicing',
+   html:()=>`<p>That’s the basics. Keep lapping here as long as you like, then press <b>End</b> on the test track panel to go back and start your career.</p><ul><li>Land a card, then play what glows blue.</li><li>P pauses, Tab opens your car sheet, A / X answer crew calls.</li><li>Pits, cautions and Setups arrive in late models. You get a short tip the first time each one happens.</li></ul>`,
+   leave:()=>{if(PRACT){PRACT.open=true;renderPrPanel(true);}}}
+ ].filter(s=>s&&s.title);
+}
+function startKartTutorial(){
+ const keep=Object.assign({},titleSel);
+ titleSel.sched='kart';if(!ARCH[titleSel.arch]||!ARCH[titleSel.arch].kart)titleSel.arch='packrat';
+ titleSel.name=($('#t-name')&&$('#t-name').value)||titleSel.name;
+ newCareer();Object.assign(titleSel,keep);
+ const ti=Math.max(0,TRACKS.findIndex(t=>t.id==='pinek'));
+ startPractice(ti,'title');if(!race)return;
+ PRACT.tut=true;PRACT.open=false;renderPrPanel(true);
+ G.showOdds=true;$('#b-odds').classList.add('on');
+ TUT={i:-1,hold:true,flag:null,steps:kartTutSteps()};tutGo(0);
+}
+// Q155 bug fix: holding Space on a step that asks for it really runs the race in slow-mo (the tutorial no longer holds it paused)
+{const _as=aimStart;aimStart=function(src){
+  if(TUT&&TUT.hold&&race&&race.paused&&src==='key'){const st=TUT.steps[TUT.i];if(st&&(st.keys||[]).includes(' '))TUT.hold=false;}
+  return _as.apply(this,arguments);};}
+// the title button starts the kart lap and leaves any saved season alone
+{const _rt=renderTitle;renderTitle=function(){_rt.apply(this,arguments);const tt=$('#t-tut');if(!tt)return;
+  const nb=tt.cloneNode(true);nb.innerHTML=tutDone()?'Replay first-lap tutorial':'First-lap tutorial';tt.replaceWith(nb);nb.onclick=startKartTutorial;
+  const note=nb.nextElementSibling;if(note&&note.tagName==='SPAN')note.textContent='Optional. A practice lap in a kart that teaches the controls. It never touches your career or your save.';
+  titleTidy();};}
+
+/* ---------- Q155: first-time tips, shown once each, the first time something happens in a real race ---------- */
+const TIPS_KEY='gfd-tips-seen';
+function tipsSeen(){try{return JSON.parse(localStorage.getItem(TIPS_KEY)||'{}')||{};}catch(e){return {};}}
+function tipMark(k){const s=tipsSeen();s[k]=1;try{localStorage.setItem(TIPS_KEY,JSON.stringify(s));}catch(e){}}
+function tipsOff(){const s=tipsSeen();return !!s._off;}
+let TIP=null;
+const TIP_DEFS=[
+ {k:'hand',when:r=>!tutDone()&&r._beatPaused&&r.phase==='green',t:'#hand',title:'Your cards',
+  html:()=>`<p>The race paused at a braking zone: this is a ${K('draw beat','beat')}. The big number on each card is its ${K('success chance','succ')}.</p><p>Drag a card up and let go to play it, or hold Space to aim your best card in slow-mo and let go. Land one, then play what glows blue for a ${K('combo','combo')}. P goes green without playing.</p>`},
+ {k:'pitwin',when:r=>!r.track.kart&&r.phase==='green'&&typeof myPlan==='function'&&myPlan()&&lapOf(meCar())>=Math.max(1,myPlan().lap-1),t:'#pitmod',title:'Pit window',
+  html:()=>`<p>A tank of ${K('fuel','fuel')} doesn't last the race. The Pit stop module shows your planned stop lap next to the lap you're on.</p><p>Tap <b>PIT</b> (or B) to come in. It glows yellow a lap early, blinks green on the plan lap and turns red when you're late. Safe pits early for four tires, Gamble stretches fuel and hopes for a yellow.</p>`},
+ {k:'caution',when:r=>r.phase==='caution'&&r.caution&&!r.caution.done&&!r.track.kart,t:'#pitbox',title:'Caution',
+  html:()=>`<p>A ${K('caution','caution')}: the field slows behind the pace car and everyone can pit. Your ${K('crew chief','crewchief')} has a call ready. Pick another one if you disagree. The "About P…" line is where each choice should put you.</p>`},
+ {k:'stall',when:r=>r.pg2&&r.pg2.phase==='plan'&&!r.pg2.auto,t:'#pitgame',title:'Your pit stall',
+  html:()=>`<p>Your crew works three ${K('lanes','pitgame')} at once: Tires, Fuel and Adjust. The stop lasts as long as the slowest lane. Tap cards (or 1 to 8) to cut a lane or install a blue ${K('Setup','setups')}, then press GO. When the jack drops, tap RELEASE (Space) in the green window.</p>`},
+ {k:'setups',when:r=>r.setups&&r.setups.length&&r.phase==='green',t:'#setups',title:'Setups',
+  html:()=>`<p>Your ${K('Setups','setups')} sit under the pit module: race-long bonuses. Install the same one again for Level II, pair two into a ${K('Package','package')}, and freshen them at each stop before they go ${K('stale','stale')}.</p>`},
+ {k:'restart',when:r=>r.phase==='restart',t:'#hand',title:'Restart',
+  html:()=>`<p>A ${K('restart','restart')} is coming. Yellow Restart cards only work in this short window, and they go back into your deck at the green if you don't use them.</p>`},
+ {k:'radio',when:r=>!tutDone()&&r.radio&&r.radio.kind!=='advice',t:'#radio',title:'Crew call',
+  html:()=>`<p>Your crew offers a ${K('crew call','radio')}: a risky extra move on top of your cards. Press A to try it or X to pass. Better crew in Crew HQ makes calls land more often.</p>`}
+];
+function tipShow(d){const r=race;TIP={k:d.k,wasPaused:r.paused};r.paused=true;r._tipPaused=true;tipMark(d.k);
+ const box=$('#tut');box.className='';box.hidden=false;
+ box.innerHTML=`<div class="th"><span>Tip · first time</span><button id="tip-off">Turn off tips</button></div><h3>${d.title}</h3>${d.html()}<div class="tf"><button class="btn primary" id="tip-ok">Got it</button></div>`;
+ const el=d.t&&$(d.t);let rc=el&&el.offsetParent!==null?el.getBoundingClientRect():null;const spot=$('#tut-spot');
+ if(rc&&rc.width>2){spot.hidden=false;spot.classList.remove('none','ring');Object.assign(spot.style,{left:rc.left-6+'px',top:rc.top-6+'px',width:rc.width+12+'px',height:rc.height+12+'px'});}else spot.hidden=true;
+ const bw=box.offsetWidth,bh=box.offsetHeight;let x=(innerWidth-bw)/2,y=Math.max(12,Math.min(innerHeight*0.18,innerHeight-bh-12));
+ if(rc&&rc.top-bh-20>=0){x=clamp(rc.left+rc.width/2-bw/2,12,innerWidth-bw-12);y=rc.top-bh-20;}
+ box.style.left=x+'px';box.style.top=y+'px';
+ $('#tip-ok').onclick=tipClose;$('#tip-off').onclick=()=>{const s=tipsSeen();s._off=1;try{localStorage.setItem(TIPS_KEY,JSON.stringify(s));}catch(e){}tipClose();};
+ setTimeout(()=>{const b=$('#tip-ok');if(b)b.focus({preventScroll:true});},0);}
+function tipClose(){if(!TIP)return;const t=TIP;TIP=null;$('#tut').hidden=true;$('#tut-spot').hidden=true;if(typeof kwHide==='function')kwHide();
+ if(race&&race._tipPaused){race._tipPaused=false;if(!t.wasPaused)race.paused=false;}}
+setInterval(()=>{try{
+ if(window.__gfdClassicUI||TIP||TUT||!race||screen!=='race'||race.practice||race.phase==='finished'||window.__gfdHeadless||tipsOff()||!$('#modal').hidden)return;
+ const seen=tipsSeen();for(const d of TIP_DEFS){if(seen[d.k])continue;if(d.when(race)){tipShow(d);return;}}
+}catch(e){}},400);
+document.addEventListener('keydown',e=>{if(!TIP)return;if(e.key==='Enter'||e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();tipClose();}else if(e.key!=='Tab'){e.stopImmediatePropagation();}},true);
+
+// window.__gfdClassicUI (set by the older smoke harnesses) keeps the pre-Q159 single-page title and garage and turns tips off
+/* ---------- Q159: a short title screen; background, difficulty, season and test track live under More options ---------- */
+function titleTidy(){if(window.__gfdClassicUI)return;const el=$('#title');const root=el&&(el.querySelector('.page-in')||el);if(!root)return;
+ const kids=[...root.children];const has=(e,sel)=>!!e.querySelector(sel);const txt=e=>(e.textContent||'');
+ const look=kids.find(e=>has(e,'.lookpick'));if(look)look.hidden=!titleSel.showLook;
+ const btnRow=kids.find(e=>has(e,'#t-go'));const persona=kids.find(e=>has(e,'.personas'));
+ if(btnRow&&persona)persona.after(btnRow);
+ const more=kids.filter(e=>e.id==='t-bgs'||/^\s*Difficulty/i.test(txt(e.querySelector('h2')||{textContent:''}))||has(e,'[data-sched]')||e.classList.contains('prsetup'));
+ if(!more.length||!btnRow)return;
+ const D=DIFF[titleSel.diff]||DIFF.normal,I=INFO[titleSel.info]||INFO.full,S=STAKES[titleSel.stakes]||STAKES.standard;
+ const det=document.createElement('details');det.id='t-more';det.className='panel';det.open=!!titleSel.moreOpen;
+ det.innerHTML=`<summary style="cursor:pointer;font-family:var(--display);font-weight:800;text-transform:uppercase;letter-spacing:.04em;font-size:18px">More options <span class="muted" style="font-family:var(--body);text-transform:none;letter-spacing:0;font-weight:400;font-size:14px">· ${esc(D.n)} AI · ${esc(I.n)} · ${esc(S.n)} · background, season, test track, look</span></summary><div class="grid" style="gap:22px;margin-top:14px"></div>`;
+ const inner=det.lastElementChild;more.forEach(e=>inner.appendChild(e));
+ if(look){look.hidden=false;inner.appendChild(look);}
+ btnRow.after(det);det.addEventListener('toggle',()=>{titleSel.moreOpen=det.open;});
+ // the rules wall becomes a fold-out
+ const rules=[...det.querySelectorAll('p.muted')].find(p=>/^Combos: when a card succeeds/.test(p.textContent));
+ if(rules){const d2=document.createElement('details');d2.innerHTML='<summary style="cursor:pointer" class="muted">How a race works (full rules)</summary>';rules.replaceWith(d2);d2.appendChild(rules);}
+}
+renderTitle();
+
+/* ---------- Q159: the garage in four tabs ---------- */
+let GTAB='race';
+{const _sg=showGarage;showGarage=function(){_sg.apply(this,arguments);try{garageTabs();}catch(e){}};}
+function garageTabs(){if(window.__gfdClassicUI)return;const el=$('#garage');const root=el&&(el.querySelector('.page-in')||el);if(!root||root.querySelector('#g-tabs'))return;
+ const kids=[...root.children];const has=(e,s)=>!!e.querySelector(s)||e.matches(s);
+ const head=kids[0],ride=kids.find(e=>e.id==='g-ride');
+ const deckPanel=root.querySelector('#g-deck')&&root.querySelector('#g-deck').closest('.panel');
+ const tabOf=e=>{if(e===head||e===ride||e.id==='g-tabs')return null;
+  if(e.id==='g-riv')return 'people';
+  if(has(e,'.tw')&&/Season calendar/i.test(e.textContent))return 'season';
+  if(e.classList.contains('prsetup')||has(e,'[data-buy]')||/Shop upgrades/i.test(e.textContent))return 'team';
+  return 'race';};
+ const T=[['race','Race'],['team','Team & shop'],['people','Rivals & inbox'],['season','Season']];
+ const bar=document.createElement('div');bar.id='g-tabs';bar.className='row';bar.setAttribute('role','tablist');bar.style.cssText='gap:6px;flex-wrap:wrap';
+ bar.innerHTML=T.map(([k,n])=>`<button class="chip${GTAB===k?' on':''}" data-gtab="${k}" role="tab" style="font-size:15px;padding:6px 14px">${n}</button>`).join('');
+ (ride||head).after(bar);
+ const groups={};for(const e of kids){const t=tabOf(e);if(!t)continue;(groups[t]=groups[t]||[]).push(e);e.dataset.gtabOf=t;}
+ // the race deck lives with the next race
+ if(deckPanel&&deckPanel.closest('[data-gtab-of="team"]')){const nr=root.querySelector('#g-go');const host=nr&&nr.closest('.panel');if(host)host.after(deckPanel);deckPanel.dataset.gtabOf='race';}
+ {const tt=root.querySelector('.prsetup'),sh=[...root.children].find(e=>e.dataset.gtabOf==='team'&&!e.classList.contains('prsetup'));if(tt&&sh)sh.after(tt);}
+ const apply=()=>{root.querySelectorAll('[data-gtab-of]').forEach(e=>{e.hidden=e.dataset.gtabOf!==GTAB;});bar.querySelectorAll('[data-gtab]').forEach(b=>b.classList.toggle('on',b.dataset.gtab===GTAB));};
+ bar.querySelectorAll('[data-gtab]').forEach(b=>b.onclick=()=>{GTAB=b.dataset.gtab;apply();});
+ // a badge when a tab needs you: an inbox message or a crew offer
+ const inbox=root.querySelector('#g-riv');if(inbox&&/new|unread|Reply/i.test((inbox.querySelector('.inbox')||{}).textContent||''))bar.querySelector('[data-gtab="people"]').textContent+=' •';
+ // Q157: the car eyebrow says upgrades travel now
+ root.querySelectorAll('.eyebrow').forEach(e=>{if(/^Car · belongs to the team/i.test(e.textContent))e.textContent='Car · your upgrades move with you to a new team';});
+ apply();}
+Object.assign(window.__gfd,{newCareer,startKartTutorial,kartTutSteps,formExp,FORM,carUpgrades,carIssue,TIP_DEFS,tipsSeen,garageTabs,setGarageTab:k=>{GTAB=k;showGarage();},tipClose});
+Object.defineProperty(window.__gfd,'TIP',{get(){return TIP;}});
 </script>

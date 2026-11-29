@@ -13,7 +13,8 @@ const html=process.argv[2],shots=process.argv[3]||null;
 (async()=>{const b=await chromium.launch();const errs=[];
  const fail=m=>{console.log('FAIL',m);process.exitCode=1;};
  for(const [W,H] of [[1280,900],[390,844]]){
-  const p=await b.newPage({viewport:{width:W,height:H}});p.on('pageerror',e=>errs.push(e.message));
+  const p=await b.newPage({viewport:{width:W,height:H}});await p.addInitScript(()=>{window.__gfdClassicUI=1;}); // the single-page title and garage these checks were written for
+  p.on('pageerror',e=>errs.push(e.message));
   const shot=async n=>{if(shots)await p.screenshot({path:`${shots}/${n}-${W}.png`,fullPage:false});};
   const load=async()=>{await p.goto('file://'+html);await p.waitForTimeout(350);};
   const click=async sel=>{await p.click(sel);await p.waitForTimeout(80);};

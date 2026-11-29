@@ -35,6 +35,8 @@ Needs Node 18+ and Playwright with Chromium (`npm i -D playwright && npx playwri
 cd prototype/harness
 # quick check: one headless race per track, fails on any page error
 node smoke.js "$PWD/../green-flag-deck.html"
+# the Nov 28 playtest fixes: kart tutorial, tips, title, garage tabs, difficulty on cards, form, car upgrades
+node fixes-smoke.js "$PWD/../green-flag-deck.html"
 # 5 personas x 5 tracks, 40 races each, three play styles, seeded
 bash rp.sh "$PWD/../green-flag-deck.html" base 40 none,human,spam ',"seed":61'
 python3 sum6.py base          # finish vs expected per play style
