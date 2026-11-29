@@ -374,7 +374,7 @@ namespace GreenFlag.Sim
                 Can = c => c.R.SideBy != null ? null : "Only when someone is alongside",
                 Read = (c, R) =>
                 {
-                    R.B(56);
+                    R.B(68);
                     var b = c.R.SideBy;
                     if (b != null && c.Tires - b.Tires > 10) R.A(6, "Fresher tires"); else if (b != null && b.Tires - c.Tires > 10) R.A(-6, "His tires are fresher");
                     if (c.Seg.Turn) R.A(4, "You have the line");

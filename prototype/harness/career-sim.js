@@ -60,7 +60,7 @@ const {chromium}=require('playwright');
    }
    let k=0;while(g.race===r&&k++<400)g.update(0.05);window.__gfdHeadless=false;
    return {calls:r.stats.calls||0,cwon:r.stats.callsWon||0,combos:r.stats.combos||0};}
-  function career(policy,build,seed,arch){seedRng(seed);const T=g.titleSel;T.sched=X.start==='stock'?'mixed':X.start==='late'?'late':'kart';T.arch=X.start&&X.start!=='kart'?['drafter','bully','whisperer','restart','gambler'][seed%5]:arch;T.diff='normal';T.info='full';T.stakes='standard';T.bg=null;T.name='Bot';
+  function career(policy,build,seed,arch){seedRng(seed);const T=g.titleSel;T.sched=X.start==='stock'?'mixed':X.start==='late'?'late':'kart';T.arch=X.start&&X.start!=='kart'?['drafter','bully','whisperer','restart','gambler'][seed%5]:arch;T.diff=X.diff||'normal';T.info='full';T.stakes='standard';T.bg=null;T.name='Bot';
    g.newCareer();const G=g.G;if(X.stats)Object.assign(G.stats,X.stats);G.nextObjectives=g.rollRaceObjectives();const rows=[];let cr=0,signs=[];
    while(cr<(X.races||34)){
     signSponsor();evBot();

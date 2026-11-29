@@ -1330,7 +1330,7 @@ const CARDS={
  hold_line:{n:'Hold the Line',fam:'defend',rar:'special',cost:{},wreck:1,
   txt:'Side by side! Hold your lane and make him lift. Ignore it and the move plays out on the car stats.',real:'Door to door through the corner on the spotter’s “still there, still there”.',
   can:()=>race.sideBy?0:'Only when someone is alongside',
-  read(c,R){R.b(56);const b=race.sideBy;if(b&&c.tires-b.tires>10)R.a(6,'Fresher tires');else if(b&&b.tires-c.tires>10)R.a(-6,'His tires are fresher');if(c.seg.turn)R.a(4,'You have the line');},
+  read(c,R){R.b(68);const b=race.sideBy;if(b&&c.tires-b.tires>10)R.a(6,'Fresher tires');else if(b&&b.tires-c.tires>10)R.a(-6,'His tires are fresher');if(c.seg.turn)R.a(4,'You have the line');},
   fx:{cs:()=>{race.holdTier='cs';mom(1);},s:()=>{race.holdTier='s';},n:()=>{race.holdTier='n';},f:()=>{race.holdTier='f';},cf:c=>{race.holdTier='cf';dmg(c.car,5);}}},
  reel_in:{n:'Reel Them In',fam:'car',rar:'special',cost:{tire:4},
   txt:'Nobody close enough to race. Put your head down and close the gap: +10% speed for 10 s.',real:'Running down the car ahead lap after lap.',
@@ -1512,8 +1512,8 @@ function ensureColl(){if(G&&!G.coll)G.coll=[...G.deck];if(G&&!G.trackDecks)G.tra
 const DIFF={
  easy:{n:'Easy',cards:2,ai:0.994,me:1.005,vsMe:-12,auto:12,aggr:0.8,aiBlock:0.05,purse:1.25,reroll:1000,wreck:0.7,wear:0.85,desc:'Slower AI that rarely defends. Bigger purses, cheap rerolls, softer wrecks.'},
  normal:{n:'Normal',cards:-4,ai:1,me:1,vsMe:0,auto:0,aggr:1,aiBlock:0.15,purse:1,reroll:1500,wreck:1,wear:1,desc:'An even field. AI blocks you now and then.'},
- hard:{n:'Hard',cards:-9,ai:1.004,me:1,vsMe:6,auto:-5,aggr:1.15,aiBlock:0.3,purse:0.85,reroll:2000,wreck:1.2,wear:1.1,desc:'Faster, pushier AI that blocks often. Tighter money, harder wrecks, faster tire wear.'},
- brutal:{n:'Brutal',cards:-13,ai:1.007,me:1,vsMe:10,auto:-8,aggr:1.3,aiBlock:0.45,purse:0.7,reroll:2500,wreck:1.4,wear:1.2,desc:'The field is out for you. Every mistake costs real money.'}
+ hard:{n:'Hard',cards:-13,ai:1.004,me:1,vsMe:6,auto:-5,aggr:1.15,aiBlock:0.3,purse:0.85,reroll:2000,wreck:1.2,wear:1.1,desc:'Faster, pushier AI that blocks often. Tighter money, harder wrecks, faster tire wear.'},
+ brutal:{n:'Brutal',cards:-17,ai:1.007,me:1,vsMe:10,auto:-8,aggr:1.3,aiBlock:0.45,purse:0.7,reroll:2500,wreck:1.4,wear:1.2,desc:'The field is out for you. Every mistake costs real money.'}
 };
 const INFO={
  full:{n:'Full odds',bonus:0,desc:'Live odds, ranges and every factor on the cards and the gauge.'},
@@ -6302,7 +6302,8 @@ function kFairPenalty(){const r=race;if(!r||!r.track.kart||!r.fairOut||r.fairApp
  const _st=startRace;startRace=function(){if(G&&G.stats&&!G.baseStats)G.baseStats=Object.assign({},G.stats);return _st.apply(this,arguments);};
  const _er=endRace;endRace=function(){if(G)G._gear=BAL.natural&&race?gearReport():null;return _er.apply(this,arguments);};
  if(window.__gfd)Object.assign(window.__gfd,{NAT,aheadOf,natStart,natTick,natEdge,natOdds,gearReport,gearPanel,passRead});
- const _sr=showReward;showReward=function(){_sr.apply(this,arguments);const el=$('#reward .page-in');if(!el||!G._gear||el.querySelector('.gear-rep'))return;const g2=el.querySelector('.grid.g2');if(g2)g2.insertAdjacentHTML('afterend',gearPanel(G._gear));else el.insertAdjacentHTML('beforeend',gearPanel(G._gear));};}
+ const _sr=showReward;showReward=function(){_sr.apply(this,arguments);const el=$('#reward .page-in');if(!el||!G._gear||el.querySelector('.gear-rep'))return;const g2=el.querySelector('.grid.g2');if(g2)g2.insertAdjacentHTML('afterend',gearPanel(G._gear));else el.insertAdjacentHTML('beforeend',gearPanel(G._gear));};
+ if(window.__gfd)window.__gfd.showReward=showReward;}
 {const _sw=showReward;showReward=function(){_sw.apply(this,arguments);const res=G.reward&&G.reward.res;if(!res||!res.fair)return;const el=$('#reward .page-in');if(!el||el.querySelector('.fair-pen'))return;
   const d=document.createElement('div');d.className='panel fair-pen';d.innerHTML=`<h3 style="color:var(--amber)">Fairing penalty</h3><p>Your front fairing was pushed in, so ${res.fair.pen} s went on your time at the flag${res.fair.lost?`: that cost you ${res.fair.lost} place${res.fair.lost>1?'s':''}`:', but nobody was close enough to gain from it'}. Fewer pushes and less door-to-door keeps the fairing straight.</p>`;
   const first=el.children[1];el.insertBefore(d,first||null);};}
