@@ -31,3 +31,6 @@
 *.ttf  filter=lfs diff=lfs merge=lfs -text
 *.otf  filter=lfs diff=lfs merge=lfs -text
 *.mp4  filter=lfs diff=lfs merge=lfs -text
+
+# The UI fonts are small (about 1 MB together) and live in plain git so every clone has them without LFS
+game/Assets/GreenFlag/Resources/GreenFlag/Fonts/*.ttf -filter -diff -merge binary

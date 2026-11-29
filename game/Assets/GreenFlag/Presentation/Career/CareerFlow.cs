@@ -51,7 +51,9 @@ namespace GreenFlag.Presentation
             Debug.LogWarning("Green Flag Deck: no Switch save store yet, playing without saves");
             return null;
 #else
-            return new FileSaveStore(Path.Combine(Application.persistentDataPath, "saves"));
+            // a screenshot tour (-gfshots) keeps its saves in its own folder, away from real careers
+            string shots = ShotTour.Folder();
+            return new FileSaveStore(Path.Combine(shots ?? Application.persistentDataPath, "saves"));
 #endif
         }
 
@@ -68,7 +70,12 @@ namespace GreenFlag.Presentation
             cam = Camera.main;
             if (cam == null) cam = new GameObject("Main Camera", typeof(Camera)) { tag = "MainCamera" }.GetComponent<Camera>();
             MenuCamera();
+            string shots = ShotTour.Folder();
+            if (shots != null) gameObject.AddComponent<ShotTour>().Begin(this, shots);
         }
+
+        /// <summary>The race view while a career race runs, else null.</summary>
+        public RaceView RaceInProgress => view;
 
         void MenuCamera()
         {
