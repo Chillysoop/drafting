@@ -1,0 +1,35 @@
+# Natural passing and gear that matters (board Q143-Q152)
+
+AI cars used to try a pass on a 15 to 20 s timer: a faster car sat glued to the bumper ahead, then got +13% speed and drove by, anywhere on the lap. With `BAL.natural` (slice, on in the engine preset) and `SimBalance.Natural` (C#, on by default) passing works like this instead. Code: the `NAT` block in `prototype/green-flag-deck.html`, `Race.Natural.cs` in the sim package. Every dial is in `NAT` / `SimBalance.Nat*`.
+
+| Board | What it does |
+|---|---|
+| Q143 Pressure | A car within 0.7 s of a slower car builds Pressure (base 3.2 a second, more with a pace edge, Power on a straight, Handling in a turn, against you when you're idle, and ×1.5 against a car that just passed it). At 100 it attacks. |
+| Q144 Pass zones | A move starts only on a straight or a corner entry; never mid-corner, in esses or in a sweeper. For 8 s after a green flag, anywhere. |
+| Q145 Three steps | **Look** (0.7 s, the car pulls out; the old roll under 30 means the defender covers and it tucks back in). **Alongside** (1.3 to 2.6 s, ×1.25 up top; both cars run at 97% pace, so the pack closes up). **Clear** (an overtake) or **Fall back** (it lifts and keeps 35 Pressure). Contact wrecks happen while alongside. |
+| Q146 Hold the Line | When a car is alongside you, a free special card (Defend family, base read 68). Its tier moves the battle: crit success −60, success −35, fail +12, crit fail +25 and maybe contact. Ignored, the car stats decide. |
+| Q147 Dirty air | Within 0.4 s in a turn, the follower loses up to 1.2% pace (less with Handling). The no-pass clamp is still there as the "you can't drive through him" rule. |
+| Q148 Oval lines | On ovals a move goes inside or up top (up top when the defender covers, or 30% of the time). Up top needs a pusher: +6 and Aero against no push −8. Cars in a line in the draft push the whole line (+0.4% per car, up to 3, scaled by the track's draft). |
+| Q149 AI covers AI | A car pressed from behind by an AI car with 50+ Pressure may cover (+15 against that move for 5 s; Walls and Veterans more often). |
+| Q150 Tires and memory | Below the cliff (32% tires, 3 later per Tire Mgmt point over 5) grip falls away up to 4% more. A passed car comes straight back for 25 s (+6 read, ×1.5 Pressure). |
+| Q151 Stat jobs | A side by side adds Power difference ×3 on a straight or Handling ×3 in a turn, fresher tires ×0.15 a point, and the lane, capped at ±15. Your pass, draft and defend cards get a line "Power 7 vs 5" (or Handling in a turn) against the car you're racing, 1.5 a point, capped at ±6. |
+| Q152 Showing it | Call-outs name the stat that won ("clears you on Power, 7 vs 5", HELD / PASSED pops). The results screen has an **Upgrade report**: your car against the car you started your career with (`G.baseStats`, C# `Career.StartCar`, save format 9): pace from stats, average card odds gained on the cards your upgrades touched, battles you were in, and passes held off (or made) that the first car would have lost. |
+
+## Balance
+
+Harness v11 (`prototype/harness/sim-harness-v11.js`) adds AI passes, cautions and the natural counts per race. 120 races per style (drafter and bully, five tracks, seed 61):
+
+| | Timed moves | Natural |
+|---|---|---|
+| Hands-off vs expected | −0.70 | −0.91 |
+| Human bot vs expected | +6.86 | +6.29 |
+| AI passes a race | ~43 | ~49 |
+| Cautions a race | 1.4 to 1.7 | 1.2 to 1.4 |
+
+The human bot loses about half a place because the matchup line lowers odds against better cars early in a career; that is the point of Q151 and it comes back as you upgrade. On Hard the greedy career bot won 23% of races with an upgraded stock car, so Hard is now cards −13 and Brutal −17 (about 10% wins).
+
+## Known issues found on the way
+
+- The C# view test for the caution line-up passes on its old seed, but about two in three Millbrook races with a caution have a frame where a car jumps more than 0.05 units, with natural passing on or off.
+- The pad bot's focus sticks on a family filter once on Lakeshore (seed 61) with two cards in hand.
+- Fixed: a kart shoved back behind a pass re-fired a draw beat (slice and C#).
