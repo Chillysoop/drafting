@@ -2098,7 +2098,7 @@ function natCall(c,a,e,won,notable){const why=natWhy(e,won),wd=natWhy(e,!won);
  if(c.isMe){commentate(won?`Your driver clears ${natName(a)}${why}. (auto move)`:`Your driver can't make it stick and falls back in line${wd}. (auto move)`);return;}
  if(notable)commentate(won?`${c.ref.name} clears ${a.ref.name}${why} for P${idx(a)+1}.`:`${a.ref.name} holds off ${c.ref.name}${wd}.`,true);}
 /* Q146: a free Hold the Line card while someone is alongside you. */
-function natOfferHold(c){const r=race;if(TUT||!r.hand||r.hold)return;r.holdTier=null;r.hold={uid:'hl'+Math.random().toString(36).slice(2),by:c};r.sideBy=c;r.hand.push({id:'hold_line',uid:r.hold.uid,special:1});
+function natOfferHold(c){const r=race;if(TUT||!r.hand||r.hold||r.hand.length>=HAND_MAX)return;r.holdTier=null;r.hold={uid:'hl'+Math.random().toString(36).slice(2),by:c};r.sideBy=c;r.hand.push({id:'hold_line',uid:r.hold.uid,special:1});
  if(r.sel==null)r.sel=r.hold.uid;if(typeof document!=='undefined'&&!window.__gfdHeadless){flag('ALONGSIDE: HOLD THE LINE','#a98bff','#fff',1.6);renderHand();renderGauges(true);}}
 function natDropHold(){const r=race;let h=r.hold;r.sideBy=null;r.holdTier=null;if(!h&&!r.hand.some(x=>x.id==='hold_line'))return;h=h||{};r.hold=null;r.hand=r.hand.filter(x=>x.id!=='hold_line');if(r.sel===h.uid)r.sel=null;if(typeof document!=='undefined'&&!window.__gfdHeadless)renderHand();}
 /* Q149: an AI car covers the inside from any car pressing it, not only from you. */
@@ -2229,7 +2229,7 @@ function update(dt){reelTick();
  if(r.phase!=='finished'&&r.phase!=='start'&&r.t>=r.nextDraw){if(r.hand.length<HAND_MAX){draw(1);r.nextDraw+=BAL.drawEvery;}else r.nextDraw=r.t+1;}
  if(BAL.beat&&BAL.beatMode==='lap'){
   if(r.phase==='green'){const lb=BAL.lapBeats[t.id],pts=beatPoints(t,lb.pts),u=uOf(meCar().dist),pu=r.lastBeatU;r.lastBeatU=u;
-   if(pu!=null&&pts.some(p=>pu<=u?(pu<p&&p<=u):(p>pu||p<=u))&&r.t-(r.lastBeatAt||-99)>4&&!meCar().pit){r.lastBeatAt=r.t;drawBeat(lb.draw);}
+   if(pu!=null&&pts.some(p=>pu<=u?(pu<p&&p<=u):(pu-u>0.5&&(p>pu||p<=u)))&&r.t-(r.lastBeatAt||-99)>4&&!meCar().pit){r.lastBeatAt=r.t;drawBeat(lb.draw);}
    let du=1;for(const p of pts){const d=uGap(t,u,p);if(d>0&&d<du)du=d;}r.nextBeat=r.t+du*t.lapTime;r.beatGap=t.lapTime/lb.pts;}
   else r.lastBeatU=null;}
  else if(BAL.beat&&r.phase!=='finished'&&r.t>=r.nextBeat){r.nextBeat+=BAL.beat;if(r.phase!=='start')drawBeat();}
@@ -6301,6 +6301,7 @@ function kFairPenalty(){const r=race;if(!r||!r.track.kart||!r.fairOut||r.fairApp
 {const _nc=newCareer;newCareer=function(){const x=_nc.apply(this,arguments);if(G&&G.stats)G.baseStats=Object.assign({},G.stats);return x;};
  const _st=startRace;startRace=function(){if(G&&G.stats&&!G.baseStats)G.baseStats=Object.assign({},G.stats);return _st.apply(this,arguments);};
  const _er=endRace;endRace=function(){if(G)G._gear=BAL.natural&&race?gearReport():null;return _er.apply(this,arguments);};
+ if(window.__gfd)Object.assign(window.__gfd,{NAT,aheadOf,natStart,natTick,natEdge,natOdds,gearReport,gearPanel,passRead});
  const _sr=showReward;showReward=function(){_sr.apply(this,arguments);const el=$('#reward .page-in');if(!el||!G._gear||el.querySelector('.gear-rep'))return;const g2=el.querySelector('.grid.g2');if(g2)g2.insertAdjacentHTML('afterend',gearPanel(G._gear));else el.insertAdjacentHTML('beforeend',gearPanel(G._gear));};}
 {const _sw=showReward;showReward=function(){_sw.apply(this,arguments);const res=G.reward&&G.reward.res;if(!res||!res.fair)return;const el=$('#reward .page-in');if(!el||el.querySelector('.fair-pen'))return;
   const d=document.createElement('div');d.className='panel fair-pen';d.innerHTML=`<h3 style="color:var(--amber)">Fairing penalty</h3><p>Your front fairing was pushed in, so ${res.fair.pen} s went on your time at the flag${res.fair.lost?`: that cost you ${res.fair.lost} place${res.fair.lost>1?'s':''}`:', but nobody was close enough to gain from it'}. Fewer pushes and less door-to-door keeps the fairing straight.</p>`;

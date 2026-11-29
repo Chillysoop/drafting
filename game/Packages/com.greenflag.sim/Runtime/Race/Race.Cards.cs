@@ -213,6 +213,7 @@ namespace GreenFlag.Sim
             if (f == CardFamily.Defend) R.A(Rd((st.Defense - 5) * 2.5), "Defense");
             if (f == CardFamily.Pass && c.Seg.Turn) R.A(Rd((st.Handling - 5) * 1.5), "Handling");
             R.A(Loadout.Spotter - 5, "Spotter");
+            if (Bal.Natural) NatOdds(cd, c, R, st);
             if (Momentum != 0) R.A(Momentum * 2, $"Momentum ×{Momentum}", "mom");
             foreach (var p in Loadout.EquippedParts()) if (p.Read != null) { int v = p.Read(cd, c); if (v != 0) R.A(v, p.Name); }
             foreach (var (v, label) in SetupReads(cd)) R.A(v, label, "setup");
@@ -498,6 +499,7 @@ namespace GreenFlag.Sim
             if (h.Special)
             {
                 if (cd.Id == "evade") { Hazard = null; HazardCard = null; }
+                else if (cd.Id == "hold_line") holdCard = null;
                 else reelCd = T + 15;
             }
             else Discard.Add(h.Id);
@@ -522,6 +524,7 @@ namespace GreenFlag.Sim
             if (car.Dnf) return;
             var c = Ctx();
             var o = a.Odds;
+            if (Bal.Natural && !a.Card.Special) NatGearCard(cd, c, o);
             // the car you were setting up moved away: the card comes back with its costs refunded, so locked odds are never wasted
             var can = cd.Can?.Invoke(c);
             if (can != null && Array.IndexOf(GoneReasons, can) >= 0)
@@ -773,7 +776,8 @@ namespace GreenFlag.Sim
                 if (pu != null && beatU != null && T - lastBeatAt > 4 && Me.Pit == null)
                 {
                     bool hit = false;
-                    foreach (var p in beatU) if (pu <= u ? pu < p && p <= u : p > pu || p <= u) { hit = true; break; }
+                    // a car shoved back a little (a kart settling in behind a pass) isn't a new lap: only a real wrap counts
+                    foreach (var p in beatU) if (pu <= u ? pu < p && p <= u : pu - u > 0.5 && (p > pu || p <= u)) { hit = true; break; }
                     if (hit) { lastBeatAt = T; DrawBeat(Track.BeatDraw); }
                 }
             }

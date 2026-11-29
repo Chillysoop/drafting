@@ -368,6 +368,25 @@ namespace GreenFlag.Sim
             };
             yield return new CardDef
             {
+                Id = "hold_line", Name = "Hold the Line", Family = Defend, Rarity = Rarity.Special, Zone = DamageZone.Side,
+                Text = "Side by side! Hold your lane and make him lift. Ignore it and the move plays out on the car stats.",
+                Real = "Door to door through the corner on the spotter's \"still there, still there\".",
+                Can = c => c.R.SideBy != null ? null : "Only when someone is alongside",
+                Read = (c, R) =>
+                {
+                    R.B(56);
+                    var b = c.R.SideBy;
+                    if (b != null && c.Tires - b.Tires > 10) R.A(6, "Fresher tires"); else if (b != null && b.Tires - c.Tires > 10) R.A(-6, "His tires are fresher");
+                    if (c.Seg.Turn) R.A(4, "You have the line");
+                },
+                OnCritSuccess = c => { c.R.HoldTier = Tier.CritSuccess; c.Mom(1); },
+                OnSuccess = c => c.R.HoldTier = Tier.Success,
+                OnNeutral = c => c.R.HoldTier = Tier.Neutral,
+                OnFail = c => c.R.HoldTier = Tier.Fail,
+                OnCritFail = c => { c.R.HoldTier = Tier.CritFail; c.Dmg(c.Car, 5); },
+            };
+            yield return new CardDef
+            {
                 Id = "reel_in", Name = "Reel Them In", Family = Car, Rarity = Rarity.Special, TireCost = 4, Zone = DamageZone.Side,
                 Text = "Nobody close enough to race. Put your head down and close the gap: +10% speed for 10 s.", Real = "Running down the car ahead lap after lap.",
                 Can = c => c.Ahead == null ? NoAhead : null,

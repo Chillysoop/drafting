@@ -13,7 +13,7 @@ namespace GreenFlag.Sim.Tests
         {
             "tuck_in", "bump_draft", "side_draft", "slingshot", "draft_train", "dive_bomb", "high_line", "bump_run", "crossover", "block", "clear_air",
             "save_tires", "push_limit", "hot_laps", "spotter_focus", "regroup", "restart_jump", "choose_lane", "fast_stop", "send_it", "stay_out",
-            "evade", "reel_in", "tape_grille",
+            "evade", "hold_line", "reel_in", "tape_grille",
         };
         public static readonly string[] SliceKart =
         {
@@ -27,7 +27,7 @@ namespace GreenFlag.Sim.Tests
         {
             var ids = CardBook.All.Select(c => c.Id).OrderBy(x => x).ToArray();
             Assert.Equal(SliceStock.Concat(SliceKart).OrderBy(x => x).ToArray(), ids);
-            Assert.Equal(37, ids.Length);
+            Assert.Equal(38, ids.Length);
         }
 
         [Theory]
@@ -114,6 +114,7 @@ namespace GreenFlag.Sim.Tests
             ["send_it"] = new Spec { Tier = Tier.CritFail, Check = (r, s) => { Assert.Equal(s.Wrecks + 1, r.Wrecks); Assert.True(r.Me.Damage > s.Damage); Assert.Equal(s.Heat + 2, r.Heat); } },
             ["stay_out"] = new Spec { Setup = Scenario.ToCaution, Check = (r, s) => { Assert.Equal(PitService.Stay, r.Caution.Mine); Assert.Equal(1, r.StartGain); Assert.Equal(10, r.RestartBuff); } },
             ["evade"] = new Spec { Check = (r, s) => Assert.True(HasPace(r.Me, 1.02)) },
+            ["hold_line"] = new Spec { Setup = r => { Scenario.CarBehind(r); r.SideBy = r.BehindOf(r.Me); }, Check = (r, s) => Assert.Equal(Tier.Success, r.HoldTier) },
             ["reel_in"] = new Spec { Check = (r, s) => Assert.True(HasPace(r.Me, 1.10)) },
             ["tape_grille"] = new Spec { Tier = Tier.CritFail, Check = (r, s) => { Assert.True(r.Me.Damage >= s.Damage + 20); Assert.True(r.Me.Zones.Nose > 0); } },
             ["k_tow"] = new Spec { Track = "hollow", Check = (r, s) => { Assert.Equal(s.Tow + 1, r.Tow); Assert.True(HasPace(r.Me, 1.03)); } },

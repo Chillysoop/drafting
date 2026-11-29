@@ -27,29 +27,12 @@ namespace GreenFlag.Sim
             double g = a != null ? GapSec(a, car) : double.PositiveInfinity;
             car.NextMove = T + Rng.Rand(15, 20) * (car.Trait == Trait.Aggressive ? 0.85 : 1) / (car.IsMe ? 1 : D.Aggr);
             bool autoPass = !car.IsMe || D.Level == DifficultyLevel.Easy;
-            if (a != null && a.Pit == null && g < 0.55 && autoPass)
+            if (a != null && a.Pit == null && g < 0.55 && autoPass && !Bal.Natural)
             {
-                double read = 46 + (PaceMult(car) - PaceMult(a)) * 900 + (car.Stats.Racecraft - a.Stats.Defense) * 3 - (Track.PassDiff - 1) * 25 + ShapeAi(car);
-                if (car.Trait == Trait.Aggressive) read += 8;
-                if (!car.IsMe) read += (D.Aggr - 1) * 20;
-                if (car.Trait == Trait.Closer && Leader.Dist > Track.Laps * 0.8) read += 10;
-                if (car.Trait == Trait.Restarter && T - LastGreenAt < 12) read += 15;
-                if (a.Trait == Trait.Wall) read -= 10;
-                read += KartAi(car, a);
-                read += LateRead(car, a);
-                // defending makes a pass harder, but should not make the attacker more likely to crash
-                double def = 0;
-                if (a.HasEffect(EffectKind.Block)) def += 35;
-                if (a.HasEffect(EffectKind.Hold)) def += 30;
-                if (a.IsMe) read += D.VsMe + (Heat >= 3 ? Heat * 4 : 0) + IdlePressure();
-                if (a.IsMe && IsRival(car)) { var lean = RivalAttack(car); if (lean == null) return; read += lean.Value; }
-                if (car.IsMe) read += D.Auto;
-                double sd = Math.Max(8, 16 - car.Stats.Consistency * 0.6) + (car.Trait == Trait.Rookie ? 4 : 0);
+                var pr = PassRead(car, a);
+                if (pr == null) return;
+                var (read, def, sd, cfT) = pr.Value;
                 double raw = read + Rng.Gauss() * sd, roll = raw - def;
-                double cfT = 6 * Track.Contact;
-                if (car.Trait == Trait.Aggressive) cfT += 3;
-                if (car.Trait == Trait.Veteran) cfT -= 3;
-                if (car.IsMe && D.Level == DifficultyLevel.Easy) cfT = -99;
                 double trackK = Bal.TrackWreck && Track.AiWreckK.HasValue ? Track.AiWreckK.Value : 1;
                 if (raw < cfT && Rng.NextDouble() < Bal.AiWreck * trackK)
                     Wreck(car, Rng.NextDouble() < (a.IsMe ? 0.3 : 0.5) ? a : null, "gets loose making a move");
@@ -77,6 +60,7 @@ namespace GreenFlag.Sim
                     return;
                 }
             }
+            if (Bal.Natural && !car.IsMe && NatCover(car)) return;
             if (a != null && g < Track.DraftRange) { AddPace(car, 1.012, 6); car.Tires = Math.Max(5, car.Tires - 1.5); }
             else if (car.Tires < 55) WearFx(car, 0.7, 15);
         }

@@ -69,6 +69,7 @@ namespace GreenFlag.Sim
             Loadout = s.Loadout;
             PitPolicy = s.PitPolicy;
             qualiCard = s.QualiCard;
+            StartCar = s.StartCar;
             if (Loadout != null) { CardRng = new SimRng(s.Seed ^ 0xC4A2D5EBu); RadioRng = new SimRng(s.Seed ^ 0x7AD10CA1u); }
             minGap = Shape.MinGap;
             baseV = 1 / Track.LapTime;
@@ -236,6 +237,7 @@ namespace GreenFlag.Sim
             double sp = (s.Power - 5) * 0.0032 + (s.Handling - 5) * 0.0024 * Track.HandlingW + (s.Racecraft - 5) * 0.0012;
             double m = 1 + sp * spec;
             m *= 1 - (1 - car.Tires / 100) * Bal.TireGrip;
+            if (Bal.Natural) m *= NatCliff(car) * NatSide(car);
             m *= RulesPace(car);
             var z = car.Zones;
             m *= 1 - (z.Nose * Bal.DzPaceNose + z.Side * Bal.DzPaceSide + z.Tail * Bal.DzPaceTail) / 100;
@@ -291,6 +293,7 @@ namespace GreenFlag.Sim
             if (Heat > 0 && T - HeatAt > 25 / HeatCoolK) { Heat--; HeatAt = T; }
             if (CardsOn) CardsFreezeTick(dt);
             foreach (var c in Cars) c.Effects.RemoveAll(e => e.Until <= T);
+            if (Bal.Natural) NatTick(dt);
 
             var lead = Order[0];
             for (int i = 0; i < Order.Count; i++)
@@ -314,6 +317,7 @@ namespace GreenFlag.Sim
                             if (c.IsMe) dm *= Mods.Draft;
                             v += baseV * dm;
                         }
+                        if (Bal.Natural) v += baseV * NatAir(c, a, i);
                     }
                     double wearRate = 0.24 * Track.Wear * Diff.Wear * (1 - (c.Stats.TireMgmt - 5) * 0.04) * (c.Trait == Trait.Smooth ? 0.85 : 1) * (c.IsMe ? Mods.Wear * MySetupWear : 1);
                     foreach (var e in c.Effects) if (e.Kind == EffectKind.Wear) wearRate *= e.Mult;

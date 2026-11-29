@@ -134,6 +134,8 @@ namespace GreenFlag.Sim
 
         public Difficulty Difficulty => Difficulty.For(Diff);
         public CarStats Car => Base.Car;
+        /// <summary>The car you started your career with (save format 9). The Upgrade report compares your car with it.</summary>
+        public CarStats StartCar;
         public bool Kart => Series == Series.Kart;
         /// <summary>This season's calendar once a save has fixed it (step 40, save format 5); null = the series' calendar in this build.
         /// A season that is under way keeps the tracks it started with when a later build changes the calendar.</summary>
@@ -163,6 +165,7 @@ namespace GreenFlag.Sim
             l.Deck = new List<string>(); l.Parts = new List<string>();
             c.Driver = Driver.New(background ?? DriverRules.BgFor(persona));
             c.SyncDriverStats();
+            c.StartCar = c.Car.Clone();
             c.NewStaff();
             c.Contract.Series = c.Series;
             c.Ladder.Add(c.Series);
@@ -227,6 +230,7 @@ namespace GreenFlag.Sim
             if (QualiDone) { s.Grid = new List<int>(Qual.Grid); s.QualiCard = Qual.Card; }
             s.Difficulty = Difficulty;
             s.PitPolicy = PitPolicy.Player;
+            s.StartCar = StartCar;
             TrackDecks[t.Id] = new List<string>(Deck);
             return s;
         }
@@ -484,6 +488,7 @@ namespace GreenFlag.Sim
         {
             var c = (Career)MemberwiseClone();
             c.Base = Base.Clone();
+            c.StartCar = StartCar?.Clone();
             c.Collection = new List<string>(Collection); c.Deck = new List<string>(Deck); c.PartsOwned = new List<string>(PartsOwned);
             c.Tune = Tune.Clone();
             c.Hist = Hist.ToDictionary(kv => kv.Key, kv => new CardHistory { Plays = kv.Value.Plays, Succ = kv.Value.Succ });

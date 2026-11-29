@@ -60,10 +60,10 @@ namespace GreenFlag.Sim.Tests
         // Golden seeds: the exact race these setups produce today. A change that moves them is a sim change: if it was on
         // purpose, run `dotnet run --project sim/GreenFlag.Harness -- race <track> <seed>` and paste the new fingerprint.
         [Theory]
-        [InlineData("carver", 61u, "54b9624ae5932056")] // step 42: intermediate tire fall-off (Bal.StockRules) moved it
-        [InlineData("mill", 62u, "f59b5524e24a079e")]
-        [InlineData("hollow", 63u, "0f56cd0a7c9947e5")] // step 40: the kart field (Bal.KartField) moved it
-        [InlineData("cross", 64u, "2df1d989010d6652")]
+        [InlineData("carver", 61u, "04fee31b0d05efdc")] // step 42: intermediate tire fall-off (Bal.StockRules) moved it
+        [InlineData("mill", 62u, "9335c6cf50159c70")]
+        [InlineData("hollow", 63u, "eecc4c192a4e8159")] // step 40: the kart field (Bal.KartField) moved it
+        [InlineData("cross", 64u, "816cd6ebdb1be3cd")]
         public void GoldenSeeds(string track, uint seed, string fingerprint)
         {
             Assert.Equal(fingerprint, Run(track, seed).Fingerprint());
