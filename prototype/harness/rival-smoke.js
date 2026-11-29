@@ -10,7 +10,8 @@ const html=process.argv[2],shots=process.argv[3]||null;
 (async()=>{const b=await chromium.launch();const errs=[];
  const fail=m=>{console.log('FAIL',m);process.exitCode=1;};
  for(const [W,H] of [[1280,900],[390,844]]){
-  const p=await b.newPage({viewport:{width:W,height:H}});p.on('pageerror',e=>errs.push(e.message));
+  const p=await b.newPage({viewport:{width:W,height:H}});await p.addInitScript(()=>{window.__gfdClassicUI=1;}); // the single-page title and garage these checks were written for
+  p.on('pageerror',e=>errs.push(e.message));
   const shot=async n=>{if(shots)await p.screenshot({path:`${shots}/${n}-${W}.png`,fullPage:false});};
   const load=async()=>{await p.goto('file://'+html);await p.waitForTimeout(350);};
   const click=async sel=>{await p.click(sel);await p.waitForTimeout(80);};
@@ -79,8 +80,8 @@ const html=process.argv[2],shots=process.argv[3]||null;
    const out={pass0:odds(0),pass5:odds(5),pass8:odds(8),def0:def(0),def8:def(8),block0:(st.g=0,g.rivalBlock(rv)),block5:(st.g=5,g.rivalBlock(rv)),lean0:(st.g=0,g.rivalLean(rv)),lean5:(st.g=5,g.rivalLean(rv)),pc5:(st.g=5,g.paybackChance(rv)),pc8:(st.g=8,g.paybackChance(rv)),resp:(st.g=-3,odds(-3))};
    // payback through the real AI move: the rival right behind you at Grudge 8, dice forced
    const mi=r.order.indexOf(m);r.order.splice(r.order.indexOf(rv),1);r.order.splice(r.order.indexOf(m)+1,0,rv);rv.dist=m.dist-0.002;rv.pit=null;m.pit=null;
-   const mr=Math.random;Math.random=()=>0.001;st.g=0;r.rpaid={};const n0=r.rinc.length;g.autoMove(rv);const pay0=r.rinc.slice(n0).filter(x=>x.k==='payback').length;
-   st.g=8;g.autoMove(rv);Math.random=mr;const pay8=r.rinc.filter(x=>x.k==='payback'&&x.id===id).length;
+   const mr=Math.random;Math.random=()=>0.001;st.g=0;r.rpaid={};const n0=r.rinc.length;(g.BAL.natural?g.natStart(rv,g.aheadOf(rv)):g.autoMove(rv));const pay0=r.rinc.slice(n0).filter(x=>x.k==='payback').length;
+   st.g=8;rv.bat=null;(g.BAL.natural?g.natStart(rv,g.aheadOf(rv)):g.autoMove(rv));Math.random=mr;const pay8=r.rinc.filter(x=>x.k==='payback'&&x.id===id).length;
    return {...out,pay0,pay8,spin:m.spinning>0,gAfter:st.g,settle:g.RIVALS[rv.ref.rival].settle};},w.id);
   if(!(d.pass5<d.pass0&&d.pass8<d.pass5&&d.resp>d.pass0&&d.def8<d.def0))fail('odds vs a rival '+JSON.stringify(d));
   if(!(d.block5>d.block0&&d.lean5>d.lean0&&d.pc5===0&&d.pc8>0))fail('rival behaviour '+JSON.stringify(d));

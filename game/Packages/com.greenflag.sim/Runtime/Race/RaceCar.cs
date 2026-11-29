@@ -5,7 +5,7 @@ namespace GreenFlag.Sim
     public enum PitService { Stay, Fuel, Two, Four }
     public enum PitStage { In, Box, Out }
 
-    public enum EffectKind { Pace, Wear, Block, Hold }
+    public enum EffectKind { Pace, Wear, Block, Hold, Cover }
 
     /// <summary>A timed modifier on one car: a pace or tire-wear multiplier, or a defensive block.</summary>
     public struct CarEffect
@@ -59,6 +59,13 @@ namespace GreenFlag.Sim
         public int Passes;
         /// <summary>Kart: covering the inside after a Show the Inside feint, until this time.</summary>
         public double CoverUntil = double.NegativeInfinity;
+
+        // natural passing (board Q143-Q150): Pressure built up behind the car ahead, the move in progress, the car attacking this
+        // one, and the car that just passed this one (it comes straight back at it until MemUntil)
+        public double Press;
+        public Battle Bat;
+        public RaceCar BatBy, MemFoe;
+        public double MemUntil = double.NegativeInfinity;
 
         // fuel and pit road
         public double Fuel, Burn = 1, Stall, DryAt, PitSlip;

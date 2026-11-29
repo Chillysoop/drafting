@@ -34,6 +34,10 @@ namespace GreenFlag.Sim
         public string QualiCard;
         /// <summary>Who plays your pit stops when the race has cards.</summary>
         public PitPolicy PitPolicy = PitPolicy.Bot;
+        /// <summary>The car you started your career with, for the race's Upgrade report (board Q152). Null = no report.</summary>
+        public CarStats StartCar;
+        /// <summary>Board Q160: car points the field has gained since you joined this series (Career.FieldUp).</summary>
+        public int FieldUp;
 
         /// <summary>A race on a fresh field for the track's series, everything rolled from one seed.</summary>
         public static RaceSetup Quick(TrackDef track, uint seed, CarStats myStats = null)

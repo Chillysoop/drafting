@@ -131,13 +131,13 @@ namespace GreenFlag.Harness
                 foreach (var kv in cells.Where(k => k.Key.st == st)) { a.N += kv.Value.N; a.VsExp += kv.Value.VsExp; a.Dnf += kv.Value.Dnf; a.Plays += kv.Value.Plays; }
                 return a;
             }
-            if (Part("races")) targets.Add(T("careful play vs expected, all stock tracks (slice rules +6.6)", "+5 to +14", All("smart").VsExp / All("smart").N, 6, 14));
+            if (Part("races")) targets.Add(T("careful play vs expected, all stock tracks (slice rules +6.6; board Q153 Normal cards -4 and Q143-Q152 natural passing take ~2 off)", "+3 to +14", All("smart").VsExp / All("smart").N, 3, 14));
             if (Part("races")) targets.Add(T("hands-off vs expected", "-4 to +1", All("none").VsExp / All("none").N, -4, 1));
             if (Part("races")) targets.Add(T("card spam DNF % (slice rules 62%)", "40% to 85%", 100.0 * All("spam").Dnf / All("spam").N, 40, 85));
             foreach (var t in stock.Where(_ => Part("races")))
             {
                 var c = cells[(t.Id, "smart")];
-                targets.Add(T($"careful play vs expected at {t.Id}", "+2 to +16", c.VsExp / c.N, 2, 16));
+                targets.Add(T($"careful play vs expected at {t.Id} (+2 before board Q153 made Normal cards -4)", "0 to +16", c.VsExp / c.N, 0, 16));
             }
 
             // ---------------------------------------------------------------- decks

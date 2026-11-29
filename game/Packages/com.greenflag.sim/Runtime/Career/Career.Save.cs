@@ -14,7 +14,7 @@ namespace GreenFlag.Sim
         /// </summary>
         public static readonly IReadOnlyDictionary<Type, string[]> SaveCoverage = new Dictionary<Type, string[]>
         {
-            [typeof(Career)] = new[] { "Name", "Persona", "Series", "Diff", "Info", "Stakes", "Survive", "Money", "Season", "RaceIdx", "Over", "Base", "Collection", "Deck", "PartsOwned", "Equipped", "Tune", "Hist", "TrackDecks", "Results", "ShopPart", "ShopRerolls", "shopRolled", "Reward", "DeckNote", "deckFor", "Seed", "Rng",
+            [typeof(Career)] = new[] { "Name", "Persona", "Series", "Diff", "Info", "Stakes", "Survive", "Money", "Season", "RaceIdx", "Over", "Base", "Collection", "Deck", "PartsOwned", "Equipped", "Tune", "Hist", "TrackDecks", "Results", "ShopPart", "ShopRerolls", "shopRolled", "Reward", "DeckNote", "deckFor", "Seed", "Rng", "StartCar", "FieldUp",
                 "Field", "Pts", "Contract", "Sponsor", "SponsorOffers", "Objectives", "RivalId", "Past", "Review", "Offers", "Ladder", "Qual", "QualRunning", "-ContractNote", "Cal",
                 "Driver", "Event", "EventsHeld", "Staff", "Hire", "hireFor", "Poach", "Poached",
                 "Class", "ClassRng", "Inbox", "msgN", "News", "-RivalsOn" },
@@ -41,7 +41,7 @@ namespace GreenFlag.Sim
             [typeof(ContractOffer)] = new[] { "Kind", "Series", "Team", "Rating", "Per", "Sign", "Name", "Neg" },
             [typeof(StandRow)] = new[] { "Pos", "Id", "Pts", "Wins", "Best", "Name", "Team", "IsMe" },
             [typeof(PastSeason)] = new[] { "Season", "Rank", "Pts", "Series", "Sponsor", "Met" },
-            [typeof(SeasonReview)] = new[] { "Season", "Rank", "Pts", "Series", "Table", "Sponsor", "Goal", "Prog", "Met", "Bonus", "RenewPer", "RenewBonus" },
+            [typeof(SeasonReview)] = new[] { "Season", "Rank", "Pts", "FieldUp", "Series", "Table", "Sponsor", "Goal", "Prog", "Met", "Bonus", "RenewPer", "RenewBonus" },
             [typeof(QualiResult)] = new[] { "Season", "RaceIdx", "Pos", "Best", "TrackId", "Card", "Grid", "Times", "Time", "Avg", "Skip", "Counts" },
             // step 38: the driver. A rolled check keeps its dice and its lines; its sums, odds and tier are worked out again on load.
             [typeof(Driver)] = new[] { "Bg", "Attr", "Prof", "Lvl", "Xp", "Pts", "Hype", "Fans", "Respect", "ImgX", "ImgY", "Trail", "Log", "NextMom" },
@@ -73,7 +73,7 @@ namespace GreenFlag.Sim
                 .Set("diff", Diff.ToString()).Set("info", Info.ToString()).Set("stakes", Stakes.ToString()).Set("survive", Survive)
                 .Set("money", Money).Set("season", Season).Set("raceIdx", RaceIdx).Set("over", Over)
                 .Set("seed", (long)Seed).Set("rng", (long)Rng.State)
-                .Set("base", LoadoutJson(Base))
+                .Set("base", LoadoutJson(Base)).Set("startCar", CarJson(StartCar ?? Car)).Set("fieldUp", GrowJson(FieldUp))
                 .Set("collection", JsonValue.Of(Collection)).Set("deck", JsonValue.Of(Deck)).Set("partsOwned", JsonValue.Of(PartsOwned));
             var eq = JsonValue.Obj();
             foreach (PartSlot s in Enum.GetValues(typeof(PartSlot))) if (Equipped.TryGetValue(s, out var id)) eq.Set(s.ToString(), id);
@@ -109,8 +109,10 @@ namespace GreenFlag.Sim
                     Diff = j["diff"].Enum(DifficultyLevel.Normal), Info = j["info"].Enum(InfoLevel.Full), Stakes = j["stakes"].Enum(Stakes.Standard),
                     Survive = j["survive"].Int(), Money = j["money"].Int(), Season = j["season"].Int(1), RaceIdx = j["raceIdx"].Int(), Over = j["over"].Bool(),
                     Seed = j["seed"].UInt(), Rng = new SimRng(j["rng"].UInt()), Base = LoadoutFrom(j["base"]),
+                    StartCar = CarFrom(j["startCar"].IsNull ? j["base"]["car"] : j["startCar"]),
                     Collection = j["collection"].Strings(), Deck = j["deck"].Strings(), PartsOwned = j["partsOwned"].Strings(), Tune = TuneFrom(j["tune"]),
                 };
+                foreach (var kv in j["fieldUp"].IsNull ? Enumerable.Empty<KeyValuePair<string, JsonValue>>() : j["fieldUp"].Fields) c.FieldUp[(Series)Enum.Parse(typeof(Series), kv.Key)] = kv.Value.Int();
                 Personas.Get(c.Persona);
                 foreach (var kv in j["equipped"].Fields)
                 {
@@ -169,11 +171,26 @@ namespace GreenFlag.Sim
         static JsonValue TuneJson(Tune u) => JsonValue.Obj().Set("hand", u.Hand).Set("aero", u.Aero).Set("focus", u.Focus.ToString());
         static Tune TuneFrom(JsonValue j) => new Tune { Hand = Math.Max(-2, Math.Min(2, j["hand"].Int())), Aero = Math.Max(-2, Math.Min(2, j["aero"].Int())), Focus = j["focus"].Enum(ComboFocus.None) };
 
+        static JsonValue CarJson(CarStats c) => JsonValue.Obj().Set("power", c.Power).Set("handling", c.Handling).Set("aero", c.Aero).Set("durability", c.Durability)
+            .Set("racecraft", c.Racecraft).Set("defense", c.Defense).Set("consistency", c.Consistency).Set("tireMgmt", c.TireMgmt);
+
+        static CarStats CarFrom(JsonValue c) => new CarStats { Power = c["power"].Int(), Handling = c["handling"].Int(), Aero = c["aero"].Int(), Durability = c["durability"].Int(), Racecraft = c["racecraft"].Int(), Defense = c["defense"].Int(), Consistency = c["consistency"].Int(), TireMgmt = c["tireMgmt"].Int() };
+
+        /// <summary>Save format 8 to 9 (board Q152): the car you started your career with. An older career takes its car as it is now,
+        /// so its Upgrade report starts counting from here.</summary>
+        static JsonValue GrowJson<T>(Dictionary<Series, T> d)
+        {
+            var o = JsonValue.Obj();
+            foreach (Series s in Enum.GetValues(typeof(Series))) if (d.TryGetValue(s, out var v)) o.Set(s.ToString(), Convert.ToDouble(v));
+            return o;
+        }
+        /// <summary>Save format 9 to 10 (board Q160): no field growth yet (it catches up before the next race).</summary>
+        public static JsonValue MigrateV9(JsonValue c) { if (c["fieldUp"].IsNull) c.Set("fieldUp", JsonValue.Obj()); return c; }
+        public static JsonValue MigrateV8(JsonValue c) { if (c["startCar"].IsNull) c.Set("startCar", c["base"]["car"]); return c; }
+
         static JsonValue LoadoutJson(PlayerLoadout l)
         {
-            var c = l.Car;
-            var car = JsonValue.Obj().Set("power", c.Power).Set("handling", c.Handling).Set("aero", c.Aero).Set("durability", c.Durability)
-                .Set("racecraft", c.Racecraft).Set("defense", c.Defense).Set("consistency", c.Consistency).Set("tireMgmt", c.TireMgmt);
+            var car = CarJson(l.Car);
             var p = l.Crew;
             var crew = JsonValue.Obj().Set("laneCut", p.LaneCut).Set("chance", p.Chance).Set("tireOdds", p.TireOdds).Set("fuelOdds", p.FuelOdds)
                 .Set("pitHand", p.PitHand).Set("prep", p.Prep).Set("releaseWindow", p.ReleaseWindow).Set("bodyMen", p.BodyMen)
@@ -188,7 +205,7 @@ namespace GreenFlag.Sim
             var c = j["car"];
             var l = new PlayerLoadout
             {
-                Car = new CarStats { Power = c["power"].Int(), Handling = c["handling"].Int(), Aero = c["aero"].Int(), Durability = c["durability"].Int(), Racecraft = c["racecraft"].Int(), Defense = c["defense"].Int(), Consistency = c["consistency"].Int(), TireMgmt = c["tireMgmt"].Int() },
+                Car = CarFrom(c),
                 CrewChief = j["crewChief"].Int(3), Spotter = j["spotter"].Int(3), Engineer = j["engineer"].Int(3), PitCrew = j["pitCrew"].Int(),
                 PitDeck = j["pitDeck"].Strings(), Grit = j["grit"].Int(10), Wits = j["wits"].Int(10), Radio = j["radio"].Bool(true),
             };

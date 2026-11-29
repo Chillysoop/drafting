@@ -12,7 +12,7 @@ const {chromium}=require('playwright');
 (async()=>{
  const [N,html,out,runsArg,extra]=[+process.argv[2]||4,process.argv[3],process.argv[4]||'career.json',process.argv[5]||'human:mix,none:mix',JSON.parse(process.argv[6]||'{}')];
  const b=await chromium.launch();const p=await b.newPage({viewport:{width:1280,height:800}});
- const errs=[];p.on('pageerror',e=>{errs.push(e.message);console.log('PAGEERR',e.message);});
+ p.on('console',m=>{if(/^GROW/.test(m.text()))console.log(m.text());});const errs=[];p.on('pageerror',e=>{errs.push(e.message);console.log('PAGEERR',e.message);});
  await p.goto('file://'+html);await p.waitForTimeout(300);
  const res=await p.evaluate(({N,runs,X})=>{const g=window.__gfd,L=window.__gfdLate;
   if(X.pre)(0,eval)(X.pre);if(X.econ&&window.__gfdSeason)Object.assign(window.__gfdSeason.ECON,X.econ);
@@ -60,7 +60,7 @@ const {chromium}=require('playwright');
    }
    let k=0;while(g.race===r&&k++<400)g.update(0.05);window.__gfdHeadless=false;
    return {calls:r.stats.calls||0,cwon:r.stats.callsWon||0,combos:r.stats.combos||0};}
-  function career(policy,build,seed,arch){seedRng(seed);const T=g.titleSel;T.sched=X.start==='stock'?'mixed':X.start==='late'?'late':'kart';T.arch=X.start&&X.start!=='kart'?['drafter','bully','whisperer','restart','gambler'][seed%5]:arch;T.diff='normal';T.info='full';T.stakes='standard';T.bg=null;T.name='Bot';
+  function career(policy,build,seed,arch){seedRng(seed);const T=g.titleSel;T.sched=X.start==='stock'?'mixed':X.start==='late'?'late':'kart';T.arch=X.start&&X.start!=='kart'?['drafter','bully','whisperer','restart','gambler'][seed%5]:arch;T.diff=X.diff||'normal';T.info='full';T.stakes='standard';T.bg=null;T.name='Bot';
    g.newCareer();const G=g.G;if(X.stats)Object.assign(G.stats,X.stats);G.nextObjectives=g.rollRaceObjectives();const rows=[];let cr=0,signs=[];
    while(cr<(X.races||34)){
     signSponsor();evBot();

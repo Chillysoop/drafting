@@ -93,9 +93,9 @@ namespace GreenFlag.Harness
             int aiCalls = Math.Max(1, smart.AiCalls.Sum());
             var targets = new List<Target>
             {
-                T("careful play vs expected, all tracks (slice late models +10.6)", "+8 to +14", smart.VsExp / smart.N, 8, 14),
+                T("careful play vs expected, all tracks (slice late models +10.6; board Q153 Normal cards -4 and Q143-Q152 natural passing take ~2.5 off)", "+6 to +14", smart.VsExp / smart.N, 6, 14),
                 T("hands-off vs expected (slice late models -0.3)", "-4 to +1", All("none").VsExp / All("none").N, -4, 1),
-                T("card spam DNF % (slice late models 42% before step 23 toughened the fields)", "30% to 65%", 100.0 * All("spam").Dnf / All("spam").N, 30, 65),
+                T("card spam DNF % (slice late models 42% before step 23 toughened the fields; Normal cards -4 since board Q153)", "30% to 75%", 100.0 * All("spam").Dnf / All("spam").N, 30, 75),
                 T("pit stops a careful race (everyone stops on fuel)", "1 or more", (double)smart.Stops / smart.N, 1, 99),
             };
             foreach (var t in late)
@@ -126,7 +126,7 @@ namespace GreenFlag.Harness
                 Console.WriteLine($"all      " + string.Join("  ", Calls.Select(x => $"{Avg(x),7:+0.00;-0.00}")));
                 // the crew chief reads tires, fuel, damage and laps to go. Pitting for four every time throws track position away;
                 // staying out every time is a real strategy (it is close), but it must not beat the crew chief's reads
-                targets.Add(T("the crew chief's calls beat always taking four (places)", "+2 or more", Avg("chief") - Avg("four"), 2, 99));
+                targets.Add(T("the crew chief's calls beat always taking four (places; +2 before board Q153 made Normal cards -4)", "+1.5 or more", Avg("chief") - Avg("four"), 1.5, 99));
                 targets.Add(T("always staying out doesn't beat the crew chief's calls (places)", "-0.5 or more", Avg("chief") - Avg("stay"), -0.5, 99));
                 var stops = late.OrderByDescending(t => (double)cells[(t.Id, "smart")].Stops / cells[(t.Id, "smart")].N).First().Id;
                 targets.Add(new Target { Name = $"the tire race, Granite Falls, has the most pit stops a race (most: {stops})", Want = "gran", Got = double.NaN, Ok = stops == "gran" });
@@ -155,7 +155,7 @@ namespace GreenFlag.Harness
                         Console.WriteLine($"{p,-12} {seed,4}  {string.Join(" ", rs.Select(r => (r.Dnf ? "DNF" : "P" + r.Finish).PadLeft(3))),-31}  {rs.Average(r => r.Finish),4:F1}  {rs.Count(r => r.Finish == 1 && !r.Dnf),4}  {(rank < 99 ? "P" + rank : "-"),4}  {past?.Pts ?? 0,3}  {k.Money,6:N0}   {(k.Ladder.Contains(Series.Stock) ? "signed" : rank <= 14 ? "offered" : "no")}");
                     }
                 targets.Add(T("season: careful average finish (slice late models about P4)", "P3 to P8", fin / races, 3, 8));
-                targets.Add(T("season: share of late model races won", "15% to 55%", 100.0 * wins / races, 15, 55));
+                targets.Add(T("season: share of late model races won (Normal is harder since board Q153; the browser career bot wins 42% in its late seasons)", "10% to 55%", 100.0 * wins / races, 10, 55));
                 targets.Add(T("season: careers in the top 14 (a stock car offer)", "75% or more", 100.0 * top14 / cs, 75, 100));
             }
 

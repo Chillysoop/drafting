@@ -34,6 +34,7 @@ namespace GreenFlag.Sim.Tests
         {
             var r = Scenario.Green("carver");
             r.Bal.StockRules = false;   // the slice's formula; step 42's intermediate rules (dirty air) are tested in StockSeriesTests
+            r.Bal.Natural = false;      // the Power / Handling matchup line (board Q151) is tested in NaturalPassingTests
             var cd = CardBook.Get("tuck_in");
             var o = r.ComputeOdds(cd, r.Ctx());
             // the five bands of a normal around the read: crit fail < 14 (folded into fail: Tuck In can't wreck), fail < 35, neutral < 58, success < 90
@@ -44,9 +45,32 @@ namespace GreenFlag.Sim.Tests
             double s = F(90) - F(58), cs = 1 - F(90);
             if (s + cs <= 0.9) { Assert.Equal(s, o[Tier.Success], 9); Assert.Equal(cs, o[Tier.CritSuccess], 9); }
             else Assert.Equal(0.9, o.Succ, 9);
-            // the read is the card's own read plus the modifiers: Racecraft 4 (-2), Spotter 3 (-2), stock field (-12), engine odds adjust (-5)
+            // the read is the card's own read plus the modifiers: Racecraft 4 (-2), Spotter 3 (-2), stock field (-12), Normal field (-4, board Q153), engine odds adjust (-5)
             var R = new OddsBuilder(); cd.Read(r.Ctx(), R);
-            Assert.Equal(R.V - 2 - 2 - 12 - 5 + (r.AheadOf(r.Me).Stats.Defense > 4 ? -(r.AheadOf(r.Me).Stats.Defense - 4) * 2 : 0), o.Read, 9);
+            Assert.Equal(R.V - 2 - 2 - 12 - 4 - 5 + (r.AheadOf(r.Me).Stats.Defense > 4 ? -(r.AheadOf(r.Me).Stats.Defense - 4) * 2 : 0), o.Read, 9);
+        }
+
+        [Fact]
+        public void DifficultyReadsOnCards()
+        {
+            // board Q153: Easy +2, Normal -4, Hard -13, Brutal -17 on every card read, karts at 60%; karts cap at 85%
+            double ReadAt(string track, DifficultyLevel lv)
+            {
+                var t = Tracks.ById(track);
+                var s = RaceSetup.Quick(t, 61, Scenario.Plain(t.Kart));
+                s.Difficulty = Difficulty.For(lv);
+                var r = new Race(s);
+                while (r.Phase != RacePhase.Green) r.Tick();
+                r.Tick();
+                var cd = CardBook.Get(t.Kart ? "k_tow" : "tuck_in");
+                return r.ComputeOdds(cd, r.Ctx()).Read;
+            }
+            Assert.Equal(-9, ReadAt("carver", DifficultyLevel.Hard) - ReadAt("carver", DifficultyLevel.Normal), 9);
+            Assert.Equal(6, ReadAt("carver", DifficultyLevel.Easy) - ReadAt("carver", DifficultyLevel.Normal), 9);
+            Assert.Equal(-8, ReadAt("hollow", DifficultyLevel.Brutal) - ReadAt("hollow", DifficultyLevel.Normal), 9); // -10 vs -2
+            var k = Scenario.Green("hollow");
+            k.SetBuff(80, null, "test");
+            foreach (var id in k.Loadout.Deck) { var o = k.ComputeOdds(CardBook.Get(id), k.Ctx()); Assert.True(o.Succ <= 0.85 + 1e-9); }
         }
 
         [Fact]
