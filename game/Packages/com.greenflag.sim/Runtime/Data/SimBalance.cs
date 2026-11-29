@@ -87,6 +87,8 @@ namespace GreenFlag.Sim
         public int Board = 3, BoardDraw = 1;
         public bool TossFx = true, RiskFocus = true, Reel = true;
         public double OddsAdj = -5, CfLine = 14, OddsCap = 0.9;
+        /// <summary>Q153: kart cards cap lower than stock cards (0 = same cap).</summary>
+        public double KartOddsCap = 0.85;
         /// <summary>The crew chief waves you out this long after the release window closes.</summary>
         public double ChiefLate = 5;
         /// <summary>Your stops are the pit mini-game (off = the step 26 timed stop).</summary>

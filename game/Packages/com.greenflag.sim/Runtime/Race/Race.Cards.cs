@@ -236,6 +236,7 @@ namespace GreenFlag.Sim
             if ((f == CardFamily.Pass || f == CardFamily.Draft) && c.Ahead != null && c.Ahead.HasEffect(EffectKind.Block)) R.A(-22, "He is blocking", "block");
             DriverOdds(cd, c, R);
             RivalOdds(cd, c, R);
+            { int dv = (int)Math.Round(Diff.Cards * (Track.Kart ? 0.6 : 1), MidpointRounding.AwayFromZero); if (dv != 0) R.A(dv, $"{Diff.Name} field", "diff"); }
             if (Bal.OddsAdj != 0) R.B(Bal.OddsAdj);
 
             var o = new Odds { Read = R.V, Sd = Math.Max(9, 21 - st.Consistency * 1.1), Mods = R.Mods };
@@ -248,9 +249,10 @@ namespace GreenFlag.Sim
             foreach (var p in Loadout.EquippedParts()) if (p.Cf != null) cfm *= p.Cf(cd);
             if (cfm < 1) { double mv = cf * (1 - cfm); cf -= mv; fl += mv; }
             double sc = s + cs;
-            if (Bal.OddsCap < 1 && sc > Bal.OddsCap)
+            double cap = Track.Kart && Bal.KartOddsCap > 0 ? Math.Min(Bal.OddsCap, Bal.KartOddsCap) : Bal.OddsCap;
+            if (cap < 1 && sc > cap)
             {
-                double kk = Bal.OddsCap / sc, ex = sc - Bal.OddsCap;
+                double kk = cap / sc, ex = sc - cap;
                 s *= kk; cs *= kk;
                 if (cd.NoFail) n += ex; else { fl += ex * 0.6; n += ex * 0.4; }
             }

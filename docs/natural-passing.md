@@ -28,6 +28,19 @@ Harness v11 (`prototype/harness/sim-harness-v11.js`) adds AI passes, cautions an
 
 The human bot loses about half a place because the matchup line lowers odds against better cars early in a career; that is the point of Q151 and it comes back as you upgrade. On Hard the greedy career bot won 23% of races with an upgraded stock car, so Hard is now cards −13 and Brutal −17 (about 10% wins).
 
+### Normal career check (career-sim, human:mix, 4 seeds × 3 careers)
+
+| Normal card read | Karts wins | Late models wins | Stock wins |
+|---|---|---|---|
+| −4 before natural passing | 25% | 31% | 45% |
+| −4 (kept) | 18% | 42% | 76% |
+| −6 | 15% | 30% | 63% |
+| −9 | 3% | 14% | 56% |
+
+The jump is late in the career: in season 4 the bot's car is at 9 or 10 and wins 89 to 100% of stock races at −4, against about 60% in season 3 with a car near 6. A lower card read hurts karts long before it fixes that, so Normal stays at −4 and the open question is whether the stock field should get faster as your car does (Decision Board).
+
+The C# sim now has the per-difficulty card read and the 85% kart odds cap from board Q153 (`Difficulty.Cards`, `SimBalance.KartOddsCap`); without them C# card players finished about a place better than the browser.
+
 ## Known issues found on the way
 
 - The C# view test for the caution line-up passes on its old seed, but about two in three Millbrook races with a caution have a frame where a car jumps more than 0.05 units, with natural passing on or off.
