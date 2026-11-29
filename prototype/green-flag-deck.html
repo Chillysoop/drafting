@@ -1131,7 +1131,7 @@ const CARD_FX={tuck_in:[['speed','+3%'],['mom','+1']],bump_draft:[['speed','+5%'
  dive_bomb:[['pos','+1']],high_line:[['pos','+1']],bump_run:[['pos','+1'],['slow','him']],crossover:[['pos','+1']],
  block:[['shield','20s']],clear_air:[['speed','+2.5%']],save_tires:[['tire','½ wear']],push_limit:[['speed','+5%']],hot_laps:[['speed','+4%'],['draw','+1']],
  spotter_focus:[['boost','+15']],regroup:[['draw','+2']],restart_jump:[['pos','+2']],choose_lane:[['boost','+20'],['pos','+1']],
- fast_stop:[['clock','−2s']],stay_out:[['pos','+1']],send_it:[['pos','+2']],evade:[['shield','dodge']],reel_in:[['speed','+10%']],tape_grille:[['speed','+3.5%']]};
+ fast_stop:[['clock','−2s']],stay_out:[['pos','+1']],send_it:[['pos','+2']],evade:[['shield','dodge']],hold_line:[['shield','hold']],reel_in:[['speed','+10%']],tape_grille:[['speed','+3.5%']]};
 const FX_NAME={speed:'Speed',mom:'Momentum',slow:'Slows the car ahead',pos:'Positions gained',shield:'Protection',tire:'Tire wear',draw:'Draw cards',boost:'Odds boost for your next card',clock:'Pit stop time'};
 const HEAT_FAMS=c=>c.fam==='pass'||c.fam==='risk'||c.id==='bump_draft';
 
@@ -1322,6 +1322,11 @@ const CARDS={
   txt:'Wreck ahead! Check up and pick a hole. Ignore it and you may be collected.',real:'Driving through the smoke on a spotter’s call.',
   read(c,R){R.b(66);R.a(Math.round((G.stats.handling-5)*2),'Handling');if(c.seg.turn)R.a(-8,'Mid-corner');},
   fx:{cs:c=>{pace(c.car,1.04,5);mom(1);},s:c=>pace(c.car,1.02,4),n:c=>slow(c.car,0.4),f:c=>{slow(c.car,1.2);dmg(c.car,6);}}},
+ hold_line:{n:'Hold the Line',fam:'defend',rar:'special',cost:{},wreck:1,
+  txt:'Side by side! Hold your lane and make him lift. Ignore it and the move plays out on the car stats.',real:'Door to door through the corner on the spotter’s “still there, still there”.',
+  can:()=>race.sideBy?0:'Only when someone is alongside',
+  read(c,R){R.b(56);const b=race.sideBy;if(b&&c.tires-b.tires>10)R.a(6,'Fresher tires');else if(b&&b.tires-c.tires>10)R.a(-6,'His tires are fresher');if(c.seg.turn)R.a(4,'You have the line');},
+  fx:{cs:()=>{race.holdTier='cs';mom(1);},s:()=>{race.holdTier='s';},n:()=>{race.holdTier='n';},f:()=>{race.holdTier='f';},cf:c=>{race.holdTier='cf';dmg(c.car,5);}}},
  reel_in:{n:'Reel Them In',fam:'car',rar:'special',cost:{tire:4},
   txt:'Nobody close enough to race. Put your head down and close the gap: +10% speed for 10 s.',real:'Running down the car ahead lap after lap.',
   read(c,R){R.b(64);if(c.tires>70)R.a(10,'Fresh tires');else if(c.tires<45)R.a(-14,'Worn tires');if(c.car.damage>20)R.a(-8,'Damaged car');},
@@ -1613,13 +1618,13 @@ function armTap(b,label,fn){if(!b)return;const txt=b.innerHTML;b.onclick=()=>{if
    fleeting: green-flag cards you don't play within that many beats go back to the deck.
    slowmo: game speed while a card is selected. pressure: AI read vs you per idle second (cap pressureCap).
    tireCost: multiplier on card tire costs. refund: share of tire cost waived on a success (cost is charged when the move lands; tires never go up on track). */
-const BAL={beatMode:'time',lapBeats:{mill:{pts:1,draw:2},carver:{pts:2,draw:2},talon:{pts:2,draw:3},pine:{pts:2,draw:2},ridge:{pts:3,draw:2}},focusSec:0,focusRegen:0.5,overdrive:0,aiWreck:1,pitAuto:0,tireGrip:0.055,hazard:0,hazardWin:2.5,hazardCatch:0.6,startPos:0,beat:0,beatDraw:1,fleeting:0,slowmo:1,pressure:0,pressureCap:0,tireCost:1,refund:0,drawEvery:30,beatPause:true,drawFix:0,chainDraw:0,linkW:3,comboWin:8,comboBonus:6,board:0,boardDraw:2,followMin:1,followCap:9,comboNew:0,tossFx:0,riskFocus:0,oddsAdj:0,cfLine:8,wreckDmg:1,chiefLate:0.8,aiStop:1};
+const BAL={beatMode:'time',lapBeats:{mill:{pts:1,draw:2},carver:{pts:2,draw:2},talon:{pts:2,draw:3},pine:{pts:2,draw:2},ridge:{pts:3,draw:2}},focusSec:0,focusRegen:0.5,overdrive:0,aiWreck:1,pitAuto:0,tireGrip:0.055,hazard:0,hazardWin:2.5,hazardCatch:0.6,startPos:0,beat:0,beatDraw:1,fleeting:0,slowmo:1,pressure:0,pressureCap:0,tireCost:1,refund:0,drawEvery:30,beatPause:true,drawFix:0,chainDraw:0,linkW:3,comboWin:8,comboBonus:6,board:0,boardDraw:2,followMin:1,followCap:9,comboNew:0,tossFx:0,riskFocus:0,oddsAdj:0,cfLine:8,wreckDmg:1,chiefLate:0.8,aiStop:1,natural:0};
 const BAL_PRESETS={
  classic:{},
  beats:{beatMode:'lap',focusSec:8,overdrive:1,aiWreck:0.2,pitAuto:3,tireGrip:0.08,hazard:1,beat:12,beatDraw:2,fleeting:2,slowmo:0.1,pressure:0.6,pressureCap:18,tireCost:0.5,refund:1},
- engine:{beatMode:'lap',focusSec:8,overdrive:1,aiWreck:0.2,pitAuto:3,tireGrip:0.08,hazard:1,beat:12,beatDraw:2,fleeting:2,slowmo:0.1,pressure:0.6,pressureCap:18,tireCost:0.5,refund:1,drawFix:1,chainDraw:1,followCap:1,board:3,boardDraw:1,comboNew:1,tossFx:1,riskFocus:1,oddsAdj:-5,cfLine:14,wreckDmg:1.3,chiefLate:5,aiStop:0.9,oddsCap:0.9,comboCap:12,chiefSmart:1,reel:1,trackWreck:1}
+ engine:{beatMode:'lap',focusSec:8,overdrive:1,aiWreck:0.2,pitAuto:3,tireGrip:0.08,hazard:1,beat:12,beatDraw:2,fleeting:2,slowmo:0.1,pressure:0.6,pressureCap:18,tireCost:0.5,refund:1,drawFix:1,chainDraw:1,followCap:1,board:3,boardDraw:1,comboNew:1,tossFx:1,riskFocus:1,oddsAdj:-5,cfLine:14,wreckDmg:1.3,chiefLate:5,aiStop:0.9,oddsCap:0.9,comboCap:12,chiefSmart:1,reel:1,trackWreck:1,natural:1}
 };
-function setBal(name){Object.assign(BAL,{beatMode:'time',focusSec:0,focusRegen:0.5,overdrive:0,aiWreck:1,pitAuto:0,tireGrip:0.055,hazard:0,hazardWin:2.5,hazardCatch:0.6,startPos:0,beat:0,beatDraw:1,fleeting:0,slowmo:1,pressure:0,pressureCap:0,tireCost:1,refund:0,drawEvery:30,beatPause:true,drawFix:0,chainDraw:0,linkW:3,comboWin:8,comboBonus:6,board:0,boardDraw:2,followMin:1,followCap:9,comboNew:0,tossFx:0,riskFocus:0,oddsAdj:0,cfLine:8,wreckDmg:1,chiefLate:0.8,aiStop:1,oddsCap:1,comboCap:99,chiefSmart:0,reel:0,trackWreck:0},BAL_PRESETS[name]||name);}
+function setBal(name){Object.assign(BAL,{beatMode:'time',focusSec:0,focusRegen:0.5,overdrive:0,aiWreck:1,pitAuto:0,tireGrip:0.055,hazard:0,hazardWin:2.5,hazardCatch:0.6,startPos:0,beat:0,beatDraw:1,fleeting:0,slowmo:1,pressure:0,pressureCap:0,tireCost:1,refund:0,drawEvery:30,beatPause:true,drawFix:0,chainDraw:0,linkW:3,comboWin:8,comboBonus:6,board:0,boardDraw:2,followMin:1,followCap:9,comboNew:0,tossFx:0,riskFocus:0,oddsAdj:0,cfLine:8,wreckDmg:1,chiefLate:0.8,aiStop:1,oddsCap:1,comboCap:99,chiefSmart:0,reel:0,trackWreck:0,natural:0},BAL_PRESETS[name]||name);}
 setBal(location.hash==='#classic'?'classic':location.hash==='#beats'?'beats':'engine');
 
 /* ================= career state ================= */
@@ -1827,6 +1832,7 @@ function computeOdds(cardId,c){
  if(cd.fam==='defend')R.a(Math.round((st.defense-5)*2.5),'Defense');
  if(cd.fam==='pass'&&c.seg.turn)R.a(Math.round((st.handling-5)*1.5),'Handling');
  R.a(st.spotter-5,'Spotter');
+ if(BAL.natural)natOdds(cd,c,R);
  if(race.momentum)R.a(race.momentum*2,`Momentum ×${race.momentum}`,'mom');
  for(const r of equippedRelics())if(r.read){const v=r.read(cd,c);if(v)R.a(v,r.n);}
  for(const x of setupReads(cd))R.a(x[0],x[1],'setup');
@@ -1870,7 +1876,7 @@ function playCard(uid){
  const o0=computeOdds(h.id,c);
  race.lastPlayAt=race.t; // tire cost is charged when the move lands (tires never go back up)
  if(cd.cost.mom)race.momentum-=cd.cost.mom;
- race.hand.splice(hi,1);if(h.special){if(h.id==='evade')race.hazard=null;else race.reel={cd:race.t+15};}else race.discard.push(h.id);if(race.sel===uid){race.sel=race.sel2||null;race.sel2=null;}else if(race.sel2===uid)race.sel2=null;
+ race.hand.splice(hi,1);if(h.special){if(h.id==='evade')race.hazard=null;else if(h.id==='hold_line')race.hold=null;else race.reel={cd:race.t+15};}else race.discard.push(h.id);if(race.sel===uid){race.sel=race.sel2||null;race.sel2=null;}else if(race.sel2===uid)race.sel2=null;
  const target=cd.fam==='defend'?c.behind:(['pass','draft','risk','restart'].includes(cd.fam)?c.ahead:null);
  const dur=ATTEMPT_DUR[cd.fam]||1.5;
  if(race._beatPaused)togglePause();race.attempt={id:h.id,uid:h.uid,t0:race.t,dur,end:race.t+dur,target,buffs:race.buffs,o0,odds0:o0.succ,lockOdds:o0.succ,combo:comboFor(cd)};race.buffs=[];
@@ -1884,6 +1890,7 @@ function resolveAttempt(){
  const a=race.attempt;race.attempt=null;const cd=CARDS[a.id],car=meCar();if(car.dnf)return;
  const c=ctxFor(car);
  const o=a.o0||attemptOdds(a,c);
+ if(BAL.natural&&cd.rar!=='special')natGearCard(cd,c,o);
  // the situation may have changed during the setup: no one left to pass means the move just doesn't happen
  const gone=cd.can&&cd.can(c)&&['No car ahead','No one behind','No one close behind'].includes(cd.can(c));
  // ...and then the card comes back to your hand with its costs refunded, so locked odds are never wasted on an empty move
@@ -1935,13 +1942,9 @@ const LINES={
 function cardLine(cd,t){return pick(LINES[t]).replace('{c}',cd.n);}
 
 /* ================= AI and auto moves ================= */
-function autoMove(car){
+/* The read a car gets on a pass of the car ahead (before noise): shared by the timed auto move and natural passing. null = a rival paid you back instead. */
+function passRead(car,a){
  const D=DIFF[G.diff];
- const a=aheadOf(car);const g=a?gapSec(a,car):Infinity;
- car.nextMove=race.t+rand(15,20)*(car.trait==='aggressive'?0.85:1)/(car.isMe?1:D.aggr);
- // outside Easy, your own driver never passes on autopilot: positions are gained with cards
- const autoPass=!car.isMe||G.diff==='easy';
- if(a&&!a.pit&&g<0.55&&autoPass){
   let read=46+(paceMult(car)-paceMult(a))*900+(car.stats.racecraft-a.stats.defense)*3-(race.track.passDiff-1)*25+shapeAI(car);
   if(car.trait==='aggressive')read+=8;
   if(!car.isMe)read+=(D.aggr-1)*20;
@@ -1952,11 +1955,22 @@ function autoMove(car){
   let def=0;if(a.effects.some(e=>e.type==='block'))def+=35;if(a.effects.some(e=>e.type==='hold'))def+=30;
   if(a.isMe){read+=D.vsMe+(race.heat>=3?race.heat*4:0);read+=idlePressure();}
   // step 20: a rival with a Grudge leans on you, and past Hot can pay you back instead of passing
-  if(a.isMe&&car.ref.rival&&typeof rivalAttack==='function'){const ra=rivalAttack(car,a);if(ra===true)return;read+=ra;}
+  if(a.isMe&&car.ref.rival&&typeof rivalAttack==='function'){const ra=rivalAttack(car,a);if(ra===true)return null;read+=ra;}
   if(car.isMe)read+=D.auto;
-  let sd=Math.max(8,16-car.stats.consistency*0.6)+(car.trait==='rookie'?4:0);
+  const sd=Math.max(8,16-car.stats.consistency*0.6)+(car.trait==='rookie'?4:0);
+    let cfT=6*race.track.contact;if(car.trait==='aggressive')cfT+=3;if(car.trait==='veteran')cfT-=3;if(car.isMe&&G.diff==='easy')cfT=-99;
+  if(BAL.natural&&car.mem&&car.mem.foe===a&&race.t<car.mem.until)read+=NAT.memRead; // Q150: he just passed us, get him back
+  return {read,def,sd,cfT};
+}
+function autoMove(car){
+ const D=DIFF[G.diff];
+ const a=aheadOf(car);const g=a?gapSec(a,car):Infinity;
+ car.nextMove=race.t+rand(15,20)*(car.trait==='aggressive'?0.85:1)/(car.isMe?1:D.aggr);
+ // outside Easy, your own driver never passes on autopilot: positions are gained with cards
+ const autoPass=!car.isMe||G.diff==='easy';
+ if(a&&!a.pit&&g<0.55&&autoPass&&!BAL.natural){
+  const pr=passRead(car,a);if(!pr)return;const {read,def,sd,cfT}=pr;
   const raw=read+gauss()*sd;const roll=raw-def;
-  let cfT=6*race.track.contact;if(car.trait==='aggressive')cfT+=3;if(car.trait==='veteran')cfT-=3;if(car.isMe&&G.diff==='easy')cfT=-99;
   const notable=car.isMe||a.isMe||idx(a)<5;
   if(raw<cfT&&Math.random()<BAL.aiWreck*(BAL.trackWreck&&race.track.aiWreckK!=null?race.track.aiWreckK:1)){wreck(car,Math.random()<(a.isMe?0.3:0.5)?a:null,'gets loose making a move');}
   else if(roll<30){slow(car,0.25);wiggle(car,0.12,0.9);if(car.isMe)commentate(`Your driver tries ${a.ref.name.split(' ').pop()} and has to lift. (auto move)`);}
@@ -1964,6 +1978,7 @@ function autoMove(car){
   else{overtake(car,1);if(roll>92)pace(car,1.01,6);
    if(notable){if(car.isMe)commentate(`Your driver makes a move on ${a.ref.name}... and gets by! (auto move)`);else if(a.isMe)commentate(`${car.ref.name} gets a run and goes after you.`);else commentate(`${car.ref.name} dives under ${a.ref.name} for P${idx(a)+1}.`,true);}}
  }else if(!car.isMe&&(()=>{const b=behindOf(car);return b&&b.isMe&&gapSec(car,b)<0.6&&Math.random()<D.aiBlock*3*(1+race.heat*0.5)*(car.ref.rival&&typeof rivalBlock==='function'?rivalBlock(car):1);})()){blockFor(car,8);commentate(`${car.ref.name} moves to block you.`,true);}
+ else if(BAL.natural&&!car.isMe&&natCover(car,D)){}
  else if(a&&g<race.track.draftRange){pace(car,1.012,6);car.tires=Math.max(5,car.tires-1.5);}
  else if(car.tires<55){wearFx(car,0.7,15);}
 }
@@ -1993,11 +2008,131 @@ function endHazard(played){
 /* Seconds of green-flag racing since you last played a card turn into a bonus for cars attacking you. */
 function idlePressure(){if(!BAL.pressure)return 0;const since=race.t-Math.max(race.lastPlayAt||0,race.lastGreenAt||0);return Math.min(BAL.pressureCap,Math.max(0,since-4)*BAL.pressure);}
 
+/* ================= natural passing (board Q143-Q152, BAL.natural) =================
+   Instead of a 15 to 20 s timer, a car stuck behind a slower one builds Pressure (faster when it has the pace, the Power on a
+   straight or the Handling in a turn, or when that car just passed it). Once Pressure is full it attacks in the next pass zone
+   (straights and corner entries; restarts anywhere; never in esses or sweepers). A move is three steps: Look (the car pulls out
+   of line and the defender can cover), Alongside (a real 1.3 to 2.6 s side by side where both cars lose a little time and the
+   car stats decide it) and Clear or Fall back. Contact wrecks happen while alongside. When a car is alongside you, you get a
+   free Hold the Line card. Dirty air costs pace in corners, cars in a line on an oval push each other, tires fall off a cliff
+   late in a run, AI cars cover each other and come straight back at a car that just passed them. Every stat has a job, and
+   the race keeps a tally of what your upgrades did for the Upgrade report on the results screen. */
+const NAT={follow:0.7,pBase:3.2,pPace:80,pStat:0.06,decay:12,restartSec:8,lookSec:0.7,sideMin:1.3,sideMax:2.6,sideLoss:0.97,highK:1.25,highP:0.3,
+ dirty:0.012,dirtyGap:0.4,train:0.004,trainMax:3,push:0.002,pusher:6,noPush:-8,cliffAt:32,cliffK:0.04,memSec:25,memRead:6,memRate:1.5,
+ edgeK:3,edgeTire:0.15,edgeCap:15,coverChance:0.35,coverDef:15,coverSec:5,oddsK:1.5,oddsCap:6,idleK:0.08,vsMe:1.3,wreckK:1.3,holdWait:2.5,
+ hold:{cs:-60,s:-35,n:0,f:12,cf:25}};
+const NAT_STATS=['power','handling','aero','durability','racecraft','defense','consistency','tireMgmt'];
+const NAT_N={power:'Power',handling:'Handling',aero:'Aero',durability:'Durability',racecraft:'Racecraft',defense:'Defense',consistency:'Consistency',tireMgmt:'Tire Mgmt'};
+function natName(c){return c.isMe?'you':c.ref.name.split(' ').pop();}
+/* Q144: where a move can start. Returns the track spot, or null. */
+function natZone(car){const s=segOf(car.dist);if(race.t-race.lastGreenAt<NAT.restartSec)return s;if(s.turn)return null;if(race.track.path&&(s.kind==='esses'||s.kind==='sweeper'))return null;return s;}
+function natTick(dt){
+ const r=race;r.natStats=r.natStats||{looks:0,covered:0,sides:0,held:0,cleared:0,wrecks:0,covers:0};
+ if(r.phase!=='green'){for(const c of r.cars){c.press=0;if(c.bat)natEnd(c);}return;}
+ const D=DIFF[G.diff];
+ for(let i=0;i<r.order.length;i++){const c=r.order[i];if(c.dnf)continue;
+  if(c.bat){natBattle(c);continue;}
+  const a=i>0?r.order[i-1]:null,autoPass=!c.isMe||G.diff==='easy';
+  if(!a||a.dnf||a.pit||c.pit||c.spinning>0||!autoPass||c.overtake||gapSec(a,c)>NAT.follow){c.press=Math.max(0,(c.press||0)-NAT.decay*dt);continue;}
+  const s=segOf(c.dist),dp=paceMult(c)-paceMult(a),sd=s.turn?c.stats.handling-a.stats.handling:c.stats.power-a.stats.power;
+  let rate=NAT.pBase*(c.trait==='aggressive'?1/0.85:1)*(c.isMe?1:D.aggr)*(1+Math.max(0,dp)*NAT.pPace)*clamp(1+sd*NAT.pStat,0.6,1.6);
+  if(c.mem&&c.mem.foe===a&&r.t<c.mem.until)rate*=NAT.memRate;
+  if(a.isMe)rate*=NAT.vsMe*(1+idlePressure()*NAT.idleK); // a driver who isn't racing gets leaned on
+  c.press=Math.min(100,(c.press||0)+rate*dt);
+  if(c.press>=100&&!a.bat&&!a.batBy&&natZone(c))natStart(c,a);
+ }
+}
+function natStart(c,a){
+ const pr=passRead(c,a);c.press=0;if(!pr)return;
+ const raw=pr.read+gauss()*pr.sd;let def=pr.def;if(a.effects.some(e=>e.type==='cover'))def+=NAT.coverDef;
+ const wr=raw<pr.cfT&&Math.random()<NAT.wreckK*BAL.aiWreck*(BAL.trackWreck&&race.track.aiWreckK!=null?race.track.aiWreckK:1);
+ const oval=!race.track.path&&!race.track.kart;let lane='low';
+ if(oval&&(def>0||Math.random()<NAT.highP))lane='high';
+ const b=behindOf(c),push=lane==='high'&&!!b&&!b.pit&&gapSec(c,b)<race.track.draftRange;
+ c.bat={tg:a,ph:'look',t0:race.t,until:race.t+NAT.lookSec,raw,roll:raw-def,wreck:wr,lane,push};a.batBy=c;
+ race.natStats.looks++;wiggle(c,0.1,NAT.lookSec);
+}
+function natEnd(c){const B=c.bat;if(!B)return;c.bat=null;if(B.tg.batBy===c)B.tg.batBy=null;if(B.tg.isMe)natDropHold();}
+/* Q145: the three steps of a move, run every tick for the attacking car. */
+function natBattle(c){
+ const B=c.bat,a=B.tg,r=race;
+ if(a.dnf||a.pit||c.pit||c.spinning>0||a.spinning>0||aheadOf(c)!==a){natEnd(c);return;}
+ if(r.t<B.until)return;
+ const notable=c.isMe||a.isMe||idx(a)<5;
+ if(B.ph==='look'){
+  if(!B.wreck&&B.roll<30){slow(c,0.25);wiggle(c,0.12,0.9);c.press=30;r.natStats.covered++;
+   if(c.isMe)commentate(`Your driver looks at ${natName(a)} and has to tuck back in. (auto move)`);else if(a.isMe)commentate(`${c.ref.name} looks to the ${B.lane==='high'?'outside':'inside'} and you shut the door.`,true);
+   natEnd(c);return;}
+  B.ph='side';const dur=rand(NAT.sideMin,NAT.sideMax)*(B.lane==='high'?NAT.highK:1);B.until=r.t+dur;r.natStats.sides++;
+  const v=V(c);v.sbs={tg:a,until:r.t+dur+0.4};v.side=B.lane==='high'?1:-1;
+  if(a.isMe)natOfferHold(c);
+  if(notable)commentate(a.isMe?`${c.ref.name} is alongside you ${B.lane==='high'?'on the outside':'on the inside'}!`:c.isMe?`Your driver pulls alongside ${natName(a)}. (auto move)`:`${c.ref.name} and ${a.ref.name} are side by side for P${idx(a)+1}${B.lane==='high'?(B.push?', with a push up top':', up top with no help'):''}.`,!a.isMe&&!c.isMe);
+  return;}
+ if(a.isMe&&r.attempt&&r.attempt.id==='hold_line'&&r.t<B.until+NAT.holdWait)return;
+ const e=natEdge(c,a,B);let fin=B.roll+e.v;const ht=a.isMe?r.holdTier:null;if(ht)fin+=NAT.hold[ht];
+ if(B.wreck||(ht==='cf'&&Math.random()<0.5)){natEnd(c);r.natStats.wrecks++;wreck(c,ht==='cf'||Math.random()<(a.isMe?0.3:0.5)?a:null,'makes contact side by side');return;}
+ natGearTip(c,a,B,e,fin);natEnd(c);
+ if(fin<55){slow(c,0.3);c.press=35;r.natStats.held++;natCall(c,a,e,false,notable);}
+ else{overtake(c,1);if(fin>92)pace(c,1.01,6);a.mem={foe:c,until:r.t+NAT.memSec};r.natStats.cleared++;natCall(c,a,e,true,notable);}
+}
+/* Q151: the car stats that decide a side by side. Power on a straight, Handling in a turn, fresher tires, and up top on an oval
+   a push from the car behind (Aero makes it work). cs/as swap in other stats (the Upgrade report's "old car"). */
+function natEdge(c,a,B,cs,as){cs=cs||c.stats;as=as||a.stats;const s=segOf(c.dist),T=[];
+ if(s.turn)T.push(['Handling',(cs.handling-as.handling)*NAT.edgeK,cs.handling,as.handling]);else T.push(['Power',(cs.power-as.power)*NAT.edgeK,cs.power,as.power]);
+ T.push(['fresher tires',(c.tires-a.tires)*NAT.edgeTire,Math.round(c.tires),Math.round(a.tires)]);
+ if(B.lane==='high')T.push(B.push?['the push',NAT.pusher+(cs.aero-as.aero)*2,cs.aero,as.aero]:['no push up top',NAT.noPush,0,0]);
+ let v=0;for(const x of T)v+=x[1];v=clamp(v,-NAT.edgeCap,NAT.edgeCap);T.sort((x,y)=>Math.abs(y[1])-Math.abs(x[1]));return {v,top:T[0]};}
+function natWhy(e,won){const t=e.top;if(!t||Math.abs(t[1])<3||(t[1]>0)!==won)return '';return t[0]==='Power'||t[0]==='Handling'?` on ${t[0]}, ${won?t[2]+' vs '+t[3]:t[3]+' vs '+t[2]}`:` on ${t[0]}`;}
+/* Q152: call-outs that say which stat won it. */
+function natCall(c,a,e,won,notable){const why=natWhy(e,won),wd=natWhy(e,!won);
+ if(a.isMe){if(won)commentate(`${c.ref.name} clears you${why}.`);else commentate(`You hold off ${c.ref.name}${wd}!`);if(typeof document!=='undefined'&&!window.__gfdHeadless)pop(a,won?'PASSED'+(why?':'+why.toUpperCase():''):'HELD'+(wd?':'+wd.toUpperCase():''),won?'#ff7b7f':'#58d68d',2.4,0);return;}
+ if(c.isMe){commentate(won?`Your driver clears ${natName(a)}${why}. (auto move)`:`Your driver can't make it stick and falls back in line${wd}. (auto move)`);return;}
+ if(notable)commentate(won?`${c.ref.name} clears ${a.ref.name}${why} for P${idx(a)+1}.`:`${a.ref.name} holds off ${c.ref.name}${wd}.`,true);}
+/* Q146: a free Hold the Line card while someone is alongside you. */
+function natOfferHold(c){const r=race;if(TUT||!r.hand||r.hold)return;r.holdTier=null;r.hold={uid:'hl'+Math.random().toString(36).slice(2),by:c};r.sideBy=c;r.hand.push({id:'hold_line',uid:r.hold.uid,special:1});
+ if(r.sel==null)r.sel=r.hold.uid;if(typeof document!=='undefined'&&!window.__gfdHeadless){flag('ALONGSIDE: HOLD THE LINE','#a98bff','#fff',1.6);renderHand();renderGauges(true);}}
+function natDropHold(){const r=race;let h=r.hold;r.sideBy=null;r.holdTier=null;if(!h&&!r.hand.some(x=>x.id==='hold_line'))return;h=h||{};r.hold=null;r.hand=r.hand.filter(x=>x.id!=='hold_line');if(r.sel===h.uid)r.sel=null;if(typeof document!=='undefined'&&!window.__gfdHeadless)renderHand();}
+/* Q149: an AI car covers the inside from any car pressing it, not only from you. */
+function natCover(car,D){const b=behindOf(car);if(!b||b.isMe||b.pit||gapSec(car,b)>=0.6||(b.press||0)<50)return false;
+ if(Math.random()>=NAT.coverChance*(car.trait==='wall'?1.5:car.trait==='veteran'?1.2:1)*D.aggr)return false;addFx(car,{type:'cover',until:race.t+NAT.coverSec});race.natStats.covers++;return true;}
+/* Q147 + Q148: dirty air in corners (less with Handling) and, on ovals, a line of cars in the draft pushes the whole line. */
+function natAir(c,a,i){const t=race.track,g=gapSec(a,c);let x=0;
+ if(g<NAT.dirtyGap&&segOf(c.dist).turn)x-=NAT.dirty*(1-g/NAT.dirtyGap)*clamp(1-(c.stats.handling-5)*0.08,0.5,1.5);
+ if(!t.path&&!t.kart){const k=t.draft/0.012;if(g<t.draftRange){let n=0,b=c,j=i-1;while(j>=0&&n<NAT.trainMax){const q=race.order[j];if(q.dnf||q.pit||gapSec(q,b)>=t.draftRange)break;n++;b=q;j--;}x+=NAT.train*Math.max(0,n-1)*k;}
+  const bh=race.order[i+1];if(bh&&!bh.dnf&&!bh.pit&&gapSec(c,bh)<0.3)x+=NAT.push*k;}
+ return x;}
+/* Q150: past the cliff (later with Tire Mgmt) worn tires lose grip fast. */
+function natCliff(car){const cl=NAT.cliffAt-(car.stats.tireMgmt-5)*3;return car.tires<cl?1-NAT.cliffK*(cl-car.tires)/cl:1;}
+function natSide(car){return (car.bat&&car.bat.ph==='side')||(car.batBy&&car.batBy.bat&&car.batBy.bat.ph==='side')?NAT.sideLoss:1;}
+/* Q151: your car against the car you're racing, on the card: Power on a straight, Handling in a turn. */
+function natOdds(cd,c,R,st){st=st||G.stats;const f=cd.fam,o=f==='defend'?c.behind:(f==='pass'||f==='draft')?c.ahead:null;if(!o)return 0;
+ const k=c.seg.turn?'handling':'power',mine=st[k],th=o.stats[k],v=clamp(Math.round((mine-th)*NAT.oddsK),-NAT.oddsCap,NAT.oddsCap);
+ if(R&&v)R.a(v,`${NAT_N[k]} ${mine} vs ${th}`,'gear');return v;}
+/* The stat lines of a card's read, for a given set of stats (the Upgrade report compares yours with the car you started with). */
+function gearPts(cd,c,st){const f=cd.fam;let v=0;if(f==='pass'||f==='draft')v+=(st.racecraft-5)*2;if(f==='defend')v+=Math.round((st.defense-5)*2.5);if(f==='pass'&&c.seg.turn)v+=Math.round((st.handling-5)*1.5);if(BAL.natural)v+=natOdds(cd,c,null,st);return v;}
+function natGear(){const r=race;return r.gear||(r.gear={cards:0,pts:0,succ:0,battles:0,held:0,won:0});}
+function natGearCard(cd,c,o){const b=G.baseStats;if(!b)return;const d=gearPts(cd,c,G.stats)-gearPts(cd,c,b);if(!d)return;const g=natGear();g.cards++;g.pts+=d;g.succ+=Phi((o.read-58)/o.sd)-Phi((o.read-d-58)/o.sd);}
+/* A battle you were in: would the car you started with have got the same result? */
+function natGearTip(c,a,B,e,fin){const b=G.baseStats;if(!b||!(c.isMe||a.isMe))return;const g=natGear();g.battles++;
+ const e0=c.isMe?natEdge(c,a,B,b,null):natEdge(c,a,B,null,b);let f0=fin-e.v+e0.v;
+ if(a.isMe)f0+=(G.stats.defense-b.defense)*3;else f0-=(G.stats.racecraft-b.racecraft)*3;
+ if(a.isMe&&fin<55&&f0>=55)g.held++;if(c.isMe&&fin>=55&&f0<55)g.won++;}
+function gearReport(){const r=race,b=G.baseStats;if(!r||!b)return null;const ups=NAT_STATS.filter(k=>G.stats[k]!==b[k]).map(k=>[k,b[k],G.stats[k]]);if(!ups.length)return null;
+ const g=r.gear||{};return {ups,pace:(carRating({stats:G.stats})-carRating({stats:b}))*100,cards:g.cards||0,succ:g.cards?g.succ/g.cards:0,battles:g.battles||0,held:g.held||0,won:g.won||0};}
+function gearPanel(x){if(!x)return '';const p=(v,d)=>(v>=0?'+':'−')+Math.abs(v).toFixed(d);
+ const lines=[`<div class="row" style="justify-content:space-between"><span>Pace from car and driver stats</span><b class="mono">${p(x.pace,1)}%</b></div>`];
+ if(x.cards)lines.push(`<div class="row" style="justify-content:space-between"><span>Card odds on ${x.cards} card${x.cards>1?'s':''} that used them</span><b class="mono">${p(x.succ*100,0)}% avg</b></div>`);
+ if(x.battles)lines.push(`<div class="row" style="justify-content:space-between"><span>Side by side battles you were in</span><b class="mono">${x.battles}</b></div>`);
+ if(x.held)lines.push(`<div class="row" style="justify-content:space-between"><span>Passes held off that your first car would have lost</span><b class="mono" style="color:var(--green)">${x.held}</b></div>`);
+ if(x.won)lines.push(`<div class="row" style="justify-content:space-between"><span>Passes made that your first car would have missed</span><b class="mono" style="color:var(--green)">${x.won}</b></div>`);
+ return `<div class="panel grid gear-rep" style="gap:8px"><h3>Upgrade report</h3><span class="muted">Your car against the one you started your career with: ${x.ups.map(([k,a,b])=>`${NAT_N[k]} ${a}→${b}`).join(', ')}</span>${lines.join('')}</div>`;}
+
 /* ================= sim ================= */
 function paceMult(car){
  const s=car.stats,t=race.track;
  let m=1+(s.power-5)*0.0032+(s.handling-5)*0.0024*t.handlingW+(s.racecraft-5)*0.0012;
  m*=1-(1-car.tires/100)*BAL.tireGrip;
+ if(BAL.natural)m*=natCliff(car)*natSide(car);
  m*=1-car.damage/100*0.09;
  for(const e of car.effects)if(e.type==='pace')m*=e.mult;
  m*=car.noise*car.permPace;
@@ -2031,6 +2166,7 @@ function update(dt){reelTick();
  if(r.heat>0&&r.t-r.heatAt>25/((FOCUS[tuneOf().focus]&&FOCUS[tuneOf().focus].heatCool)||1)/(relicSum('heatCool')||1)){r.heat--;r.heatAt=r.t;}
  if(r.chainFam&&(r.phase==='caution'||r.phase==='restart')&&FOCUS[tuneOf().focus]&&FOCUS[tuneOf().focus].freeze&&r.t-r.chainAt<=comboWin())r.chainAt+=dt;
  for(const c of r.cars)c.effects=c.effects.filter(e=>e.until>r.t);
+ if(BAL.natural)natTick(dt);
  // per-car speed
  const lead=r.order[0];
  for(let i=0;i<r.order.length;i++){
@@ -2040,7 +2176,7 @@ function update(dt){reelTick();
   if(r.phase==='green'||r.phase==='finished'){
    v=base*paceMult(c);
    const a=i>0?r.order[i-1]:null;
-   if(a){const g=gapSec(a,c);if(g<t.draftRange){let dm=t.draft*(1-g/t.draftRange)*(0.7+c.stats.aero*0.06);if(c.trait==='drafter')dm*=1.3;dm*=dzDraft(c);if(c.isMe)dm*=relicMul('draft')*TUNE.aero.draft(tuneOf().aero);v+=base*dm;}}
+   if(a){const g=gapSec(a,c);if(g<t.draftRange){let dm=t.draft*(1-g/t.draftRange)*(0.7+c.stats.aero*0.06);if(c.trait==='drafter')dm*=1.3;dm*=dzDraft(c);if(c.isMe)dm*=relicMul('draft')*TUNE.aero.draft(tuneOf().aero);v+=base*dm;}if(BAL.natural)v+=base*natAir(c,a,i);}
    const wearRate=0.24*t.wear*DIFF[G.diff].wear*(1-(c.stats.tireMgmt-5)*0.04)*(c.trait==='smooth'?0.85:1)*(c.isMe?relicMul('wear')*setupWear()*tuneWear():1)*c.effects.filter(e=>e.type==='wear').reduce((m,e)=>m*e.mult,1);
    c.tires=Math.max(5,c.tires-wearRate*dzWear(c)*dt);
   }else{
@@ -3553,7 +3689,7 @@ const GLOSS={
  restart:['Restart','The green flag after a caution. Restart cards (yellow) only work in this window.'],
  draft:['Draft','Running close behind a car cuts your drag. Drafting cards use it; it matters most on big tracks.'],
  pressure:['Idle pressure','If you go a while without playing a card, the field starts reeling you in.'],
- evade:['Evade','A free card you get when a wreck happens just ahead. It doesn’t use Focus.'],reel_in:['Reel Them In','A free card you get when nobody is close enough to race. It closes the gap so your passing cards come back.']
+ evade:['Evade','A free card you get when a wreck happens just ahead. It doesn’t use Focus.'],hold_line:['Hold the Line','A free card you get when a car pulls alongside you. Land it and he has to lift; ignore it and the car stats decide.'],reel_in:['Reel Them In','A free card you get when nobody is close enough to race. It closes the gap so your passing cards come back.']
 };
 const K=(t,k)=>`<span class="kw" data-kw="${k}">${t}</span>`;
 function kwShow(el){const g=GLOSS[el.dataset.kw];if(!g)return;const t=$('#kwtip');t.innerHTML=`<b>${g[0]}</b>${g[1]}`;t.hidden=false;
@@ -4484,7 +4620,7 @@ const DZ={k:2.5,min:4,cap:18,notice:8,botFix:15,poolFix:10,
 const DZW={wreckA:{nose:.45,side:.35,tail:.2},wreckB:{tail:.45,side:.4,nose:.15},spin:{side:.5,tail:.3,nose:.2},other:{side:.5,nose:.25,tail:.25}};
 // where a card's own failure hits your car
 const CARD_DZ={tuck_in:'nose',bump_draft:'nose',side_draft:'side',slingshot:'nose',draft_train:'nose',dive_bomb:'side',high_line:'side',
- bump_run:'nose',crossover:'side',block:'tail',clear_air:'tail',save_tires:'side',push_limit:'side',hot_laps:'side',evade:'side',reel_in:'side',
+ bump_run:'nose',crossover:'side',block:'tail',clear_air:'tail',save_tires:'side',push_limit:'side',hot_laps:'side',evade:'side',hold_line:'side',reel_in:'side',
  restart_jump:'nose',choose_lane:'nose',send_it:'side',tape_grille:'nose'};
 const DZ_FAM={draft:'nose',pass:'side',risk:'side',defend:'tail',restart:'nose',car:'side',crew:'nose',pit:'side'};
 function dzOf(car){
@@ -6152,6 +6288,11 @@ function kFairPenalty(){const r=race;if(!r||!r.track.kart||!r.fairOut||r.fairApp
  if(r.fairLost)commentate(`Fairing penalty: +${KART.fairPen} s drops you from P${i+1} to P${j+1}.`);}
 {const _er=endRace;endRace=function(){if(race&&race.track&&race.track.kart&&!race.practice)kFairPenalty();return _er.apply(this,arguments);};}
 {const _re=rivalEndRace;rivalEndRace=function(res,r,fo){if(r&&r.track.kart){res.kart=1;if(r.fairOut)res.fair={lost:r.fairLost||0,pen:KART.fairPen};res.tow=r.stats.towSpent||0;}return _re.apply(this,arguments);};}
+/* Q152: the Upgrade report. The car you started your career with is kept as G.baseStats; a race tallies what your upgrades did. */
+{const _nc=newCareer;newCareer=function(){const x=_nc.apply(this,arguments);if(G&&G.stats)G.baseStats=Object.assign({},G.stats);return x;};
+ const _st=startRace;startRace=function(){if(G&&G.stats&&!G.baseStats)G.baseStats=Object.assign({},G.stats);return _st.apply(this,arguments);};
+ const _er=endRace;endRace=function(){if(G)G._gear=BAL.natural&&race?gearReport():null;return _er.apply(this,arguments);};
+ const _sr=showReward;showReward=function(){_sr.apply(this,arguments);const el=$('#reward .page-in');if(!el||!G._gear||el.querySelector('.gear-rep'))return;const g2=el.querySelector('.grid.g2');if(g2)g2.insertAdjacentHTML('afterend',gearPanel(G._gear));else el.insertAdjacentHTML('beforeend',gearPanel(G._gear));};}
 {const _sw=showReward;showReward=function(){_sw.apply(this,arguments);const res=G.reward&&G.reward.res;if(!res||!res.fair)return;const el=$('#reward .page-in');if(!el||el.querySelector('.fair-pen'))return;
   const d=document.createElement('div');d.className='panel fair-pen';d.innerHTML=`<h3 style="color:var(--amber)">Fairing penalty</h3><p>Your front fairing was pushed in, so ${res.fair.pen} s went on your time at the flag${res.fair.lost?`: that cost you ${res.fair.lost} place${res.fair.lost>1?'s':''}`:', but nobody was close enough to gain from it'}. Fewer pushes and less door-to-door keeps the fairing straight.</p>`;
   const first=el.children[1];el.insertBefore(d,first||null);};}
