@@ -334,8 +334,11 @@ namespace GreenFlag.Presentation
             Stroke(new Rect(r.x, r.yMax - 1, r.width, 1), Bevel, 1);
             var tr = new Rect(r.x + 6 * s, r.y, r.width - 12 * s, r.height);
             if (ghost == null && text != null) { var g = new char[text.Length]; for (int i = 0; i < g.Length; i++) g[i] = char.IsWhiteSpace(text[i]) ? ' ' : '8'; ghost = new string(g); }
-            Text(tr, ghost, F.Lcd, px, LcdGhost, a);
-            Text(tr, text, F.Lcd, px, ink ?? LcdInk, a);
+            // shrink the digits until they fit the glass (a word like DRAW in a two-digit window)
+            float fit = px;
+            while (fit > 10 && Width(text ?? "", F.Lcd, fit) > tr.width) fit -= 2;
+            if (Width(ghost, F.Lcd, fit) <= tr.width) Text(tr, ghost, F.Lcd, fit, LcdGhost, a);
+            Text(tr, text, F.Lcd, fit, ink ?? LcdInk, a);
         }
 
         /// <summary>Segmented bar (Focus, Momentum, Heat): n cells, the first 'on' lit in c, a fraction of the next one too.</summary>

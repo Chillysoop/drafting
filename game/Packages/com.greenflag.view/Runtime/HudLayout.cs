@@ -72,7 +72,8 @@ namespace GreenFlag.View
             LayRadio(ro.Radio, hx, hw);
             double over = ro.Radio.Show ? Radio.Y : Tiles.Y;
             Booth = new Box(Console.X, over - 6 * s - 92 * s, Math.Min(cw, 560 * s), 92 * s);
-            Toast = new Box(hx + (hw - Math.Min(hw, 520 * s)) / 2, Booth.Y - 70 * s, Math.Min(hw, 520 * s), 58 * s);
+            // card results show high in the middle, under the race banners, so they never cover your car
+            Toast = new Box(hx + (hw - Math.Min(hw, 520 * s)) / 2, 180 * s, Math.Min(hw, 520 * s), 58 * s);
             PitStop = new Box(hx + (hw - Math.Min(hw, 820 * s)) / 2, Console.Y - 290 * s, Math.Min(hw, 820 * s), 280 * s);
             PauseBox = new Box((w - 460 * s) / 2, h * 0.3, 460 * s, 96 * s);
 

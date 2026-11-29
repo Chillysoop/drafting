@@ -159,11 +159,11 @@ namespace GreenFlag.View
             {
                 case RaceEventKind.Caution: return "Caution is out" + (e.Text != null ? ": " + e.Text : "");
                 case RaceEventKind.Wreck: return car != null ? Label(car) + (other != null ? " and " + Label(other) : "") + " wreck" : null;
-                case RaceEventKind.Dnf: return car != null ? Label(car) + " is out of the race" : null;
-                case RaceEventKind.Pass: return mine && car != null && other != null ? Label(car) + " gets by " + Label(other) : null;
-                case RaceEventKind.LuckyDog: return car != null ? Label(car) + " gets the free pass" : null;
+                case RaceEventKind.Dnf: return car != null ? Label(car) + (car.IsMe ? " are out of the race" : " is out of the race") : null;
+                case RaceEventKind.Pass: return mine && car != null && other != null ? Label(car) + (car.IsMe ? " get by " : " gets by ") + Label(other) : null;
+                case RaceEventKind.LuckyDog: return car != null ? Label(car) + (car.IsMe ? " get the free pass" : " gets the free pass") : null;
                 case RaceEventKind.PitPenalty: return car != null ? Label(car) + ": pit road penalty" : null;
-                case RaceEventKind.OutOfFuel: return car != null ? Label(car) + " is out of fuel" : null;
+                case RaceEventKind.OutOfFuel: return car != null ? Label(car) + (car.IsMe ? " are out of fuel" : " is out of fuel") : null;
                 // the slice's commentate on acceptRadio
                 case RaceEventKind.RadioAnswered:
                     var who = RadioCalls.Get(e.Card).Who;

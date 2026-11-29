@@ -239,7 +239,13 @@ namespace GreenFlag.Presentation
             Fill(new Rect(r.x, r.y, r.width, 14 * s), fam, rad);
             Fill(new Rect(r.x, r.y + 7 * s, r.width, 7 * s), Skin.Card);
             // odds changers net +5 or more / -5 or less: a corner flag (mb / mp)
-            if (f.Net >= 5 || f.Net <= -5) Fill(new Rect(r.xMax - 16 * s, r.y + 7 * s, 12 * s, 12 * s), f.Net >= 5 ? Hex("#ffc83d") : Red, 2 * s);
+            if (f.Net >= 5 || f.Net <= -5)
+            {
+                // a corner triangle in the top right, as the slice's mb / mp flag
+                var fc = f.Net >= 5 ? Hex("#ffc83d") : Red;
+                float t = 16 * s;
+                for (float i = 0; i < t; i += 1) Fill(new Rect(r.xMax - t + i, r.y + 6 * s + i, t - i, 1), fc);
+            }
 
             float x = r.x + 7 * s, w = r.width - 14 * s, y = r.y + 12 * s;
             // top row: family tile, then costs (tires, Momentum, Heat)
@@ -330,7 +336,7 @@ namespace GreenFlag.Presentation
             if (f.Best && !f.Selected && f.Combo == 0)
             {
                 float bw = Width("BEST", F.Display, 11 * s) + 10 * s;
-                var b = new Rect(r.center.x - bw / 2, r.yMax - 6 * s, bw, 14 * s);
+                var b = new Rect(r.center.x - bw / 2, r.yMax + 1 * s, bw, 14 * s);
                 Fill(b, Green, 3 * s);
                 Text(b, "BEST", F.Display, 11 * s, GreenInk, TextAnchor.MiddleCenter);
             }

@@ -152,7 +152,7 @@ namespace GreenFlag.Presentation
             switch (i.Kind)
             {
                 case MenuKind.Text: return Height(i.Label, F.Body, TextPx * s, w) + 4 * s;
-                case MenuKind.Row: return Mathf.Max(Height(i.Label, F.Body, RowPx * s, w * 0.62f), 20 * s) + 8 * s;
+                case MenuKind.Row: { var (lw, vw) = RowSplit(i, w, s); return Mathf.Max(Mathf.Max(Height(i.Label, F.Body, RowPx * s, lw), Height(i.Value ?? "", F.MonoMed, 14 * s, vw)), 20 * s) + 8 * s; }
                 case MenuKind.Card:
                 case MenuKind.Part:
                     return 32 * s + (string.IsNullOrEmpty(i.Note) ? 0 : Height(i.Note, F.Body, 12 * s, w - 40 * s - (i.AltId != null ? 52 * s : 0))) + 10 * s;
@@ -217,6 +217,13 @@ namespace GreenFlag.Presentation
             return h;
         }
 
+        /// <summary>A row's label and value widths: the value gets what it needs (up to 60%), the label the rest.</summary>
+        static (float label, float value) RowSplit(MenuItem i, float w, float s)
+        {
+            float vw = Mathf.Min(Width(i.Value ?? "", F.MonoMed, 14 * s) + 2 * s, w * 0.6f);
+            return (w - vw - 12 * s, vw);
+        }
+
         static float ChipW(MenuItem i, float s) => Width(i.Label, F.DisplayBold, 13 * s) + 28 * s;
 
         void DrawChip(MenuItem i, Rect r, float s)
@@ -236,8 +243,9 @@ namespace GreenFlag.Presentation
                     return;
                 case MenuKind.Row:
                 {
-                    Text(new Rect(r.x, r.y + 2 * s, r.width * 0.62f, r.height - 8 * s), i.Label, F.Body, RowPx * s, c ?? Ink, TextAnchor.UpperLeft, true);
-                    Text(new Rect(r.x + r.width * 0.62f, r.y + 2 * s, r.width * 0.38f, 20 * s), i.Value ?? "", F.MonoMed, RowPx * s, c ?? Ink, TextAnchor.UpperRight);
+                    var (lw, vw) = RowSplit(i, r.width, s);
+                    Text(new Rect(r.x, r.y + 2 * s, lw, r.height - 8 * s), i.Label, F.Body, RowPx * s, c ?? Ink, TextAnchor.UpperLeft, true);
+                    Text(new Rect(r.xMax - vw, r.y + 2 * s, vw, r.height - 8 * s), i.Value ?? "", F.MonoMed, 14 * s, c ?? Ink, TextAnchor.UpperRight, true);
                     Fill(new Rect(r.x, r.yMax - 1, r.width, 1), new Color(1, 1, 1, 0.06f));
                     return;
                 }

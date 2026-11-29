@@ -137,7 +137,7 @@ namespace GreenFlag.Presentation
                 var sp = cam.WorldToViewportPoint(world);
                 if (sp.z <= 0 || sp.x < 0 || sp.x > 1 || sp.y < 0 || sp.y > 1) continue;
                 float gx = sp.x * Screen.width, gy = (1 - sp.y) * Screen.height;
-                if (close && sp.z > 400) continue;
+                if (close && sp.z > 160) continue;   // far cars bunch up into unreadable stacks
                 string text = p.IsMe ? "YOU" : NumberOf(d.Race, p.Id).ToString();
                 var tr = new Rect(gx - 40 * s, gy - 26 * s, 80 * s, 24 * s);
                 Text(new Rect(tr.x + 1.5f * s, tr.y + 1.5f * s, tr.width, tr.height), text, F.Display, (p.IsMe ? 16 : 22) * s, new Color(0, 0, 0, 0.65f), TextAnchor.MiddleCenter);
