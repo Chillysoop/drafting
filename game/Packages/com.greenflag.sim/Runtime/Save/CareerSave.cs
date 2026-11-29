@@ -48,7 +48,7 @@ namespace GreenFlag.Sim
     {
         public const string Format = "green-flag-deck-career";
         /// <summary>The format this build writes. Bump it whenever the JSON layout changes, and add a migration.</summary>
-        public const int Version = 9;
+        public const int Version = 10;
 
         /// <summary>Version n to n + 1, in order.</summary>
         public static readonly IReadOnlyList<SaveMigration> Migrations = new SaveMigration[]
@@ -92,6 +92,11 @@ namespace GreenFlag.Sim
             {
                 From = 8, What = "Board Q152: the car you started your career with (the Upgrade report)",
                 Up = root => { foreach (var c in Careers(root)) Career.MigrateV8(c); return root; },
+            },
+            new SaveMigration
+            {
+                From = 9, What = "Board Q160: the late model and stock fields grow with your car (where your car was when you joined)",
+                Up = root => { foreach (var c in Careers(root)) Career.MigrateV9(c); return root; },
             },
         };
 

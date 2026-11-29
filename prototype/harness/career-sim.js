@@ -12,7 +12,7 @@ const {chromium}=require('playwright');
 (async()=>{
  const [N,html,out,runsArg,extra]=[+process.argv[2]||4,process.argv[3],process.argv[4]||'career.json',process.argv[5]||'human:mix,none:mix',JSON.parse(process.argv[6]||'{}')];
  const b=await chromium.launch();const p=await b.newPage({viewport:{width:1280,height:800}});
- const errs=[];p.on('pageerror',e=>{errs.push(e.message);console.log('PAGEERR',e.message);});
+ p.on('console',m=>{if(/^GROW/.test(m.text()))console.log(m.text());});const errs=[];p.on('pageerror',e=>{errs.push(e.message);console.log('PAGEERR',e.message);});
  await p.goto('file://'+html);await p.waitForTimeout(300);
  const res=await p.evaluate(({N,runs,X})=>{const g=window.__gfd,L=window.__gfdLate;
   if(X.pre)(0,eval)(X.pre);if(X.econ&&window.__gfdSeason)Object.assign(window.__gfdSeason.ECON,X.econ);

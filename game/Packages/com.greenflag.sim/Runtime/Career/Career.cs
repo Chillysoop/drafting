@@ -136,6 +136,8 @@ namespace GreenFlag.Sim
         public CarStats Car => Base.Car;
         /// <summary>The car you started your career with (save format 9). The Upgrade report compares your car with it.</summary>
         public CarStats StartCar;
+        /// <summary>Board Q160 (save format 10): how many points the stock field's cars have grown to answer your car.</summary>
+        public Dictionary<Series, int> FieldUp = new Dictionary<Series, int>();
         public bool Kart => Series == Series.Kart;
         /// <summary>This season's calendar once a save has fixed it (step 40, save format 5); null = the series' calendar in this build.
         /// A season that is under way keeps the tracks it started with when a later build changes the calendar.</summary>
@@ -224,6 +226,7 @@ namespace GreenFlag.Sim
         /// set (the old roll-off when there was none). Remembers this deck for the track.</summary>
         public RaceSetup NextRace(uint? seed = null)
         {
+            FieldGrow();   // board Q160: the field answers your upgrades before every race (at three quarters of the rate)
             var t = NextTrack;
             var l = Loadout();
             var s = new RaceSetup { Track = t, Seed = seed ?? RaceSeed, Loadout = l, Field = RaceField(l.Car) };
@@ -231,6 +234,7 @@ namespace GreenFlag.Sim
             s.Difficulty = Difficulty;
             s.PitPolicy = PitPolicy.Player;
             s.StartCar = StartCar;
+            s.FieldUp = FieldUp.TryGetValue(Series, out var fu) ? fu : 0;
             TrackDecks[t.Id] = new List<string>(Deck);
             return s;
         }
@@ -489,6 +493,7 @@ namespace GreenFlag.Sim
             var c = (Career)MemberwiseClone();
             c.Base = Base.Clone();
             c.StartCar = StartCar?.Clone();
+            c.FieldUp = new Dictionary<Series, int>(FieldUp);
             c.Collection = new List<string>(Collection); c.Deck = new List<string>(Deck); c.PartsOwned = new List<string>(PartsOwned);
             c.Tune = Tune.Clone();
             c.Hist = Hist.ToDictionary(kv => kv.Key, kv => new CardHistory { Plays = kv.Value.Plays, Succ = kv.Value.Succ });

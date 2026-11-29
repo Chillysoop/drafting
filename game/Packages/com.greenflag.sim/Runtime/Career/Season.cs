@@ -119,6 +119,8 @@ namespace GreenFlag.Sim
     /// <summary>The season-end screen: final standings, the champion, and the sponsor review.</summary>
     public sealed class SeasonReview
     {
+        /// <summary>Board Q160: points the stock field found by the end of this season.</summary>
+        public int FieldUp;
         public int Season, Rank, Pts;
         public Series Series;
         public List<StandRow> Table = new List<StandRow>();
@@ -134,6 +136,14 @@ namespace GreenFlag.Sim
     /// </summary>
     public static class SeasonRules
     {
+        /// <summary>Board Q160: the stock field grows GrowK points per point your car's Power/Handling/Aero average is past
+        /// GrowFrom, rounded, up to GrowCap. Conner: never so fast you can't catch up.</summary>
+        public static double GrowK = 0.75, GrowFrom = 5;
+        public static int GrowCap = 4;
+        public static bool Grows(Series s) => s == Series.Stock;
+        public static double CarAvg(CarStats c) => (c.Power + c.Handling + c.Aero) / 3.0;
+        /// <summary>JavaScript's Math.round (halves go up).</summary>
+        public static int JsRound(double x) => (int)Math.Floor(x + 0.5);
         /// <summary>Points for a finishing place (0 = the winner): 40 for a win, 35 for 2nd, then one less per place (17 for 20th).</summary>
         public static int Points(int i) => i == 0 ? 40 : Math.Max(1, 36 - i);
 

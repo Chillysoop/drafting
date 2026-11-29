@@ -70,6 +70,7 @@ namespace GreenFlag.Sim
             PitPolicy = s.PitPolicy;
             qualiCard = s.QualiCard;
             StartCar = s.StartCar;
+            FieldUp = s.FieldUp;
             if (Loadout != null) { CardRng = new SimRng(s.Seed ^ 0xC4A2D5EBu); RadioRng = new SimRng(s.Seed ^ 0x7AD10CA1u); }
             minGap = Shape.MinGap;
             baseV = 1 / Track.LapTime;

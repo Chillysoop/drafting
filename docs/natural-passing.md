@@ -37,7 +37,37 @@ The human bot loses about half a place because the matchup line lowers odds agai
 | −6 | 15% | 30% | 63% |
 | −9 | 3% | 14% | 56% |
 
-The jump is late in the career: in season 4 the bot's car is at 9 or 10 and wins 89 to 100% of stock races at −4, against about 60% in season 3 with a car near 6. A lower card read hurts karts long before it fixes that, so Normal stays at −4 and the open question is whether the stock field should get faster as your car does (Decision Board).
+The jump is late in the career: in season 4 the bot's car is at 9 or 10 and wins 89 to 100% of stock races at −4, against about 60% in season 3 with a car near 6. A lower card read hurts karts long before it fixes that, so Normal stays at −4. Board Q160 (yes) fixes it with a growing stock field instead, below.
+
+### The stock field grows with your car (board Q160)
+
+Conner: "Yes, but don't make it feel like you can never catch up to the increasingly hard AI."
+
+- The growth is round(0.75 × (your car's Power/Handling/Aero average − 5)), capped at +4 (`GROW`, C# `SeasonRules.GrowK/GrowFrom/GrowCap`). It's checked before every race and at each season end, and it never shrinks.
+- Each point of growth adds +1 Power, Handling and Aero to every other car (capped at 10). Because the top teams are already near 10, it also reads 6 lower on your cards, shown as "Field +N on your pace" (`SimBalance.GrowRead`).
+- A rookie's first upgrades are free. Every point past 5 still nets you a quarter point on the field, so upgrades always pull you ahead.
+- Only stock grows. Karts sit at 18% wins and late models at 42%, and growing late models dropped them to 11-18%.
+- A first version counted from the car you joined with. It ate a rookie's first upgrades in the C# premier season harness (average P13), so it now counts from a fixed 5.
+- Save format 10 stores `fieldUp`.
+
+| Stock (career-sim, Normal, 4 seeds × 3 careers) | Stock wins | Season 3 (car ~6) | Season 4 (car 9-10) |
+|---|---|---|---|
+| No growth | 76% | 59% | 89-100% |
+| From entry car, 0.75, read 6, cap 4 | 49% | 45% | 56-70% |
+| From 5, 0.75, read 6, cap 4 (shipped) | 44% | 34% | 52-70% |
+
+Hot rivals hunt you (`NAT.hunt` / `SimBalance.NatHunt` = 3). A rival at Grudge 6 or more builds pressure on you three times as fast until they've paid you back. Without this, natural passing left card spammers with no paybacks in the rival arc harness.
+
+Harness targets retuned for the harder Normal (Q153 cards −4 plus natural passing; late and premier checks in CI):
+
+| Target | Before | Now |
+|---|---|---|
+| Late model careful play | +8 to +14 | +6 to +14 |
+| Late model card spam DNF | 30% to 65% | 30% to 75% |
+| Crew chief's calls vs always four tires | +2 or more | +1.5 or more |
+| Late model season wins | 15% to 55% | 10% to 55% |
+| Stock careful play | +6 to +14 | +3 to +14 |
+| Stock careful play per track | +2 to +16 | 0 to +16 |
 
 The C# sim now has the per-difficulty card read and the 85% kart odds cap from board Q153 (`Difficulty.Cards`, `SimBalance.KartOddsCap`); without them C# card players finished about a place better than the browser.
 

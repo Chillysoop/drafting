@@ -2028,7 +2028,7 @@ function idlePressure(){if(!BAL.pressure)return 0;const since=race.t-Math.max(ra
    the race keeps a tally of what your upgrades did for the Upgrade report on the results screen. */
 const NAT={follow:0.7,pBase:3.2,pPace:80,pStat:0.06,decay:12,restartSec:8,lookSec:0.7,sideMin:1.3,sideMax:2.6,sideLoss:0.97,highK:1.25,highP:0.3,
  dirty:0.012,dirtyGap:0.4,train:0.004,trainMax:3,push:0.002,pusher:6,noPush:-8,cliffAt:32,cliffK:0.04,memSec:25,memRead:6,memRate:1.5,
- edgeK:3,edgeTire:0.15,edgeCap:15,coverChance:0.35,coverDef:15,coverSec:5,oddsK:1.5,oddsCap:6,idleK:0.08,vsMe:1.3,wreckK:1.3,holdWait:2.5,
+ edgeK:3,edgeTire:0.15,edgeCap:15,coverChance:0.35,coverDef:15,coverSec:5,oddsK:1.5,oddsCap:6,idleK:0.08,vsMe:1.3,wreckK:1.3,holdWait:2.5,hunt:3,
  hold:{cs:-60,s:-35,n:0,f:12,cf:25}};
 const NAT_STATS=['power','handling','aero','durability','racecraft','defense','consistency','tireMgmt'];
 const NAT_N={power:'Power',handling:'Handling',aero:'Aero',durability:'Durability',racecraft:'Racecraft',defense:'Defense',consistency:'Consistency',tireMgmt:'Tire Mgmt'};
@@ -2047,6 +2047,7 @@ function natTick(dt){
   let rate=NAT.pBase*(c.trait==='aggressive'?1/0.85:1)*(c.isMe?1:D.aggr)*(1+Math.max(0,dp)*NAT.pPace)*clamp(1+sd*NAT.pStat,0.6,1.6);
   if(c.mem&&c.mem.foe===a&&r.t<c.mem.until)rate*=NAT.memRate;
   if(a.isMe)rate*=NAT.vsMe*(1+idlePressure()*NAT.idleK); // a driver who isn't racing gets leaned on
+  if(a.isMe&&c.ref&&c.ref.rival&&!(r.rpaid||{})[c.id]&&typeof grudge==="function"&&grudge(c.id)>=6)rate*=NAT.hunt; // a Hot rival hunts you down for payback
   c.press=Math.min(100,(c.press||0)+rate*dt);
   if(c.press>=100&&!a.bat&&!a.batBy&&natZone(c))natStart(c,a);
  }
@@ -6297,6 +6298,25 @@ function kFairPenalty(){const r=race;if(!r||!r.track.kart||!r.fairOut||r.fairApp
  if(r.fairLost)commentate(`Fairing penalty: +${KART.fairPen} s drops you from P${i+1} to P${j+1}.`);}
 {const _er=endRace;endRace=function(){if(race&&race.track&&race.track.kart&&!race.practice)kFairPenalty();return _er.apply(this,arguments);};}
 {const _re=rivalEndRace;rivalEndRace=function(res,r,fo){if(r&&r.track.kart){res.kart=1;if(r.fairOut)res.fair={lost:r.fairLost||0,pen:KART.fairPen};res.tow=r.stats.towSpent||0;}return _re.apply(this,arguments);};}
+/* Q160: the stock field finds speed as your car does, but only three quarters as fast (Conner: "don't make it feel like you can
+   never catch up"). Once your car's Power/Handling/Aero average is past GROW.from, the field's car stats grow by k x (average - from),
+   rounded, capped at +cap, checked before every race and at each season end. It never shrinks. A rookie's first upgrades are free, and
+   every point past that still puts you a quarter point ahead of them. The top teams are already near 10, so each step also reads
+   GROW.read lower on your cards ("Field +N on your pace"). */
+const GROW={k:0.75,from:5,cap:4,read:6,series:{stock:1}};
+function carAvg(s){return (s.power+s.handling+s.aero)/3;}
+function fieldUp(){return ((G&&G.fieldUp)||{})[G.series||'stock']||0;}
+function growField(d){if(!d)return;for(const c of G.cars)if(!c.isMe)for(const k of ['power','handling','aero'])c.stats[k]=clamp(c.stats[k]+d,1,10);}
+function fieldGrow(){
+ const s=G.series||'stock';if(!BAL.natural||!GROW.series[s])return 0;G.fieldUp=G.fieldUp||{};
+ const t=clamp(Math.round((carAvg(G.stats)-GROW.from)*GROW.k),0,GROW.cap),d=t-(G.fieldUp[s]||0);if(d<=0)return 0;
+ G.fieldUp[s]=t;growField(d);return d;}
+{const _sr0=startRace;startRace=function(){if(G&&G.cars&&G.cars.length)fieldGrow();return _sr0.apply(this,arguments);};
+ const _bf=buildField;buildField=function(){const x=_bf.apply(this,arguments);if(G)growField(fieldUp());return x;};
+ const _sw=seasonWrap;seasonWrap=function(){const out=_sw.apply(this,arguments);const d=fieldGrow();
+  if(d&&G){G.notice=(G.notice||'')+` The field found speed over the winter to answer your car: their cars are +${fieldUp()} on Power, Handling and Aero. Every upgrade still gains on them.`;if(out)out.fieldUp=d;}
+  return out;};
+ if(window.__gfd)Object.assign(window.__gfd,{GROW,fieldGrow,fieldUp,carAvg});}
 /* Q152: the Upgrade report. The car you started your career with is kept as G.baseStats; a race tallies what your upgrades did. */
 {const _nc=newCareer;newCareer=function(){const x=_nc.apply(this,arguments);if(G&&G.stats)G.baseStats=Object.assign({},G.stats);return x;};
  const _st=startRace;startRace=function(){if(G&&G.stats&&!G.baseStats)G.baseStats=Object.assign({},G.stats);return _st.apply(this,arguments);};
@@ -6607,7 +6627,7 @@ function toughOdds(cd,c,R){if(!race||!race.track)return;const k=TOUGH[race.track
  if(v)R.a(v,`${o.ref&&o.ref.name?o.ref.name.split(' ').pop():'He'} ${cd.fam==='defend'?'racecraft':'defense'} ${st}`,'field');}
 // and each rung up the whole field is sharper: every card reads FIELD lower in that series (kart cards keep the step 21 tuning)
 const FIELD={kart:0,late:-6,stock:-12};
-function fieldOdds(R){if(!race||!race.track)return;const s=race.track.kart?'kart':race.track.late?'late':'stock',v=FIELD[s]||0;if(v)R.a(v,`${SERIES[s].n} field`,'field');}
+function fieldOdds(R){if(!race||!race.track)return;const s=race.track.kart?'kart':race.track.late?'late':'stock',v=FIELD[s]||0;if(v)R.a(v,`${SERIES[s].n} field`,'field');if(s!=='kart'&&BAL.natural&&typeof fieldUp==='function'){const u=fieldUp();if(u)R.a(-Math.round(u*GROW.read),`Field +${u} on your pace`,'field');}}
 function driverOdds(cd,c,R){toughOdds(cd,c,R);fieldOdds(R);const m=gritMod();if(!m||!race||!race.track||!c.car)return;if(c.car.dist/race.track.laps<GRIT.from)return;R.a(m*GRIT.per,`Grit ${G.drv.attr.grit} · late race`,'drv');}
 // Wits: crew calls stay on the radio longer
 {const _sp=spawnRadio;spawnRadio=function(){_sp.apply(this,arguments);const r=race&&race.radio,m=witsMod();if(!r||r.kind==='advice'||!m||r.wits!=null)return;

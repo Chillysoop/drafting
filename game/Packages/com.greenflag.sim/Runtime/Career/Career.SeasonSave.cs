@@ -51,7 +51,7 @@ namespace GreenFlag.Sim
                 var r = Review;
                 var t = JsonValue.Arr();
                 foreach (var row in r.Table) t.Add(RowJson(row));
-                j.Set("review", JsonValue.Obj().Set("season", r.Season).Set("series", r.Series.ToString()).Set("rank", r.Rank).Set("pts", r.Pts).Set("table", t)
+                j.Set("review", JsonValue.Obj().Set("season", r.Season).Set("series", r.Series.ToString()).Set("rank", r.Rank).Set("pts", r.Pts).Set("fieldUp", r.FieldUp).Set("table", t)
                     .Set("sponsor", r.Sponsor).Set("goal", r.Goal).Set("prog", r.Prog).Set("met", r.Met).Set("bonus", r.Bonus).Set("renewPer", r.RenewPer).Set("renewBonus", r.RenewBonus));
             }
             if (Offers == null) j.Set("offers", JsonValue.Null);
@@ -103,7 +103,7 @@ namespace GreenFlag.Sim
             var r = j["review"];
             Review = r.IsNull ? null : new SeasonReview
             {
-                Season = r["season"].Int(), Series = r["series"].Enum(Series.Stock), Rank = r["rank"].Int(), Pts = r["pts"].Int(), Table = r["table"].Items.Select(RowFrom).ToList(),
+                Season = r["season"].Int(), Series = r["series"].Enum(Series.Stock), Rank = r["rank"].Int(), Pts = r["pts"].Int(), FieldUp = r["fieldUp"].Int(), Table = r["table"].Items.Select(RowFrom).ToList(),
                 Sponsor = r["sponsor"].Str(), Goal = r["goal"].Str(), Prog = r["prog"].Str(), Met = r["met"].Bool(), Bonus = r["bonus"].Int(), RenewPer = r["renewPer"].Int(), RenewBonus = r["renewBonus"].Int(),
             };
             Offers = j["offers"].IsNull ? null : j["offers"].Items.Select(o => new ContractOffer

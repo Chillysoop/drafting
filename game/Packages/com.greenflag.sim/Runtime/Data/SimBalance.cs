@@ -55,13 +55,15 @@ namespace GreenFlag.Sim
         /// pass timer, pass zones, Look / Alongside / Clear or Fall back, Hold the Line, dirty air, oval lines and pushes, AI covering AI,
         /// a tire cliff, AI memory, stat matchups on cards and in side by sides. Off = the timed auto move.</summary>
         public bool Natural = true;
+        /// <summary>Board Q160: card read per point the late model or stock field has grown since you joined the series.</summary>
+        public double GrowRead = 6;
         public double NatFollow = 0.7, NatPBase = 3.2, NatPPace = 80, NatPStat = 0.06, NatDecay = 12, NatRestartSec = 8, NatLookSec = 0.7;
         public double NatSideMin = 1.3, NatSideMax = 2.6, NatSideLoss = 0.97, NatHighK = 1.25, NatHighP = 0.3;
         public double NatDirty = 0.012, NatDirtyGap = 0.4, NatTrain = 0.004, NatPush = 0.002, NatPusher = 6, NatNoPush = -8;
         public int NatTrainMax = 3;
         public double NatCliffAt = 32, NatCliffK = 0.04, NatMemSec = 25, NatMemRead = 6, NatMemRate = 1.5;
         public double NatEdgeK = 3, NatEdgeTire = 0.15, NatEdgeCap = 15, NatCoverChance = 0.35, NatCoverDef = 15, NatCoverSec = 5;
-        public double NatOddsK = 1.5, NatOddsCap = 6, NatIdleK = 0.08, NatVsMe = 1.3, NatWreckK = 1.3, NatHoldWait = 2.5;
+        public double NatOddsK = 1.5, NatOddsCap = 6, NatIdleK = 0.08, NatVsMe = 1.3, NatWreckK = 1.3, NatHoldWait = 2.5, NatHunt = 3;
         public double LateCrossMe = 0.45, LateCrossAi = 0.004, LateCrossCd = 14, LateCrossWin = 0.6;
 
         // BAL: cards, beats, combos and Focus (only used when the race has a card layer, RaceSetup.Loadout)

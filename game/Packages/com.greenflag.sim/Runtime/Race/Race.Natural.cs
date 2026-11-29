@@ -31,6 +31,8 @@ namespace GreenFlag.Sim
         public readonly GearTally Gear = new GearTally();
         /// <summary>The car you started your career with (RaceSetup.StartCar); null = no Upgrade report.</summary>
         public CarStats StartCar;
+        /// <summary>Board Q160: how far the field has grown since you joined the series; each point reads Bal.GrowRead lower.</summary>
+        public int FieldUp;
         /// <summary>The car alongside you while the Hold the Line card is up, and how that card landed.</summary>
         public RaceCar SideBy;
         public Tier? HoldTier;
@@ -92,6 +94,7 @@ namespace GreenFlag.Sim
                 double rate = Bal.NatPBase * (c.Trait == Trait.Aggressive ? 1 / 0.85 : 1) * (c.IsMe ? 1 : D.Aggr) * (1 + Math.Max(0, dp) * Bal.NatPPace) * SimMath.Clamp(1 + sd * Bal.NatPStat, 0.6, 1.6);
                 if (c.MemFoe == a && T < c.MemUntil) rate *= Bal.NatMemRate;
                 if (a.IsMe) rate *= Bal.NatVsMe * (1 + IdlePressure() * Bal.NatIdleK);
+                if (a.IsMe && IsRival(c) && !rivalPaid.Contains(c.Id) && GrudgeOf(c) >= 6) rate *= Bal.NatHunt;   // a Hot rival hunts you down for payback
                 c.Press = Math.Min(100, c.Press + rate * dt);
                 if (c.Press >= 100 && a.Bat == null && a.BatBy == null && NatZone(c)) NatStart(c, a);
             }

@@ -50,6 +50,28 @@ namespace GreenFlag.Sim
             if (keep != null) { me.Starts = keep.Starts; me.Wins = keep.Wins; me.Top5 = keep.Top5; me.Best = keep.Best; }
             Seat(Contract.Team);
             SeatClass();
+            GrowField(FieldUp.TryGetValue(Series, out var up) ? up : 0);
+        }
+
+        /// <summary>Board Q160: adds d to the Power, Handling and Aero of every other car in the field (capped at 10).</summary>
+        void GrowField(int d)
+        {
+            if (d == 0) return;
+            foreach (var e in Field)
+                if (!e.IsMe) { e.Stats.Power = Math.Min(10, Math.Max(1, e.Stats.Power + d)); e.Stats.Handling = Math.Min(10, Math.Max(1, e.Stats.Handling + d)); e.Stats.Aero = Math.Min(10, Math.Max(1, e.Stats.Aero + d)); }
+        }
+
+        /// <summary>Board Q160, before every race and at each season end: the stock field finds speed as your car does, at GrowK
+        /// of how far your car is past GrowFrom, capped at GrowCap. It never shrinks. Returns the points added.</summary>
+        internal int FieldGrow()
+        {
+            if (!SeasonRules.Grows(Series)) return 0;
+            int t = Math.Min(SeasonRules.GrowCap, Math.Max(0, SeasonRules.JsRound((SeasonRules.CarAvg(Base.Car) - SeasonRules.GrowFrom) * SeasonRules.GrowK)));
+            int had = FieldUp.TryGetValue(Series, out var u) ? u : 0, d = t - had;
+            if (d <= 0) return 0;
+            FieldUp[Series] = t;
+            GrowField(d);
+            return d;
         }
 
         /// <summary>Puts your car in team ti's first seat; that team's driver takes your old seat (a field driver before a class
@@ -244,6 +266,7 @@ namespace GreenFlag.Sim
             Past.Add(new PastSeason { Season = Season, Series = Series, Rank = rk, Pts = MyPoints, Sponsor = sp?.Id, Met = rv.Met });
             // silly season (step 43): the class's careers move and your field reshuffles before the offers
             SillySeason(Standings());
+            rv.FieldUp = FieldGrow();
             var offers = new List<SponsorDeal>();
             if (rv.Met) offers.Add(new SponsorDeal { Id = sp.Id, Per = rv.RenewPer, Bonus = rv.RenewBonus, Renew = true });
             offers.AddRange(SeasonRules.RollSponsorOffers(Rng, rk, sp?.Id, CareerRules.Econ(Series)));
