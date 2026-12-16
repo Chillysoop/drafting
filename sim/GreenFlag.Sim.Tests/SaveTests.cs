@@ -234,7 +234,8 @@ namespace GreenFlag.Sim.Tests
             Assert.Equal("drafter", m.Career.Persona);
             m.Press("quit");
 
-            // replacing a used slot takes two presses
+            // replacing a used slot takes two presses (the slot pick lives under More options, Q162)
+            if (!m.MoreOpen) m.Press("title.more");
             m.Press("title.slot:2");
             m.PickPersona = "bully";
             Assert.True(m.Press("title.start"));
@@ -295,7 +296,7 @@ namespace GreenFlag.Sim.Tests
             Assert.False(m.SaveNow());
             Assert.Contains("newer version", m.Toast);
             Assert.Equal(newer, store.Files["career-1.json"]);
-            var t = new CareerMenu(slots);
+            var t = new CareerMenu(slots) { MoreOpen = true };
             Assert.False(t.Page().CanPress("title.load:1"));
             Assert.False(t.Page().CanPress("title.slot:1"));
         }

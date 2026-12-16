@@ -542,7 +542,7 @@ namespace GreenFlag.Sim.Tests
         [Fact]
         public void The_title_picks_a_background_and_the_sheet_spends_points()
         {
-            var m = new CareerMenu { PickPersona = "drafter" };
+            var m = new CareerMenu { PickPersona = "drafter", MoreOpen = true };
             Assert.Contains(m.Page().Sections.SelectMany(s => s.Items), i => i.Id == "title.bg:sim" && i.On);
             Assert.True(m.Press("title.bg:rich"));
             Assert.True(m.Press("title.start"));

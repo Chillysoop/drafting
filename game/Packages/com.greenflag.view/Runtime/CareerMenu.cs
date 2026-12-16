@@ -249,6 +249,8 @@ namespace GreenFlag.View
                     return true;
                 }
                 case "title.slot": PickSlot = int.Parse(arg, inv); return true;
+                case "title.more": MoreOpen = !MoreOpen; return true;
+                case "title.tutorial": TutorialWanted = true; return true;
                 case "title.continue": return Load(Saves.MostRecent());
                 case "title.load": return Load(int.Parse(arg, inv));
                 case "title.delete":
@@ -417,22 +419,43 @@ namespace GreenFlag.View
             }
         }
 
+        /// <summary>Board Q159 in Unity (Q162): the title shows your saves, the personas and Start; background, AI skill, stakes,
+        /// where a stock persona starts and the save slot fold away under More options.</summary>
+        public bool MoreOpen;
+        /// <summary>Set by the First-lap tutorial button: the engine runs the kart practice lap (it never touches a career or a save).</summary>
+        public bool TutorialWanted;
+        /// <summary>First-time tips and whether the tutorial was finished (the title says Replay once it was). Null = none kept.</summary>
+        public ITipStore Tips;
+
+        /// <summary>Takes the tutorial request (the engine calls this every frame on the title).</summary>
+        public bool TakeTutorial() { bool t = TutorialWanted; TutorialWanted = false; return t; }
+
         MenuPage TitlePage()
         {
-            var p = new MenuPage { Screen = CareerScreen.Title, Eyebrow = "New career", Title = "Green Flag Deck", Sub = "A racing career you drive with a hand of cards. Pick a persona: it sets your starting cards, one part and a default car tune. Card rewards and the garage can take you anywhere.", Notice = Toast };
+            var p = new MenuPage { Screen = CareerScreen.Title, Eyebrow = "New career", Title = "Green Flag Deck", Sub = "A racing career you drive with a hand of cards. Pick a persona, then start. Kart personas start at the bottom of the ladder.", Notice = Toast };
             bool cont = Saves != null && Slots.Any(i => i.State == SlotState.Ok);
-            if (Saves != null)
-            {
-                if (cont) { p.Actions.Add(new MenuItem { Kind = MenuKind.Button, Id = "title.continue", Label = "Continue", Primary = true, Note = "The career you saved last" }); p.Default = "title.continue"; }
-                SlotsSection(p);
-            }
+            if (cont) { p.Actions.Add(new MenuItem { Kind = MenuKind.Button, Id = "title.continue", Label = "Continue", Primary = true, Note = "The career you saved last" }); p.Default = "title.continue"; }
+            var pick = Slots.FirstOrDefault(i => i.Slot == PickSlot);
+            p.Actions.Add(new MenuItem { Kind = MenuKind.Button, Id = "title.start", Label = armed == "title.start" ? $"Replace slot {PickSlot}" : "Start career", Primary = !cont, Note = Saves != null && pick != null && pick.Used ? $"Replaces the career in slot {PickSlot}" : null });
+            bool done = Tips != null && Tips.TutorialDone;
+            p.Actions.Add(new MenuItem { Kind = MenuKind.Button, Id = "title.tutorial", Label = done ? "Replay first-lap tutorial" : "First-lap tutorial", Note = "Optional. A practice lap in a kart that teaches the controls. It never touches your career or your save." });
+
             var kart = p.Section("Karts (the ladder starts here)", 0, "A kart persona starts in the kart series.");
-            var stock = p.Section("Stock cars", 1, "Skip the ladder and start in stock cars.");
+            var stock = p.Section("Stock cars", 1, "Skip the ladder and start higher up.");
             foreach (var pr in Personas.All)
             {
                 var part = Parts.Get(pr.Part);
                 (pr.Kart ? kart : stock).Add(new MenuItem { Kind = MenuKind.Chip, Id = "title.persona:" + pr.Id, Label = pr.Name, Value = pr.Tag, On = PickPersona == pr.Id, Note = $"Part: {part.Name}. {part.Text} Tune: {TuneLabel(pr.Tune, pr.Kart)}. Cards: {string.Join(", ", pr.Add.Select(id => CardBook.Get(id).Name))}." });
             }
+
+            var more = p.Section("More options", 0, MoreOpen ? null : "Change your driver background, the AI skill, the stakes" + (Personas.Get(PickPersona).Kart ? "" : ", where you start") + (Saves != null ? " or the save slot" : "") + ".");
+            string bgName = DriverRules.Backgrounds.FirstOrDefault(B => B.Id == (PickBg ?? DriverRules.BgFor(PickPersona)))?.Name ?? "";
+            string startIn = Personas.Get(PickPersona).Kart ? "Karts" : PickSeries == Series.Late ? "Late models" : "Stock cars";
+            more.Chip("title.more", MoreOpen ? "Hide options" : "More options", MoreOpen, note: $"{PickDiff} AI · {PickStakes} stakes · {bgName} · start in {startIn}{(Saves != null ? $" · slot {PickSlot}" : "")}");
+
+            if (Saves != null && Slots.Any(i => i.Used)) SlotsSection(p);
+            if (!MoreOpen) return p;
+
             if (!Personas.Get(PickPersona).Kart)
             {
                 var st = p.Section("Start in", 1, "A stock car persona can start one rung lower, in late models.");
@@ -452,8 +475,6 @@ namespace GreenFlag.View
                 var into = p.Section("Start the new career in", 1);
                 foreach (var i in Slots) into.Chip("title.slot:" + i.Slot.ToString(inv), $"Slot {i.Slot}{(i.Used ? " (replaces it)" : "")}", PickSlot == i.Slot, i.State != SlotState.TooNew);
             }
-            var pick = Slots.FirstOrDefault(i => i.Slot == PickSlot);
-            p.Actions.Add(new MenuItem { Kind = MenuKind.Button, Id = "title.start", Label = armed == "title.start" ? $"Replace slot {PickSlot}" : "Start career", Primary = !cont, Note = Saves != null && pick != null && pick.Used ? $"Replaces the career in slot {PickSlot}" : null });
             return p;
         }
 
@@ -672,6 +693,8 @@ namespace GreenFlag.View
             DriverRewardRows(pay, res);
             CrewRewardRows(pay, res);
 
+            UpgradeSection(p, res.Gear);
+
             if (res.Objectives.Count > 0)
             {
                 var ob = p.Section($"Objectives · {res.ObjMet} of {res.Objectives.Count}", 0, res.TierFrom != null ? $"All met: rewards moved up from {CareerRules.TierName(res.TierFrom.Value)} to {CareerRules.TierName(res.Tier)}." : "Meet them all and finish, and the rewards move up a tier.", res.TierFrom != null ? Green : (Rgb?)null);
@@ -726,6 +749,20 @@ namespace GreenFlag.View
             p.Default = R.Picked == null && R.Cards.Count > 0 ? "reward.card:" + R.Cards[0] : R.Parts != null && R.PartPicked == null ? "reward.part:" + R.Parts[0] : "reward.go";
             if (c.CanRetry && snap != null) p.Actions.Add(new MenuItem { Kind = MenuKind.Button, Id = "reward.retry", Label = "Retry this race" });
             return p;
+        }
+
+        /// <summary>The Upgrade report (board Q152, the slice's gearPanel): your car against the one you started your career
+        /// with, and what the difference did this race.</summary>
+        void UpgradeSection(MenuPage p, UpgradeReport g)
+        {
+            if (g == null) return;
+            string sg(double v, int d) => (v >= 0 ? "+" : "−") + Math.Abs(v).ToString(d == 0 ? "0" : "0.0", inv);
+            var s = p.Section("Upgrade report", 0, "Your car against the one you started your career with: " + string.Join(", ", g.Ups.Select(u => $"{Race.GearStatName(u.Stat)} {u.From}→{u.To}")) + ".");
+            s.Row("Pace from car and driver stats", sg(g.Pace, 1) + "%");
+            if (g.Cards > 0) s.Row($"Card odds on {g.Cards} card{(g.Cards > 1 ? "s" : "")} that used them", sg(g.Succ * 100, 0) + "% avg");
+            if (g.Battles > 0) s.Row("Side by side battles you were in", g.Battles.ToString(inv));
+            if (g.Held > 0) s.Row("Passes held off that your first car would have lost", g.Held.ToString(inv), Green);
+            if (g.Won > 0) s.Row("Passes made that your first car would have missed", g.Won.ToString(inv), Green);
         }
 
         // ================================================================== the season (step 37)

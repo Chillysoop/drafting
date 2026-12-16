@@ -128,7 +128,11 @@ namespace GreenFlag.View
             for (int i = from; i < Race.Events.Count; i++) { var e = Race.Events[i]; OnEvent(e); Motion.OnEvent(e); EventHook?.Invoke(e); }
         }
 
-        static readonly Rgb Green = Rgb.Hex("#2fb36a"), Yellow = Rgb.Hex("#e9b52f"), White = Rgb.Hex("#ffffff"), Black = Rgb.Hex("#000000"), Ink = Rgb.Hex("#0b0f18");
+        static readonly Rgb Green = Rgb.Hex("#2fb36a"), Yellow = Rgb.Hex("#e9b52f"), White = Rgb.Hex("#ffffff"), Black = Rgb.Hex("#000000"), Ink = Rgb.Hex("#0b0f18"),
+            Purple = Rgb.Hex("#a98bff"), Red = Rgb.Hex("#d64545");
+
+        /// <summary>The stat that decided a side by side, for a banner: " on Power, 7 vs 5" becomes ": ON POWER, 7 VS 5".</summary>
+        static string Why(string why) => string.IsNullOrWhiteSpace(why) ? "" : ":" + why.ToUpperInvariant();
 
         void OnEvent(RaceEvent e)
         {
@@ -140,6 +144,14 @@ namespace GreenFlag.View
                 case RaceEventKind.PitRoadOpen: Raise("PIT ROAD OPEN", Yellow, Ink, 2.5); break;
                 case RaceEventKind.OneToGo: Raise("ONE TO GO", Yellow, Ink, 2.5); break;
                 case RaceEventKind.Checkered: Raise("CHECKERED FLAG", White, Black, 4); break;
+                // board Q146 in Unity (Q162): a car alongside you hands you Hold the Line, and the side by side ends HELD or PASSED
+                case RaceEventKind.HoldOffered: Raise("ALONGSIDE: HOLD THE LINE", Purple, White, 1.6); break;
+                case RaceEventKind.SideHeld:
+                    if (Car(e.Other) is RaceCar held && held.IsMe) Raise("HELD" + Why(e.Text), Green, White, 2.4);
+                    break;
+                case RaceEventKind.SideCleared:
+                    if (Car(e.Other) is RaceCar passed && passed.IsMe) Raise("PASSED" + Why(e.Text), Red, White, 2.4);
+                    break;
             }
             string line = BoothLine(e);
             if (line != null)
@@ -163,6 +175,16 @@ namespace GreenFlag.View
                 case RaceEventKind.Pass: return mine && car != null && other != null ? Label(car) + (car.IsMe ? " get by " : " gets by ") + Label(other) : null;
                 case RaceEventKind.LuckyDog: return car != null ? Label(car) + (car.IsMe ? " get the free pass" : " gets the free pass") : null;
                 case RaceEventKind.PitPenalty: return car != null ? Label(car) + ": pit road penalty" : null;
+                // the slice's natCall: who got alongside you, and which stat won the side by side
+                case RaceEventKind.HoldOffered: return car != null ? Label(car) + " is alongside you" + (e.Text != null && e.Text != "alongside you" ? " " + e.Text : "") + "!" : null;
+                case RaceEventKind.SideHeld:
+                    if (other != null && other.IsMe) return "You hold off " + Name(car) + (e.Text ?? "") + "!";
+                    if (car != null && car.IsMe) return "Your driver can't make it stick and falls back in line" + (e.Text ?? "") + ". (auto move)";
+                    return null;
+                case RaceEventKind.SideCleared:
+                    if (other != null && other.IsMe) return Name(car) + " clears you" + (e.Text ?? "") + ".";
+                    if (car != null && car.IsMe) return "Your driver clears " + Name(other) + (e.Text ?? "") + ". (auto move)";
+                    return null;
                 case RaceEventKind.OutOfFuel: return car != null ? Label(car) + (car.IsMe ? " are out of fuel" : " is out of fuel") : null;
                 // the slice's commentate on acceptRadio
                 case RaceEventKind.RadioAnswered:
@@ -181,6 +203,8 @@ namespace GreenFlag.View
             foreach (var c in Race.Cars) if (c.Id == id) return c;
             return null;
         }
+
+        static string Name(RaceCar c) => c == null ? "a car" : c.IsMe ? "you" : c.Ref.Name;
 
         static string Label(RaceCar c) => c.IsMe ? "You" : "#" + c.Ref.Number + " " + c.Ref.Name;
     }
