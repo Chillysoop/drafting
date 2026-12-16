@@ -1,0 +1,16 @@
+{
+    "name": "GreenFlag.Presentation",
+    "rootNamespace": "GreenFlag.Presentation",
+    "references": ["GreenFlag.Sim", "GreenFlag.View", "Unity.InputSystem"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [
+        { "name": "com.unity.inputsystem", "expression": "1.0.0", "define": "GF_INPUT_SYSTEM" }
+    ],
+    "noEngineReferences": false
+}
