@@ -46,6 +46,7 @@ Conner: "Yes, but don't make it feel like you can never catch up to the increasi
 - The growth is round(0.75 × (your car's Power/Handling/Aero average − 5)), capped at +4 (`GROW`, C# `SeasonRules.GrowK/GrowFrom/GrowCap`). It's checked before every race and at each season end, and it never shrinks.
 - Each point of growth adds +1 Power, Handling and Aero to every other car (capped at 10). Because the top teams are already near 10, it also reads 6 lower on your cards, shown as "Field +N on your pace" (`SimBalance.GrowRead`).
 - A rookie's first upgrades are free. Every point past 5 still nets you a quarter point on the field, so upgrades always pull you ahead.
+- Board Q164 adds answer points on top of the +4 after winning seasons, and Q176 makes the top of the shop pricier: see [field-answers.md](field-answers.md).
 - Only stock grows. Karts sit at 18% wins and late models at 42%, and growing late models dropped them to 11-18%.
 - A first version counted from the car you joined with. It ate a rookie's first upgrades in the C# premier season harness (average P13), so it now counts from a fixed 5.
 - Save format 10 stores `fieldUp`.

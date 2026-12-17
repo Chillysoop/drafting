@@ -148,8 +148,15 @@ namespace GreenFlag.Sim
             new ShopStat { Id = "tireMgmt", Group = "Driver coaching", Name = "Tire management", Text = "Slower tire wear.", Cost = CoachCost },
         };
 
-        static int CarCost(int level) => 3500 + 1500 * Math.Max(0, level - 3);
-        static int CoachCost(int level) => 3000 + 1200 * Math.Max(0, level - 4);
+        static int CarCost(int level) => Top(3500 + 1500 * Math.Max(0, level - 3), level);
+        static int CoachCost(int level) => Top(3000 + 1200 * Math.Max(0, level - 4), level);
+
+        /// <summary>Board Q176: the top of the shop costs more. Each level past TopFrom adds TopPer to the price (8 to 9 x2,
+        /// 9 to 10 x3), for car, driver coaching and crew training. Before, a Normal career maxed everything in its fifth
+        /// season and then banked $100k+ with nothing left to buy.</summary>
+        public static int TopFrom = 7;
+        public static double TopPer = 1;
+        public static int Top(int cost, int level) => (int)Math.Round(cost * (1 + TopPer * Math.Max(0, level - TopFrom)), MidpointRounding.AwayFromZero);
 
         public static ShopStat ShopStatOf(string id)
         {

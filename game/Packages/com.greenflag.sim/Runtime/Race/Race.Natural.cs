@@ -56,6 +56,8 @@ namespace GreenFlag.Sim
         public CarStats StartCar;
         /// <summary>Board Q160: how far the field has grown since you joined the series; each point reads Bal.GrowRead lower.</summary>
         public int FieldUp;
+        /// <summary>Board Q164: the part of FieldUp your winning seasons earned; each also reads Bal.AnsRead lower.</summary>
+        public int FieldAns;
         /// <summary>The car alongside you while the Hold the Line card is up, and how that card landed.</summary>
         public RaceCar SideBy;
         public Tier? HoldTier;

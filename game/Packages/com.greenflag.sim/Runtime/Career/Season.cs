@@ -121,6 +121,8 @@ namespace GreenFlag.Sim
     {
         /// <summary>Board Q160: points the stock field found by the end of this season.</summary>
         public int FieldUp;
+        /// <summary>Board Q164: 1 when this season's wins earned the field an answer point.</summary>
+        public int FieldAns;
         public int Season, Rank, Pts;
         public Series Series;
         public List<StandRow> Table = new List<StandRow>();
@@ -140,6 +142,9 @@ namespace GreenFlag.Sim
         /// GrowFrom, rounded, up to GrowCap. Conner: never so fast you can't catch up.</summary>
         public static double GrowK = 0.75, GrowFrom = 5;
         public static int GrowCap = 4;
+        /// <summary>Board Q164: past the car-based GrowCap the stock field keeps answering a winner. A stock season with AnsWins
+        /// or more wins adds one answer point at the season end, up to AnsCap more (so +9 in all). Fewer wins add nothing.</summary>
+        public static int AnsWins = 3, AnsCap = 5;
         public static bool Grows(Series s) => s == Series.Stock;
         public static double CarAvg(CarStats c) => (c.Power + c.Handling + c.Aero) / 3.0;
         /// <summary>JavaScript's Math.round (halves go up).</summary>

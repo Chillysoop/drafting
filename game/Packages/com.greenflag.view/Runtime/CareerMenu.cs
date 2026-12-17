@@ -904,6 +904,14 @@ namespace GreenFlag.View
                 s.Row("Season goal: " + rv.Goal, rv.Prog + " · " + (rv.Met ? "Met" : "Missed"), rv.Met ? Green : Red);
                 s.Text(rv.Met ? $"Goal bonus paid: {Money(rv.Bonus)}. They offer to renew at {Money(rv.RenewPer)} a race with a {Money(rv.RenewBonus)} goal bonus; you'll see it with the other sponsor offers in the garage." : "No bonus. They won't sponsor you next season, so you'll pick from new offers in the garage.");
             }
+            // boards Q160 and Q164: how far the stock field has come to answer your car and your wins
+            if (SeasonRules.Grows(rv.Series) && (rv.FieldUp > 0 || rv.FieldAns > 0))
+            {
+                int up = c.FieldUp.TryGetValue(rv.Series, out var u) ? u : 0, ans = c.FieldAns.TryGetValue(rv.Series, out var a) ? a : 0, wins = c.Results.Count(r => r.Season == rv.Season && !r.Dnf && r.Finish == 1);
+                var f = p.Section($"The field answers · now +{up} on your pace", 0, null, Red);
+                f.Text((rv.FieldAns > 0 ? $"You won {wins} races, and the field went to work on it over the winter." : "The field found speed over the winter to answer your car.")
+                    + $" Every card reads {SimBalance.Engine().GrowRead * up + SimBalance.Engine().AnsRead * ans:0} lower against them (\"Field +{up} on your pace\"). Every upgrade still gains on them.");
+            }
             var res = p.Section("Results", 1);
             foreach (var r in c.Results.Where(r => r.Season == rv.Season)) res.Row($"{r.RaceNo}. {r.TrackName}", $"P{r.Finish}{(r.Dnf ? " (DNF)" : "")} from P{r.Start}, expected P{r.Expected} · {CareerRules.TierName(r.Tier)}", TierColor(r.Tier));
             var nx = SeasonRules.Next(rv.Series);

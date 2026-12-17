@@ -71,6 +71,7 @@ namespace GreenFlag.Sim
             qualiCard = s.QualiCard;
             StartCar = s.StartCar;
             FieldUp = s.FieldUp;
+            FieldAns = s.FieldAns;
             if (Loadout != null) { CardRng = new SimRng(s.Seed ^ 0xC4A2D5EBu); RadioRng = new SimRng(s.Seed ^ 0x7AD10CA1u); }
             minGap = Shape.MinGap;
             baseV = 1 / Track.LapTime;
@@ -245,6 +246,8 @@ namespace GreenFlag.Sim
             foreach (var e in car.Effects) if (e.Kind == EffectKind.Pace) m *= e.Mult;
             m *= car.Noise * car.PermPace;
             if (car.IsMe) m *= Diff.Me * Mods.Pace; else m *= Diff.Ai;
+            // board Q164: the field's answer points take the other stock cars past the stat cap
+            if (!car.IsMe && FieldAns > 0 && Bal.Natural && !Track.Kart && !Track.Late) m *= 1 + Bal.AnsPace * FieldAns;
             return m;
         }
 
