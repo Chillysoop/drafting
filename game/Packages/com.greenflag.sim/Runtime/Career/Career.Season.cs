@@ -103,6 +103,7 @@ namespace GreenFlag.Sim
                 Pts = Pts.TryGetValue(e.Id, out var p) ? p : 0, Wins = e.SeasonWins, Best = e.Best,
             }).ToList();
             SimMath.StableSort(rows, (a, b) => a.Pts != b.Pts ? b.Pts.CompareTo(a.Pts) : a.Wins != b.Wins ? b.Wins.CompareTo(a.Wins) : a.Best != b.Best ? a.Best.CompareTo(b.Best) : a.Id.CompareTo(b.Id));
+            PlayoffOrder(rows);   // board Q171: the Chase on top once it is set
             for (int i = 0; i < rows.Count; i++) rows[i].Pos = i + 1;
             return rows;
         }
@@ -224,6 +225,7 @@ namespace GreenFlag.Sim
                 e.Best = Math.Min(e.Best, i + 1);
             }
             res.Pts = SeasonRules.Points(res.Finish - 1);
+            ScorePlayoff(fo, res);
             res.Rank = MyRank();
             res.PtsTotal = MyPoints;
             Objectives = null;
@@ -264,6 +266,15 @@ namespace GreenFlag.Sim
                     rv.RenewBonus = SeasonRules.R100(Sponsor.Bonus * SeasonRules.RenewRaise);
                 }
             }
+            // board Q171: the title purse for the Chase, the Championship 4 and the champion
+            var po = PlayoffNow;
+            if (po != null)
+            {
+                rv.Po = po.Of(MeEntrant.Id);
+                rv.Purse = PlayoffRules.Purse(rv.Po, CareerRules.Econ(Series));
+                rv.TitleAt = po.Champ >= 0 && SeasonResults.Count > 0 ? SeasonResults[SeasonResults.Count - 1].TrackName : null;
+                Money += rv.Purse;
+            }
             Past.Add(new PastSeason { Season = Season, Series = Series, Rank = rk, Pts = MyPoints, Sponsor = sp?.Id, Met = rv.Met });
             // silly season (step 43): the class's careers move and your field reshuffles before the offers
             SillySeason(Standings());
@@ -282,6 +293,7 @@ namespace GreenFlag.Sim
             RaceIdx = 0;
             Cal = null;
             Pts.Clear();
+            Playoff = null;
             foreach (var e in Field) e.SeasonWins = 0;
             Objectives = null; Qual = null; QualRunning = false;
             Event = null; EventsHeld.Clear();

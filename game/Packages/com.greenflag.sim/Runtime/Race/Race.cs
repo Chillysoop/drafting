@@ -34,6 +34,8 @@ namespace GreenFlag.Sim
         public double LastGreenAt = 5;
         public RaceCar PaceCar;
         public List<RaceCar> FinalOrder;
+        /// <summary>Board Q171: the Championship 4 the race HUD watches in the season finale (from RaceSetup; the sim doesn't use it).</summary>
+        public List<int> TitleIds;
         public double FinishedAt;
 
         // player state the AI reads; the card layer writes these
@@ -70,6 +72,7 @@ namespace GreenFlag.Sim
             PitPolicy = s.PitPolicy;
             qualiCard = s.QualiCard;
             StartCar = s.StartCar;
+            TitleIds = s.TitleIds;
             FieldUp = s.FieldUp;
             FieldAns = s.FieldAns;
             if (Loadout != null) { CardRng = new SimRng(s.Seed ^ 0xC4A2D5EBu); RadioRng = new SimRng(s.Seed ^ 0x7AD10CA1u); }

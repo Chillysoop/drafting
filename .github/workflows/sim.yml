@@ -150,6 +150,15 @@ jobs:
             dotnet run --project sim/GreenFlag.Harness -c Release --no-build -- events 2 40 61
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Stock car playoff (board Q171, stock careers through the menus, every season ends in the Chase and the Championship 4)
+        run: |
+          set -o pipefail
+          {
+            echo '### Playoffs: Chase, Championship 4 and title rates, and how often the playoff changes the champion'
+            echo '```'
+            dotnet run --project sim/GreenFlag.Harness -c Release --no-build -- playoffs 3 3 61 normal,hard smart
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Saves (step 35, closing and reopening the game after every press must change nothing; old saves load in the tests above)
         run: |
           set -o pipefail

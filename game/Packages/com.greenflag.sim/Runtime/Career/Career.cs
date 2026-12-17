@@ -48,6 +48,8 @@ namespace GreenFlag.Sim
         public int Retainer, Salary;
         /// <summary>Points this race, your season total after it, and your points position before and after.</summary>
         public int Pts, PtsTotal, Rank, RankBefore;
+        /// <summary>Board Q171: what this race did to your playoff (the cut, the round of 8, the finale), or null.</summary>
+        public string Po;
 
         // the driver (step 38)
         /// <summary>Your car's damage at the flag, Momentum the driver brought to the green flag, Hype earned (and why),
@@ -243,6 +245,7 @@ namespace GreenFlag.Sim
             s.StartCar = StartCar;
             s.FieldUp = FieldUp.TryGetValue(Series, out var fu) ? fu : 0;
             s.FieldAns = FieldAns.TryGetValue(Series, out var fa) ? fa : 0;
+            s.TitleIds = TitleWatch();   // board Q171: the race HUD's Championship 4 box
             TrackDecks[t.Id] = new List<string>(Deck);
             return s;
         }
@@ -520,6 +523,7 @@ namespace GreenFlag.Sim
             c.SponsorOffers = SponsorOffers?.Select(o => o.Clone()).ToList();
             c.Objectives = Objectives?.ToList();
             c.Past = new List<PastSeason>(Past);
+            c.Playoff = Playoff?.Clone();
             c.Ladder = new List<Series>(Ladder);
             c.Offers = Offers?.Select(o => o.Clone()).ToList();
             c.Driver = Driver.Clone();

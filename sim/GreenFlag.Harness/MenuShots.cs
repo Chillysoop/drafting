@@ -179,6 +179,27 @@ namespace GreenFlag.Harness
             int up = m.Career.Offers.FindIndex(o => o.Kind == OfferKind.Promote);
             m.Press("offer:" + Math.Max(0, up));
             Shot("Garage after signing (a promotion when one was offered): next season's sponsor offers");
+
+            // board Q171: a stock car season's playoff, from a career that makes the Championship 4 (first seed from seed + 40 that does)
+            CareerMenu pm = null;
+            for (uint sd = seed + 40; sd < seed + 70; sd++)
+            {
+                pm = MenuBot.Run(new CareerMenu { PickPersona = "bully", NewSeed = sd }, 9);
+                if (pm.Career.PlayoffNow?.Final?.Contains(pm.Career.MeEntrant.Id) == true) break;
+            }
+            m = MenuBot.Run(new CareerMenu { PickPersona = "bully", NewSeed = pm.NewSeed }, 7);
+            Shot("Playoff (Q171): garage in the round of 8, the Chase on playoff points at the top of the standings");
+            m = pm;
+            Shot("Playoff: garage before the Championship 4 finale");
+            var pb = new MenuBot();
+            for (int i = 0; i < 4000 && m.Screen != CareerScreen.Reward; i++)
+            {
+                if (m.RaceWanted != null) { m.RaceFinished(MousePlayer.Play(new Race(m.TakeRace())).desk.Race); continue; }
+                pb.Step(m);
+            }
+            Shot("Playoff: the finale's reward screen, with how the title went");
+            for (int i = 0; i < 200 && m.Screen != CareerScreen.Season; i++) pb.Step(m);
+            Shot("Playoff: season end, the champion, the final standings and the title purse");
             File.WriteAllText(outPath, sb.ToString());
             Console.WriteLine($"wrote {outPath}");
             return 0;

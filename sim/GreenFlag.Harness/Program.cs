@@ -65,9 +65,10 @@ namespace GreenFlag.Harness
                     case "classarc": return ClassArc.Run(int.Parse(Arg(args, 1, "2")), uint.Parse(Arg(args, 2, "61")), int.Parse(Arg(args, 3, "6")), int.Parse(Arg(args, 4, "2")));
                     case "lateseason": return LateSeason.Run(int.Parse(Arg(args, 1, "10")), int.Parse(Arg(args, 2, "2")), uint.Parse(Arg(args, 3, "61")), Arg(args, 4, "on") != "off");
                     case "events": return EventsCmd.Run(int.Parse(Arg(args, 1, "2")), int.Parse(Arg(args, 2, "40")), uint.Parse(Arg(args, 3, "61")));
+                    case "playoffs": return PlayoffCmd.Run(int.Parse(Arg(args, 1, "4")), int.Parse(Arg(args, 2, "2")), uint.Parse(Arg(args, 3, "61")), Arg(args, 4, "normal,hard"), Arg(args, 5, "smart"));
                     case "pool": return Pool.Run(int.Parse(Arg(args, 1, "4")), uint.Parse(Arg(args, 2, "61")), Arg(args, 3, "all"));
                     case "json": return Json(int.Parse(Arg(args, 1, "40")), Arg(args, 2, "drafter"), Arg(args, 3, "0,1,2"), Arg(args, 4, "none,smart,spam"), Arg(args, 5, "parity.json"), uint.Parse(Arg(args, 6, "1000")));
-                    default: Console.Error.WriteLine("usage: race [track] [seed] [policy] [persona] | batch [n] [tracks] [policy] [persona] | check [n] | parity [baseline] [n] [styles] | json [n] [personas] [tracks] [styles] [out] [seed] | frames [track] [seed] [out.html] [n] [style] | wrecks [track] [seed] [out.html] [style] [n] | mouse [tracks] [n] [persona] [seed] | pad [tracks] [n] [persona] [seed] [xbox|playstation|nintendo|keyboard] | hud [track] [seed] [out.html] [n] | career [races] [persona] [seed] | menus [persona] [seed] [out.html] | kartseason [n] [seasons] [seed] [on|off] | lateseason [n] [seasons] [seed] [on|off] | stockseason [n] [seasons] [seed] [on|off] | classarc [n] [seed] [maxSeasons] [grudgeSeasons] | pool [n] [seed] [htl,sprint,packs] | events [n] [races] [seed]"); return 2;
+                    default: Console.Error.WriteLine("usage: race [track] [seed] [policy] [persona] | batch [n] [tracks] [policy] [persona] | check [n] | parity [baseline] [n] [styles] | json [n] [personas] [tracks] [styles] [out] [seed] | frames [track] [seed] [out.html] [n] [style] | wrecks [track] [seed] [out.html] [style] [n] | mouse [tracks] [n] [persona] [seed] | pad [tracks] [n] [persona] [seed] [xbox|playstation|nintendo|keyboard] | hud [track] [seed] [out.html] [n] | career [races] [persona] [seed] | menus [persona] [seed] [out.html] | kartseason [n] [seasons] [seed] [on|off] | lateseason [n] [seasons] [seed] [on|off] | stockseason [n] [seasons] [seed] [on|off] | classarc [n] [seed] [maxSeasons] [grudgeSeasons] | pool [n] [seed] [htl,sprint,packs] | events [n] [races] [seed] | playoffs [n] [seasons] [seed] [normal,hard] [style]"); return 2;
                 }
             }
             catch (Exception e) { Console.Error.WriteLine(e); return 1; }
@@ -131,7 +132,7 @@ namespace GreenFlag.Harness
                         reviewShown = m.Career.Review.Season;
                         var rv = m.Career.Review;
                         var ch = rv.Champion;
-                        Console.WriteLine($"  season {rv.Season} over: P{rv.Rank} with {rv.Pts} pts (champion {ch.Name}, {ch.Pts}){(rv.Sponsor != null ? $"; sponsor goal {(rv.Met ? "met, bonus " + rv.Bonus.ToString("N0") : "missed")} ({rv.Prog})" : "")}; offers: {string.Join(", ", m.Career.Offers.Select(o => $"{o.Kind} {o.Name} r{o.Rating} {o.Per:N0}"))}");
+                        Console.WriteLine($"  season {rv.Season} over: P{rv.Rank} with {rv.Pts} pts (champion {ch.Name}, {ch.Pts}{(rv.Po != PlayoffStanding.None ? $", Championship 4 at {rv.TitleAt}; you: {PlayoffRules.Name(rv.Po)}{(rv.Purse > 0 ? ", purse " + rv.Purse.ToString("N0") : "")}" : "")}){(rv.Sponsor != null ? $"; sponsor goal {(rv.Met ? "met, bonus " + rv.Bonus.ToString("N0") : "missed")} ({rv.Prog})" : "")}; offers: {string.Join(", ", m.Career.Offers.Select(o => $"{o.Kind} {o.Name} r{o.Rating} {o.Per:N0}"))}");
                     }
                     int negs = bot.Negotiations;
                     if (!bot.Step(m)) break;
