@@ -16,6 +16,8 @@ namespace GreenFlag.Sim
     public sealed class NatStats
     {
         public int Looks, Covered, Sides, Held, Cleared, Wrecks, Covers;
+        /// <summary>Side by sides on you that were not close enough for a Hold the Line card (board Q163).</summary>
+        public int HoldSkip;
     }
 
     /// <summary>What your upgrades did this race, against the car you started your career with (the Upgrade report, board Q152).</summary>
@@ -60,6 +62,11 @@ namespace GreenFlag.Sim
         HandCard holdCard;
         /// <summary>No Hold the Line card (the first-lap tutorial keeps the hand to the cards it is teaching, like the slice's TUT).</summary>
         public bool HoldOff;
+        /// <summary>Board Q163: no new Hold the Line card before this race time, and how many you have played this race.</summary>
+        public double HoldCdUntil;
+        public int HoldsUsed;
+        /// <summary>Hold the Line cards a race: NatHoldBase + your Defense / NatHoldPer (Defense 4 gives 2, 9 gives 4).</summary>
+        public int HoldMax => Bal.NatHoldBase + Me.Stats.Defense / Bal.NatHoldPer;
 
         public static readonly string[] NatStatKeys = { "Power", "Handling", "Aero", "Durability", "Racecraft", "Defense", "Consistency", "TireMgmt" };
 
@@ -198,7 +205,11 @@ namespace GreenFlag.Sim
                 B.Side = true;
                 double dur = Rng.Rand(Bal.NatSideMin, Bal.NatSideMax) * (B.High ? Bal.NatHighK : 1);
                 B.Until = T + dur; Nat.Sides++;
-                if (a.IsMe) NatOfferHold(c);
+                if (a.IsMe)
+                {
+                    double f = B.Roll + NatEdge(c, a, B, null, null).v;
+                    if (f >= Bal.NatHoldLo && f < Bal.NatHoldHi) NatOfferHold(c); else Nat.HoldSkip++;
+                }
                 Emit(RaceEventKind.AutoAlongside, c, a, B.High ? (B.Push ? "up top with a push" : "up top with no help") : "on the inside");
                 return;
             }
@@ -257,10 +268,10 @@ namespace GreenFlag.Sim
             return t.what == "Power" || t.what == "Handling" ? $"on {t.what}, {(won ? t.mine + " vs " + t.theirs : t.theirs + " vs " + t.mine)}" : "on " + t.what;
         }
 
-        /// <summary>Q146: a free Hold the Line card while someone is alongside you.</summary>
+        /// <summary>Q146: a Hold the Line card while someone is alongside you (Q163: close battles only, 20 s apart, HoldMax a race).</summary>
         void NatOfferHold(RaceCar by)
         {
-            if (HoldOff || !CardsOn || holdCard != null || Hand.Count >= HandMax) return;
+            if (HoldOff || !CardsOn || holdCard != null || Hand.Count >= HandMax || T < HoldCdUntil || HoldsUsed >= HoldMax) return;
             HoldTier = null; SideBy = by;
             holdCard = new HandCard { Uid = nextUid++, Id = "hold_line", Special = true, Beat = Beats };
             Hand.Add(holdCard);

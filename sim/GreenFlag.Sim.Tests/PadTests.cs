@@ -307,7 +307,9 @@ namespace GreenFlag.Sim.Tests
                 // Known issue (Nov 2026): on Lakeshore seed 61 the focus sticks on a family filter once, late in the race, with two
                 // cards in hand (the bot gives up that walk and carries on). Not caused by natural passing; the HUD layout is being redone.
                 if (t.Id == "lake") Assert.True(bot.Lost <= 2, $"{t.Id}: lost {bot.Lost}"); else Assert.Equal(0, bot.Lost);
-                Assert.True(d.Plays >= 4, $"{t.Id}: {d.Plays} plays");
+                // Board Q163: Hold the Line now comes only in close battles, 20 s apart and 2 a race for a rookie. A rookie Drafter at
+                // Harbor sees almost nothing else at the bot's 65% bar (it used to play Hold the Line 16 times there), so 2 plays is the floor.
+                Assert.True(d.Plays >= (t.Id == "harbor" ? 2 : 4), $"{t.Id}: {d.Plays} plays");
                 Assert.True(bot.Taps > 0 && bot.Holds > 0 && bot.Moves > 0, $"{t.Id}: taps {bot.Taps}, holds {bot.Holds}, moves {bot.Moves}");
                 Assert.True(d.BeatStops > 0, t.Id);
                 if (!t.Kart) Assert.True(r.CardStats.PitStops > 0 || r.Me.Dnf, $"{t.Id}: no pit stop");

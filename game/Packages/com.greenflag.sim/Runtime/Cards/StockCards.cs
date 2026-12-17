@@ -368,8 +368,8 @@ namespace GreenFlag.Sim
             };
             yield return new CardDef
             {
-                Id = "hold_line", Name = "Hold the Line", Family = Defend, Rarity = Rarity.Special, Zone = DamageZone.Side,
-                Text = "Side by side! Hold your lane and make him lift. Ignore it and the move plays out on the car stats.",
+                Id = "hold_line", Name = "Hold the Line", Family = Defend, Rarity = Rarity.Special, TireCost = 3, Zone = DamageZone.Side,
+                Text = "Side by side! Hold your lane and make him lift. Ignore it and the move plays out on the car stats. After you play it, the next one comes no sooner than 20 s.",
                 Real = "Door to door through the corner on the spotter's \"still there, still there\".",
                 Can = c => c.R.SideBy != null ? null : "Only when someone is alongside",
                 Read = (c, R) =>

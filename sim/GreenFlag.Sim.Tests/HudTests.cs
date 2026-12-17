@@ -319,7 +319,9 @@ namespace GreenFlag.Sim.Tests
                 var (d, bot) = MousePlayer.Run(t, 61, t.Kind == TrackKind.ShortTrack ? "bully" : "drafter");
                 var r = d.Race;
                 Assert.True(r.Done, t.Id);
-                Assert.True(d.Plays >= 4, $"{t.Id}: {d.Plays} plays");
+                // Board Q163: Hold the Line is rationed (2 a race for a rookie), and a rookie Drafter at Harbor has little else at the bot's
+                // 65% bar, so Harbor's floor is 2 plays (see PadPlayerFinishesARaceOnEveryTrack).
+                Assert.True(d.Plays >= (t.Id == "harbor" ? 2 : 4), $"{t.Id}: {d.Plays} plays");
                 Assert.True(bot.Drags > 0 && bot.Clicks > 0 && bot.Holds > 0, $"{t.Id}: drags {bot.Drags}, clicks {bot.Clicks}, holds {bot.Holds}");
                 Assert.True(d.BeatStops > 0, t.Id);
                 if (!t.Kart) Assert.True(r.CardStats.PitStops > 0 || r.Me.Dnf, $"{t.Id}: no pit stop");
