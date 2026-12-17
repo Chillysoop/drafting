@@ -10,6 +10,8 @@ namespace GreenFlag.View
         public int Id;
         public bool IsMe, IsPace, Dnf, InPit, Braking;
         public int Team;
+        /// <summary>The car's number (painted on its doors and roof since step 45); 0 for the pace car.</summary>
+        public int Number;
         /// <summary>World position on the ground and heading (radians, 0 = +Z, clockwise from above), spin included.</summary>
         public Vec2 P;
         public double Yaw;
@@ -692,7 +694,7 @@ namespace GreenFlag.View
                 double glowA = v.Glow > T ? Math.Min(1, (v.Glow - T) / 0.4) : 0;
                 into.Add(new CarPose
                 {
-                    Id = c.Id, IsMe = c.IsMe, Team = c.Team, Dnf = c.Dnf, InPit = c.Pit != null, P = q.P, U = u, Yaw = yaw, Lane = v.Lane, Alpha = 1,
+                    Id = c.Id, IsMe = c.IsMe, Team = c.Team, Number = c.Ref?.Number ?? 0, Dnf = c.Dnf, InPit = c.Pit != null, P = q.P, U = u, Yaw = yaw, Lane = v.Lane, Alpha = 1,
                     Braking = !c.Dnf && (c.Spinning > 0 || v.Free || layout.BrakeZone(u)), SinceHit = T - v.HitAt,
                     Roll = v.Roll, Pitch = v.Pitch, Lift = v.Lift, Sliding = Sliding(v), Wrecking = v.Free,
                     Streak = v.Streak > T ? Math.Min(1, (v.Streak - T) / Math.Max(0.1, v.StreakLen) * 1.5) : 0,

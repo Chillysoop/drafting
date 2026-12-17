@@ -33,6 +33,7 @@ namespace GreenFlag.Presentation
         }
 
         public static Color A(Color c, float a) => new Color(c.r, c.g, c.b, c.a * a);
+        public static Color C(GreenFlag.View.Rgb c) => new Color(c.R, c.G, c.B, c.A);
         public static Color Mix(Color a, Color b, float t) => Color.Lerp(a, b, t);
 
         // ------------------------------------------------------------------ fonts and text
@@ -300,13 +301,29 @@ namespace GreenFlag.Presentation
 
         // ------------------------------------------------------------------ dash pieces
 
+        /// <summary>
+        /// The 90s TV broadcast layer is on (board Q38): dash modules are glossy blue with a light edge and the plates turn red
+        /// with white text, as the slice's look-tv. The race HUD sets it every frame; the menus leave it off.
+        /// </summary>
+        public static bool Glossy;
+
         /// <summary>A dash module: the dark gradient box with its 2px edge, top bevel and a yellow plate on the top edge.</summary>
         public static void Module(Rect r, float s, string plate = null, string icon = null, Color? edge = null, bool glow = false)
         {
             Shadow(r, 7 * s, s, 0.35f, 3);
-            Grad(r, Dash2, Dash, 7 * s, 0.6f);
-            Fill(new Rect(r.x + 6 * s, r.y + 2 * s, r.width - 12 * s, 1), Bevel);
-            var e = edge ?? ModEdge;
+            if (Glossy)
+            {
+                var top = new Rect(r.x, r.y, r.width, r.height * 0.5f);
+                Grad(top, C(GreenFlag.View.Broadcast.PanelTop), C(GreenFlag.View.Broadcast.PanelUpper), 5 * s, 1);
+                Grad(new Rect(r.x, top.yMax, r.width, r.height - top.height), C(GreenFlag.View.Broadcast.PanelLower), C(GreenFlag.View.Broadcast.PanelBottom), 5 * s, 1);
+                Fill(new Rect(r.x + 5 * s, r.y + 1 * s, r.width - 10 * s, 1), new Color(1, 1, 1, 0.55f));
+            }
+            else
+            {
+                Grad(r, Dash2, Dash, 7 * s, 0.6f);
+                Fill(new Rect(r.x + 6 * s, r.y + 2 * s, r.width - 12 * s, 1), Bevel);
+            }
+            var e = edge ?? (Glossy ? C(GreenFlag.View.Broadcast.PanelEdge) : ModEdge);
             if (glow) Stroke(new Rect(r.x - 3 * s, r.y - 3 * s, r.width + 6 * s, r.height + 6 * s), A(e, 0.25f), 3 * s, 9 * s);
             Stroke(r, e, 2 * s, 7 * s);
             if (plate != null) PlateTab(r.x + 9 * s, r.y - 8 * s, plate, icon, s);
@@ -318,8 +335,10 @@ namespace GreenFlag.Presentation
             float px = 12 * s, h = 17 * s;
             float w = Width(text, F.Display, px) + (icon != null ? 14 * s : 0) + 12 * s;
             var r = new Rect(x, y, w, h);
+            if (Glossy && !bg.HasValue) { bg = C(GreenFlag.View.Broadcast.PlateBottom); ink = ink ?? Color.white; }
             Fill(new Rect(r.x, r.y + 2 * s, r.width, r.height), bg.HasValue ? A(bg.Value * 0.45f, 1) : PlateShadow, 2 * s);
             Fill(r, bg ?? Plate, 2 * s);
+            if (Glossy) Fill(new Rect(r.x + 2 * s, r.y + 1 * s, r.width - 4 * s, r.height * 0.4f), new Color(1, 1, 1, 0.22f), 2 * s);
             float tx = r.x + 6 * s;
             if (icon != null) { Icon(new Rect(tx, r.y + 3.5f * s, 10 * s, 10 * s), icon, ink ?? PlateInk); tx += 14 * s; }
             Text(new Rect(tx, r.y, r.xMax - tx, h), text, F.Display, px, ink ?? PlateInk);

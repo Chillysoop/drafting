@@ -51,6 +51,7 @@ namespace GreenFlag.Harness
                     case "check": return Check(int.Parse(Arg(args, 1, "5")));
                     case "parity": return Parity.Run(Arg(args, 1, "sim/parity/browser-baseline.json"), int.Parse(Arg(args, 2, "60")), Arg(args, 3, "all"));
                     case "frames": return ViewFrames.Run(Arg(args, 1, "carver"), uint.Parse(Arg(args, 2, "61")), Arg(args, 3, "frames.html"), int.Parse(Arg(args, 4, "6")), Arg(args, 5, "none"));
+                    case "art": return ArtShots.Run(Arg(args, 1, "art"), int.Parse(Arg(args, 2, "1280")), int.Parse(Arg(args, 3, "720")));
                     case "wrecks": return ViewFrames.Wrecks(Arg(args, 1, "carver"), uint.Parse(Arg(args, 2, "61")), Arg(args, 3, "wrecks.html"), Arg(args, 4, "spam"), int.Parse(Arg(args, 5, "3")));
                     case "mouse": return HudShots.Mouse(Arg(args, 1, "all"), int.Parse(Arg(args, 2, "1")), Arg(args, 3, "drafter"), uint.Parse(Arg(args, 4, "61")));
                     case "pad": return HudShots.Pad(Arg(args, 1, "all"), int.Parse(Arg(args, 2, "1")), Arg(args, 3, "drafter"), uint.Parse(Arg(args, 4, "61")), Arg(args, 5, "xbox"));

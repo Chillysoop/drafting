@@ -60,6 +60,8 @@ jobs:
           for t in mill carver; do
             dotnet run --project sim/GreenFlag.Harness -c Release --no-build -- wrecks $t 61 "$RUNNER_TEMP/frames/wrecks-$t.html" spam 3
           done
+          # step 45: the race art from the race cameras (software preview of what the engine draws), TV broadcast layer and Clean
+          dotnet run --project sim/GreenFlag.Harness -c Release --no-build -- art "$RUNNER_TEMP/frames/art" 1280 720
       - name: Hand and beats HUD (races played with the mouse only, then with a controller only, through the HUD's layout and input)
         run: |
           {

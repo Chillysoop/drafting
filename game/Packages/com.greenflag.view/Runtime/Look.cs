@@ -36,43 +36,48 @@ namespace GreenFlag.View
     }
 
     /// <summary>
-    /// One look for the race view: the palette plus how the frame is drawn. The step 11 look is still benched, so the build
-    /// defaults to Clean and the other three exist as palettes and a pixel size only. Step 45 (retro art) fills in their models,
-    /// dither and scanlines; nothing outside this file and the engine's look hook needs to change when the pick comes in.
+    /// One look for the race view: the palette plus how the frame is drawn. Board Q37 (Oct 27) turned down 16-bit pixel and
+    /// asked for a lasting switch between Clean and the 90s TV broadcast; Q38 said yes to the broadcast as a layer over the
+    /// look. So since step 45 there are two: Clean, and Clean with the broadcast layer (punchier colour, scanlines, the LIVE
+    /// bug and glossy blue graphics, see Broadcast). The pixel and low-poly tests are gone.
     /// </summary>
     public sealed class LookDef
     {
         public string Key, Name, Blurb;
         public Rgb Sky, Grounds, Stand, Asphalt, Apron, Infield, Pit, LaneLine, Wall, Kerb;
-        /// <summary>Render at 1/PixelSize of the screen and scale up with no filtering (the slice's `lo`). 1 = full resolution.</summary>
+        /// <summary>Render at 1/PixelSize of the screen and scale up with no filtering. 1 = full resolution (both looks today).</summary>
         public int PixelSize = 1;
-        /// <summary>True only for looks that are fully built. The others draw with their palette and pixel size.</summary>
+        /// <summary>True for looks that are fully built (both, since step 45).</summary>
         public bool Finished;
+        /// <summary>Draw the broadcast layer (scanlines, vignette, LIVE bug, glossy graphics) over this look.</summary>
+        public bool Broadcast;
     }
 
     public static class Looks
     {
-        // PAL0 in the slice is the Clean look; the others override some of it
+        // PAL0 in the slice is the Clean look
         public static readonly LookDef Clean = new LookDef
         {
-            Key = "clean", Name = "Clean", Blurb = "Today's slice: smooth 2.5D, flat colours, the 90s dash.", Finished = true,
+            Key = "clean", Name = "Clean", Blurb = "Smooth 2.5D, flat colours, the 90s dash.", Finished = true,
             Sky = Rgb.Hex("#15202b"), Grounds = Rgb.Hex("#1f3326"), Stand = Rgb.Hex("#2a3245"), Asphalt = Rgb.Hex("#3a4150"), Apron = Rgb.Hex("#4a5160"),
             Infield = Rgb.Hex("#2d5a3a"), Pit = Rgb.Hex("#3d4454"), LaneLine = new Rgb(1, 1, 1, 0.18f), Wall = Rgb.Hex("#d9dde6"), Kerb = Rgb.Hex("#e5484d"),
         };
 
-        public static readonly LookDef Pixel = Derive(Clean, "pixel", "16-bit pixel", "SNES-era sprites: chunky pixels, a fixed palette, outlined cars.", 3,
-            sky: "#1e4a22", grounds: "#3c8c3a", stand: "#5b4f86", asphalt: "#5a5b70", apron: "#9a9aa8", infield: "#4aa83e", pit: "#6c6d80", wall: "#f2f2f2", lane: 0.55f);
+        /// <summary>Clean as a 90s network feed: the slice's TV palette plus the broadcast layer.</summary>
+        public static readonly LookDef Tv = new LookDef
+        {
+            Key = "tv", Name = "TV broadcast", Blurb = "The same track as a 90s network feed: punchy colour, scanlines, glossy graphics.", Finished = true, Broadcast = true,
+            Sky = Rgb.Hex("#1c2f52"), Grounds = Rgb.Hex("#1d5a2a"), Stand = Rgb.Hex("#2a3a6a"), Asphalt = Rgb.Hex("#3c4256"), Apron = Rgb.Hex("#545b70"),
+            Infield = Rgb.Hex("#2f8a3e"), Pit = Rgb.Hex("#454c62"), LaneLine = new Rgb(1, 1, 1, 0.18f), Wall = Rgb.Hex("#f4f6fa"), Kerb = Rgb.Hex("#e5484d"),
+        };
 
-        public static readonly LookDef Poly = Derive(Clean, "poly", "32-bit low-poly", "PS1-era 3D: faceted track, flat-shaded cars, dithered colour.", 2,
-            sky: "#24361f", grounds: "#4d7038", stand: "#4a4f60", asphalt: "#4a4c57", apron: "#6d6f79", infield: "#5b8240", pit: "#55575f", wall: "#c9cdd5", lane: 0.4f);
+        public static readonly IReadOnlyList<LookDef> All = new[] { Clean, Tv };
 
-        public static readonly LookDef Tv = Derive(Clean, "tv", "90s TV broadcast", "Today's track as a 90s network feed: punchy colour, glossy graphics.", 1,
-            sky: "#0e2a14", grounds: "#1d5a2a", stand: "#2a3a6a", asphalt: "#3c4256", apron: "#545b70", infield: "#2f8a3e", pit: "#454c62", wall: "#f4f6fa", lane: 0.18f);
+        /// <summary>The look the build starts in when the player has not chosen: the broadcast layer is on by default (board Q38).</summary>
+        public static LookDef Default => Broadcast.DefaultOn ? Tv : Clean;
 
-        public static readonly IReadOnlyList<LookDef> All = new[] { Clean, Pixel, Poly, Tv };
-
-        /// <summary>The look the build starts in. Change this one line when board Q37 is answered.</summary>
-        public static LookDef Default => Clean;
+        /// <summary>Clean or TV broadcast from the saved setting.</summary>
+        public static LookDef For(bool broadcast) => broadcast ? Tv : Clean;
 
         public static LookDef ByKey(string key)
         {
@@ -85,14 +90,6 @@ namespace GreenFlag.View
             for (int i = 0; i < All.Count; i++) if (All[i] == l) return All[(i + 1) % All.Count];
             return Default;
         }
-
-        static LookDef Derive(LookDef b, string key, string name, string blurb, int px, string sky, string grounds, string stand, string asphalt, string apron, string infield, string pit, string wall, float lane)
-            => new LookDef
-            {
-                Key = key, Name = name, Blurb = blurb, PixelSize = px, Kerb = b.Kerb,
-                Sky = Rgb.Hex(sky), Grounds = Rgb.Hex(grounds), Stand = Rgb.Hex(stand), Asphalt = Rgb.Hex(asphalt), Apron = Rgb.Hex(apron),
-                Infield = Rgb.Hex(infield), Pit = Rgb.Hex(pit), Wall = Rgb.Hex(wall), LaneLine = new Rgb(1, 1, 1, lane),
-            };
 
         /// <summary>The ten team liveries in team order (the same colours in every series, as in the slice).</summary>
         public static readonly IReadOnlyList<Livery> Teams = new[]

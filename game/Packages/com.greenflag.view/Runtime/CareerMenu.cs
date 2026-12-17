@@ -250,6 +250,7 @@ namespace GreenFlag.View
                 }
                 case "title.slot": PickSlot = int.Parse(arg, inv); return true;
                 case "title.more": MoreOpen = !MoreOpen; return true;
+                case "title.tv": BroadcastOn = !BroadcastOn; BroadcastChanged?.Invoke(BroadcastOn); return true;
                 case "title.tutorial": TutorialWanted = true; return true;
                 case "title.continue": return Load(Saves.MostRecent());
                 case "title.load": return Load(int.Parse(arg, inv));
@@ -422,6 +423,10 @@ namespace GreenFlag.View
         /// <summary>Board Q159 in Unity (Q162): the title shows your saves, the personas and Start; background, AI skill, stakes,
         /// where a stock persona starts and the save slot fold away under More options.</summary>
         public bool MoreOpen;
+        /// <summary>The 90s TV broadcast layer over the race (board Q37/Q38). The engine loads it from its settings and saves it
+        /// when BroadcastChanged fires; L flips it in a race too.</summary>
+        public bool BroadcastOn = Broadcast.DefaultOn;
+        public Action<bool> BroadcastChanged;
         /// <summary>Set by the First-lap tutorial button: the engine runs the kart practice lap (it never touches a career or a save).</summary>
         public bool TutorialWanted;
         /// <summary>First-time tips and whether the tutorial was finished (the title says Replay once it was). Null = none kept.</summary>
@@ -470,6 +475,8 @@ namespace GreenFlag.View
             s.Chip("title.stakes:Standard", "Standard", PickStakes == Stakes.Standard, note: "Retry any race from the results screen.");
             s.Chip("title.stakes:Ironman", "Ironman +10%", PickStakes == Stakes.Ironman, note: "No retries. A DNF costs $3,000 and a random spare part.");
             s.Chip("title.stakes:Permadeath", "Permadeath +20%", PickStakes == Stakes.Permadeath, note: "No retries. A DNF ends the run, but one Survive token turns the first DNF into an Ironman penalty.");
+            var look = p.Section("Race look", 0, "The 90s TV broadcast layer: punchier colour, scanlines, the LIVE bug and glossy blue graphics. Press L in a race to flip it.");
+            look.Chip("title.tv", "TV broadcast: " + (BroadcastOn ? "On" : "Off"), BroadcastOn, note: BroadcastOn ? "On. Turn it off for the plain Clean look." : "Off. Clean look.");
             if (Saves != null)
             {
                 var into = p.Section("Start the new career in", 1);
