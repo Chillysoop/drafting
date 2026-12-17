@@ -12,13 +12,29 @@ Between races your driver talks to the press, sponsors, owners, officials and fa
   - **XP and levels**: 25 XP per race, 30 for a check you make and 20 for one you miss. Level n needs 100×n XP. Each level gives a point that raises an attribute (Grit and Wits feed the race persona's stats).
   - **Hype**: up to 3. You earn it from a ×4 combo or a big finish, and you spend it to reroll a check (keeping the better die).
   - **Momentum**: some answers promise up to 3 Momentum for the next race. It goes into `PlayerLoadout.DriverMom`, and the race starts with that much more.
-- `OffTrack.cs`: the 12 events. Press scrum, Sponsor dinner and Contract talk come from the slice. Crew meeting, Officials' hearing, Fan day, Podcast interview, Rival in the garage, Data night, Charity gala, Commercial shoot and Social media storm are new. Each event has 1 to 3 rounds of 2 to 3 answers, a walk-away option with a known cost, a mixed cost and a fumble. Your image adds its own signature answer. The schedule (`Slots`) puts the press scrum, the dinner and the contract talk in fixed race slots, and the rest are a weighted draw without repeats in a season. Karts get 4 events a season, late models 5 and stock cars 6.
+- `OffTrack.cs`: the first 12 events. Press scrum, Sponsor dinner and Contract talk come from the slice. Crew meeting, Officials' hearing, Fan day, Podcast interview, Rival in the garage, Data night, Charity gala, Commercial shoot and Social media storm came with step 38. Each event has 1 to 3 rounds of 2 to 4 answers, a walk-away option with a known cost, a mixed cost and a fumble. Your image adds its own signature answer. Board Q170 added 23 more (35 in all, see below).
 - `Career.Driver.cs`:
   - The career side: rolling the event after each race, choosing, rerolling, walking away, applying effects with clamps, contract clauses, and the season-end **negotiation**.
   - Negotiation is a Negotiate check against DC 10 + team rating/2 (+1 for a promotion). It scales the offer's salary by 1.3 / 1.15 / 1 / 0.9 / 0.8 by result.
   - Money from events scales with the series' pay. A $1,500 stock-car fine is smaller in karts. Amounts are rounded to $50.
   - Rolls are seeded from the race seed, the event, the round and the attempt. Quitting and reloading can't reroll, and every answer to the same question sees the same dice.
 - Saves: format 3 (`Career.DriverSave.cs`) adds the driver, the pending event and contract clauses. Only the dice are saved, and the math is rebuilt on load. Format 2 saves migrate: they get the background of their persona, their grit and wits, and no pending event.
+
+## More events, stories and a random schedule (board Q170)
+
+- **35 events** (`OffTrack.cs`, `OffTrackMore.cs`, `OffTrackStories.cs`). The 11 new one-night events: Paddock parents (karts only), Post-race tech (late models and stock), Midweek show (late models only), Teammate tension (only with a teammate), Contest winner, Morning radio, The engineer's wild idea, Breakfast with a legend, Sim racing stream, Merch design meeting and Rain delay. `EventDef.Only` limits an event to some series. Each series can draw from at least 28.
+- **Stories** (`Stories.cs`, `OffTrackStories.cs`): four three-part stories, 12 events.
+  - *The factory call* (late models and stock): a car maker's scout, a day at their tech center, their offer (factory parts as a +1 car clause, or a bonus).
+  - *The documentary*: the pitch, a bad day on camera, premiere night.
+  - *Save the home track*: Dutch Creek Speedway is closing; the fundraiser, the council vote, the big night.
+  - *Bad blood*: the rival from the race that opened it; the parking lot, the drivers' meeting, settling it at the banquet.
+  - The opener is drawn like any event, only while no other story is running, and each story comes once a career. Later parts are never drawn: each comes 2 or 3 races after the last (`StoryDef.GapLo/GapHi`), at the next open off-track night, into next season if it must, and before a drawn event.
+  - Each part scores its checks (critical +2, success +1, mixed 0, failure −1, fumble −2). Later parts add a labeled line to every check: +1 when the story so far is above 0, −1 when below (`StoryRules.SoFar`), and their question changes with how it's gone. Walking away from a part ends the story.
+  - `Career.Stories` keeps every story you've started (running and finished). The event page names the story and part; the driver sheet lists each story and where it stands.
+- **Random schedule** (`OffTrack.Plan`): each season draws how many events it gets (karts 3 to 5, late models 4 to 6, stock cars 5 to 7) and after which races (any of race 1 to the second-to-last). The contract talk takes the slot nearest mid-season and the dinner a random earlier one (no sponsor: that slot is drawn instead). The press is no longer fixed after race 1; it is drawn like the rest and can still repeat. The plan comes from the career's seed and the season, so it is never saved and a reload can't change it.
+- The draw favors events you haven't had: an event you've had n times in your career weighs 1/(n + 1) (`Career.EventsSeen`).
+- Harness `events [n] [races] [seed]` (in CI): bot careers through the menus; prints nights per season, different events per career, stories and the gaps between their parts, and fails on a missed target.
+- Saves: format 12 adds `stories` and `eventsSeen` (`MigrateV11`: no stories, this season's events count as seen). A season under way follows the new schedule from its next race.
 
 ## Screens: `CareerMenu.Driver.cs` (engine-free)
 
@@ -30,7 +46,7 @@ Between races your driver talks to the press, sponsors, owners, officials and fa
 
 ## Tests
 
-`DriverTests.cs` (23 tests). `EveryEventShowsItsMathInFull` walks all 12 events in 3 contexts with 5 images. For every answer it checks:
+`DriverTests.cs` and `StoryTests.cs`. `EveryEventShowsItsMathInFull` walks all 35 events (story parts with the story ahead, behind and even) in 3 contexts with 5 images. For every answer it checks:
 - that each line, the DC, advantage or disadvantage, the roll needed and the odds are shown on the page;
 - that every result row matches the effects;
 - that a forced roll's shown math adds up and its effects are applied.

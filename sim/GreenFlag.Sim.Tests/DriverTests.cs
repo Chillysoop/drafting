@@ -204,10 +204,11 @@ namespace GreenFlag.Sim.Tests
         // ================================================================== the events
 
         [Fact]
-        public void There_are_twelve_events_and_each_question_has_answers_with_every_tier_defined()
+        public void There_are_35_events_and_each_question_has_answers_with_every_tier_defined()
         {
-            Assert.Equal(12, OffTrack.All.Count);
-            Assert.Equal(12, OffTrack.All.Select(e => e.Id).Distinct().Count());
+            // board Q170: 30 or more (12 from step 38, 11 one-night events, 4 stories of 3 parts)
+            Assert.Equal(35, OffTrack.All.Count);
+            Assert.Equal(35, OffTrack.All.Select(e => e.Id).Distinct().Count());
             foreach (var E in OffTrack.All)
             {
                 Assert.NotEmpty(E.Rounds);
@@ -235,6 +236,8 @@ namespace GreenFlag.Sim.Tests
                         if (image != null) { var I = DriverRules.Image(image); c.Driver.ImgX = 3 * I.X; c.Driver.ImgY = 3 * I.Y; }
                         c.Driver.Fans = 64; c.Driver.Respect = 62; c.Sponsor.Trust = 2;
                         var ev = Put(c, E.Id, Ctx(kind, E.Id));
+                        // board Q170: a story's later parts add the story-so-far line (+1, −1 or none) to every check
+                        if (E.Story != null) c.Stories.Add(new StoryState { Id = E.Story, Part = E.Part, Who = "Cole Mercer", Scores = E.Part == 0 ? new List<int>() : new List<int> { kind == "dnf" ? -2 : kind == "normal" ? 2 : 0 } });
                         Assert.True(m.Press("ev.open"));
                         for (int guard = 0; guard < 6 && !ev.Done; guard++)
                         {
@@ -458,9 +461,9 @@ namespace GreenFlag.Sim.Tests
         // ================================================================== the season
 
         [Fact]
-        public void A_season_holds_events_on_its_slots()
+        public void A_season_holds_events_on_its_random_schedule()
         {
-            foreach (var (persona, series, slots) in new[] { ("drafter", Series.Stock, new[] { 1, 2, 4, 6, 7, 9 }), ("brawler", Series.Kart, new[] { 1, 2, 3, 5 }) })
+            foreach (var (persona, series) in new[] { ("drafter", Series.Stock), ("brawler", Series.Kart) })
             {
                 var m = new CareerMenu { PickPersona = persona, NewSeed = 21 };
                 var bot = new MenuBot();
@@ -472,14 +475,46 @@ namespace GreenFlag.Sim.Tests
                     if (m.Screen == CareerScreen.Event && (seen.Count == 0 || seen[seen.Count - 1].after != m.Career.Event.After)) seen.Add((m.Career.Event.After, m.Career.Event.Id));
                     Assert.True(bot.Step(m));
                 }
-                Assert.Equal(slots, seen.Select(s => s.after));
-                Assert.Equal("press", seen[0].id);
-                Assert.Equal("dinner", seen[1].id);
-                Assert.Equal("contract", seen[2].id);
+                var c = m.Career;
+                Assert.Equal(1, c.Season);   // still on the last race's reward
+                var plan = c.EventPlan();
+                var (lo, hi) = OffTrack.Count(series);
+                Assert.InRange(plan.Count, lo, hi);
+                Assert.Equal(plan.Select(s => s.after), seen.Select(s => s.after));
+                Assert.All(plan, s => Assert.InRange(s.after, 1, len - 1));
+                Assert.Single(plan, s => s.fixedId == "contract");
+                Assert.Single(plan, s => s.fixedId == "dinner");
+                Assert.Equal("contract", seen.Single(s => s.after == plan.Single(p => p.fixedId == "contract").after).id);
+                Assert.Equal("dinner", seen.Single(s => s.after == plan.Single(p => p.fixedId == "dinner").after).id);
                 // drawn slots: at most once a season, except the press
-                var drawn = seen.Skip(3).Select(s => s.id).Where(id => id != "press").ToList();
+                var drawn = seen.Where(s => plan.Single(p => p.after == s.after).fixedId == null).Select(s => s.id).Where(id => id != "press").ToList();
                 Assert.Equal(drawn.Distinct().Count(), drawn.Count);
-                Assert.True(bot.Checks >= slots.Length, $"{bot.Checks} checks");
+                Assert.True(bot.Checks >= plan.Count, $"{bot.Checks} checks");
+            }
+        }
+
+        [Fact]
+        public void The_schedule_changes_from_season_to_season_but_never_on_a_reload()
+        {
+            foreach (var series in new[] { Series.Kart, Series.Late, Series.Stock })
+            {
+                int len = CareerRules.Calendar(series).Count;
+                var (lo, hi) = OffTrack.Count(series);
+                var shapes = new HashSet<string>();
+                var counts = new HashSet<int>();
+                for (uint seed = 1; seed <= 60; seed++)
+                {
+                    var p = OffTrack.Plan(series, len, seed);
+                    Assert.Equal(p, OffTrack.Plan(series, len, seed));
+                    Assert.InRange(p.Count, lo, hi);
+                    Assert.Equal(p.Count, p.Select(s => s.after).Distinct().Count());
+                    int ci = p.FindIndex(s => s.fixedId == "contract"), di = p.FindIndex(s => s.fixedId == "dinner");
+                    Assert.True(di >= 0 && ci >= 0 && (di < ci || ci == 0), $"{series} seed {seed}: dinner {di}, contract {ci}");
+                    shapes.Add(string.Join(",", p.Select(s => s.after)));
+                    counts.Add(p.Count);
+                }
+                Assert.True(shapes.Count >= 10, $"{series}: only {shapes.Count} different schedules");
+                Assert.Equal(hi - lo + 1, counts.Count);
             }
         }
 

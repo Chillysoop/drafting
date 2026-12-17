@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using GreenFlag.Sim;
@@ -127,9 +128,17 @@ namespace GreenFlag.Harness
             if (R.Parts != null) m.Press("reward.part:" + R.Parts[0]);
             Shot("Reward screen after picking");
             m.Press("reward.go");
-            Shot("Garage before race 2: tonight's press scrum comes first (step 38)");
+            // board Q170: the schedule is random, so the screens force tonight's event to a story's second part
+            {
+                var c = m.Career; var r = c.Results[c.Results.Count - 1];
+                if (c.Event != null) c.EventsHeld.Remove(c.Event.Id);
+                c.Stories.Add(new StoryState { Id = "home", Part = 1, Season = c.Season, Due = c.Results.Count, Scores = new List<int> { 2 } });
+                c.Event = new OffTrackEvent { Id = "home2", Season = c.Season, After = c.RaceIdx, Ceil = 1200, Ctx = new CheckCtx { Ev = "home2", Fin = r.Finish, Start = r.Start, Exp = r.Expected, Dnf = r.Dnf, Track = r.TrackName, TrackId = r.TrackId, Rival = r.Rival } };
+                c.EventsHeld.Add("home2");
+            }
+            Shot("Garage before race 2: tonight's off-track night is part 2 of a story (board Q170)");
             m.Press("ev.open");
-            Shot("Off-track event: every answer's whole d20 check, its odds and what each tier does");
+            Shot("Off-track event: every answer's whole d20 check (with the story-so-far line), its odds and what each tier does");
             var opt = m.Career.EventRound().Opts.First(o => !o.Auto);
             m.Press("ev.opt:" + opt.Id);
             Shot("The roll: both dice, the math, the result and what would have helped");

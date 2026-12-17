@@ -86,6 +86,12 @@ namespace GreenFlag.Sim
         public Func<Career, CheckCtx, double> Weight;
         /// <summary>It can come up again in the same season.</summary>
         public bool Repeats;
+        /// <summary>The story this event is a part of (board Q170), and which part (0 = the opener, drawn like any event;
+        /// later parts only come when the story calls them).</summary>
+        public string Story;
+        public int Part;
+        /// <summary>The series it can come up in (null = all).</summary>
+        public Series[] Only;
     }
 
     /// <summary>One answered question, for the garage's summary and the save.</summary>
@@ -133,14 +139,15 @@ namespace GreenFlag.Sim
     }
 
     /// <summary>
-    /// The twelve off-track events (roadmap step 38). Three are the slice's (press scrum, sponsor dinner, contract talk, with
-    /// their signature answers); nine are new for the engine: crew meeting, officials' hearing, fan day, podcast, rival in the
-    /// garage, data night, charity gala, commercial shoot and social media storm. A season has a few slots after its races:
-    /// the press after race 1, the sponsor's dinner after race 2 and the owner's contract talk mid-season are fixed, and the
-    /// other slots draw from the events that fit the last race (a DNF calls a crew meeting or a hearing, a rival who beat
-    /// you comes over), each at most once a season except the press.
+    /// The off-track events. The first twelve came with roadmap step 38: three from the slice (press scrum, sponsor dinner,
+    /// contract talk, with their signature answers) and nine new for the engine (crew meeting, officials' hearing, fan day,
+    /// podcast, rival in the garage, data night, charity gala, commercial shoot, social media storm). Board Q170 added eleven
+    /// more one-night events (OffTrackMore.cs) and four three-part stories (OffTrackStories.cs), and replaced the fixed
+    /// slots with a random schedule per season (Plan): the dinner and the contract talk keep a slot each, a due story part
+    /// takes the next open one, and the rest draw from the events that fit the last race (a DNF calls a crew meeting or a
+    /// hearing, a rival who beat you comes over), each at most once a season except the press.
     /// </summary>
-    public static class OffTrack
+    public static partial class OffTrack
     {
         static OffFx F(int fans = 0, int respect = 0, int hype = 0, int money = 0, int trust = 0, int per = 0, int bonus = 0, int mom = 0, double? sal = null, string clause = null, bool adv = false, bool reveal = false)
             => new OffFx { Fans = fans, Respect = respect, Hype = hype, Money = money, Trust = trust, Per = per, Bonus = bonus, Mom = mom, Sal = sal, Clause = clause, Adv = adv, Reveal = reveal };
@@ -548,27 +555,51 @@ namespace GreenFlag.Sim
                         O("lawyer", "Let the team's PR write it", "A careful statement, run past legal.", DSkill.Contract, 11, 0, -1, F(trust: 1), F(fans: -2), "Boring, safe, and your sponsor loves it.", "It sounds like a robot wrote it.")),
                 },
             });
+            AddMore();
+            AddStories();
         }
 
         // ------------------------------------------------------------------ the schedule
 
-        /// <summary>The races after which an event comes (races done this season), and which slots are fixed. Karts (6 races)
-        /// get 4, late models (8) 5, stock cars (10) 6, like the slice's six in ten.</summary>
-        public static (int after, string fixedId)[] Slots(Series s)
+        /// <summary>How many events a season of this series gets: karts 3 to 5, late models 4 to 6, stock cars 5 to 7.</summary>
+        public static (int lo, int hi) Count(Series s) => s == Series.Kart ? (3, 5) : s == Series.Late ? (4, 6) : (5, 7);
+
+        /// <summary>
+        /// The season's random schedule (board Q170): which races an event follows, and which of those are the sponsor's dinner
+        /// and the owner's contract talk. It is drawn from the career's seed and the season, so it is the same every time it
+        /// is asked for (and needs no room in the save). The count comes from Count; the races are any of 1 to len − 1 (after
+        /// the last race the season ends). The contract talk takes the slot nearest mid-season and the dinner a random earlier
+        /// one; every other slot draws from the events that fit the last race.
+        /// </summary>
+        public static List<(int after, string fixedId)> Plan(Series s, int len, uint seed)
         {
-            switch (s)
+            var rng = new SimRng(seed);
+            var (lo, hi) = Count(s);
+            int n = Math.Min(len - 1, rng.Range(lo, hi + 1));
+            var races = Enumerable.Range(1, Math.Max(0, len - 1)).ToList();
+            for (int i = races.Count - 1; i > 0; i--) { int j = rng.Range(0, i + 1); (races[i], races[j]) = (races[j], races[i]); }
+            var at = races.Take(n).OrderBy(a => a).ToList();
+            var ids = new string[at.Count];
+            if (at.Count > 0)
             {
-                case Series.Kart: return new[] { (1, "press"), (2, "dinner"), (3, "contract"), (5, (string)null) };
-                case Series.Late: return new[] { (1, "press"), (2, "dinner"), (4, "contract"), (5, (string)null), (7, (string)null) };
-                default: return new[] { (1, "press"), (2, "dinner"), (4, "contract"), (6, (string)null), (7, (string)null), (9, (string)null) };
+                double mid = len / 2.0;
+                int ci = Enumerable.Range(0, at.Count).OrderBy(i => Math.Abs(at[i] - mid)).ThenBy(i => at[i]).First();
+                ids[ci] = "contract";
+                var early = Enumerable.Range(0, at.Count).Where(i => i < ci).ToList();
+                if (early.Count == 0) early = Enumerable.Range(0, at.Count).Where(i => i != ci).ToList();
+                if (early.Count > 0) ids[early[rng.Range(0, early.Count)]] = "dinner";
             }
+            return at.Select((a, i) => (a, ids[i])).ToList();
         }
 
-        /// <summary>Which event fills an open slot: the ones that fit the last race, weighted, minus the ones held this season
-        /// (the press can come back). Null when nothing fits.</summary>
-        public static string Pick(Career c, CheckCtx x, ICollection<string> held, SimRng rng)
+        /// <summary>Which event fills an open slot: the ones that fit the last race and this series, weighted, minus the ones
+        /// held this season (the press can come back) and the openers of stories you've already had. An event you've had n
+        /// times before in your career weighs 1/(n + 1) as much, so the career keeps meeting new ones. Null when nothing fits.</summary>
+        public static string Pick(Career c, CheckCtx x, ICollection<string> held, SimRng rng, ICollection<string> storiesHad = null, bool openers = true, IDictionary<string, int> seen = null)
         {
-            var pool = all.Where(e => e.Weight != null && (e.Repeats || !held.Contains(e.Id))).Select(e => (e.Id, w: e.Weight(c, x))).Where(p => p.w > 0).ToList();
+            var pool = all.Where(e => e.Weight != null && (e.Repeats || !held.Contains(e.Id)) && (e.Only == null || e.Only.Contains(c.Series))
+                    && (e.Story == null || (openers && e.Part == 0 && (storiesHad == null || !storiesHad.Contains(e.Story)))))
+                .Select(e => (e.Id, w: e.Weight(c, x) / (1 + (seen != null && seen.TryGetValue(e.Id, out var k) ? k : 0)))).Where(p => p.w > 0).ToList();
             double tot = pool.Sum(p => p.w);
             if (tot <= 0) return null;
             double r = rng.NextDouble() * tot;
