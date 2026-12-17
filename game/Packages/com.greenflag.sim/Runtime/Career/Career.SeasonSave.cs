@@ -58,7 +58,13 @@ namespace GreenFlag.Sim
             else
             {
                 var a = JsonValue.Arr();
-                foreach (var o in Offers) a.Add(JsonValue.Obj().Set("kind", o.Kind.ToString()).Set("series", o.Series.ToString()).Set("team", o.Team).Set("name", o.Name).Set("rating", o.Rating).Set("per", o.Per).Set("sign", o.Sign).Set("neg", NegJson(o.Neg)));
+                foreach (var o in Offers)
+                {
+                    var oj = JsonValue.Obj().Set("kind", o.Kind.ToString()).Set("series", o.Series.ToString()).Set("team", o.Team).Set("name", o.Name).Set("rating", o.Rating).Set("per", o.Per).Set("sign", o.Sign).Set("neg", NegJson(o.Neg));
+                    // board Q166: written only on a ride offer, so format 11 saves stay byte-identical (an old save reads as no ride)
+                    if (o.Ride) oj.Set("ride", true);
+                    a.Add(oj);
+                }
                 j.Set("offers", a);
             }
             j.Set("ladder", JsonValue.Of(Ladder.Select(x => x.ToString())));
@@ -108,7 +114,7 @@ namespace GreenFlag.Sim
             };
             Offers = j["offers"].IsNull ? null : j["offers"].Items.Select(o => new ContractOffer
             {
-                Kind = o["kind"].Enum(OfferKind.Stay), Series = o["series"].Enum(Series.Stock), Team = o["team"].Int(), Name = o["name"].Str(""), Rating = o["rating"].Int(), Per = o["per"].Int(), Sign = o["sign"].Int(), Neg = NegFrom(o["neg"]),
+                Kind = o["kind"].Enum(OfferKind.Stay), Series = o["series"].Enum(Series.Stock), Team = o["team"].Int(), Name = o["name"].Str(""), Rating = o["rating"].Int(), Per = o["per"].Int(), Sign = o["sign"].Int(), Neg = NegFrom(o["neg"]), Ride = o["ride"].Bool(),
             }).ToList();
             Ladder = j["ladder"].Strings().Select(x => JsonValue.Of(x).Enum(Series.Stock)).ToList();
             Cal = j["calendar"].Strings();

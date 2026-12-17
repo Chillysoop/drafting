@@ -84,6 +84,8 @@ namespace GreenFlag.Sim
         public Series Series;
         public int Team, Rating, Per, Sign;
         public string Name;
+        /// <summary>Board Q166: the fallback ride a kart career gets after RideAfter seasons without a step-up offer.</summary>
+        public bool Ride;
         /// <summary>The Negotiate check on this offer (step 38), or null before you try.</summary>
         public NegResult Neg;
         public ContractOffer Clone() { var o = (ContractOffer)MemberwiseClone(); o.Neg = Neg?.Clone(); return o; }
@@ -280,9 +282,26 @@ namespace GreenFlag.Sim
             return new ContractOffer { Kind = kind, Series = s, Team = team, Name = t.Name, Rating = t.Rating, Per = R50(pay), Sign = kind == OfferKind.Stay ? 0 : R50(pay * 4) };
         }
 
+        /// <summary>Board Q166: after this many kart seasons with no step-up offer, the smallest late model team offers a ride.
+        /// Before this, spam and hands-off careers were still in karts after 7-8 seasons (launch review, Dec 12).</summary>
+        public const int RideAfter = 2;
+        /// <summary>The fallback ride comes from the late model team rated closest to this (the slice's RIDE.team).</summary>
+        public const int RideTeam = 3;
+        /// <summary>The series a fallback ride takes you to: karts only (late models have no fallback).</summary>
+        public static Series? RideTo(Series s) => s == Series.Kart ? Series.Late : (Series?)null;
+
+        /// <summary>The fallback ride offer: the usual step-up salary from the smallest team, no signing bonus.</summary>
+        public static ContractOffer RideOffer(Series s, int rank)
+        {
+            var o = Offer(OfferKind.Promote, RideTo(s).Value, TeamAt(RideTo(s).Value, RideTeam), rank);
+            o.Sign = 0; o.Ride = true;
+            return o;
+        }
+
         /// <summary>Season-end offers: always stay; a better team in the same series after a top-10 season; and step-up offers
-        /// from the next series' smaller teams after a top-14 season.</summary>
-        public static List<ContractOffer> Offers(Series s, int curTeam, int rank)
+        /// from the next series' smaller teams after a top-14 season. seasonsHere counts the seasons done in this series,
+        /// the one just finished included: from RideAfter kart seasons on, a kart career with no step-up offer gets a ride offer.</summary>
+        public static List<ContractOffer> Offers(Series s, int curTeam, int rank, int seasonsHere = 0)
         {
             var teams = Teams.For(s);
             int curR = teams[curTeam].Rating;
@@ -302,6 +321,7 @@ namespace GreenFlag.Sim
                     if (used.Add(ti)) o.Add(Offer(OfferKind.Promote, nx.Value, ti, rank));
                 }
             }
+            if (RideTo(s) != null && seasonsHere >= RideAfter && !o.Exists(x => x.Kind == OfferKind.Promote)) o.Add(RideOffer(s, rank));
             return o;
         }
 
