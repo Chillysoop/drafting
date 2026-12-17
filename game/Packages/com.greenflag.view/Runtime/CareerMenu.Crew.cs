@@ -30,7 +30,7 @@ namespace GreenFlag.View
             switch (key)
             {
                 case "crew": if (Screen != CareerScreen.Crew) crewFrom = Screen; PitSwap = null; Screen = CareerScreen.Crew; return true;
-                case "crew.back": PitSwap = null; Screen = crewFrom == CareerScreen.Crew ? CareerScreen.Garage : crewFrom; return true;
+                case "crew.back": PitSwap = null; Screen = crewFrom == CareerScreen.Crew ? Home : crewFrom; return true;
                 case "crew.train":
                 {
                     var r = RoleOf(arg);

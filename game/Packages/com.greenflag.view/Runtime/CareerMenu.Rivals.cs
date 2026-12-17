@@ -24,7 +24,7 @@ namespace GreenFlag.View
             switch (key)
             {
                 case "rivals": if (Screen != CareerScreen.Rivals) rivalsFrom = Screen; Screen = CareerScreen.Rivals; return true;
-                case "rv.back": RivalOpen = null; Screen = rivalsFrom == CareerScreen.Rivals ? CareerScreen.Garage : rivalsFrom; return true;
+                case "rv.back": RivalOpen = null; Screen = rivalsFrom == CareerScreen.Rivals ? Home : rivalsFrom; return true;
                 case "rv.who": RivalOpen = RivalOpen == arg ? null : arg; return true;
                 case "rv.reply":
                 {

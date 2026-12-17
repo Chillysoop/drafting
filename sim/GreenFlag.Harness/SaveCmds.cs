@@ -127,10 +127,11 @@ namespace GreenFlag.Harness
             Write("bully-premier-race-4", MenuBot.Run(new CareerMenu { PickPersona = "bully", NewSeed = 24 }, 3));
             // step 43 (format 8): a kart career promoted to late models with the class around it, a silly season behind it
             // and rivals' messages waiting unanswered
-            // (format 11 moved the shop prices, so the first seed from 25 up that still gets there is used)
+            // (format 11 moved the shop prices, so the first seed from 25 up that still gets there is used; board Q172 made
+            // the kart rung two seasons, so it runs 14 races)
             CareerMenu rv = null;
             for (uint sd = 25; sd < 45 && (rv == null || rv.Career.Unanswered == 0 || rv.Career.Series != Series.Late); sd++)
-                rv = MenuBot.Run(new CareerMenu { PickPersona = "brawler", NewSeed = sd }, 8, null, new MenuBot { SkipRivals = true });
+                rv = MenuBot.Run(new CareerMenu { PickPersona = "brawler", NewSeed = sd }, 14, null, new MenuBot { SkipRivals = true });
             if (rv.Career.Unanswered == 0 || rv.Career.Series != Series.Late) throw new InvalidOperationException("no unanswered message in late models");
             Write("brawler-late-models-rivals-inbox", rv);
             // board Q171 (format 13): a stock car season in the round of 8, and one with the Championship 4 finale next
@@ -138,6 +139,12 @@ namespace GreenFlag.Harness
             var fin = MenuBot.Run(new CareerMenu { PickPersona = "bully", NewSeed = 47 }, 9);
             if (fin.Career.PlayoffNow?.Stage != PlayoffStage.Final) throw new InvalidOperationException("no Championship 4 set before the finale");
             Write("bully-playoff-finale-next", fin);
+            // board Q173 (format 14): a fast-weekend career two races in, keeping its own deck, on the weekend screen
+            var fw = new CareerMenu { PickPersona = "drafter", NewSeed = 48, PickFast = true };
+            fw = MenuBot.Run(fw, 2);
+            fw.Press("fast.deck:mine");
+            if (fw.Screen != CareerScreen.Weekend) throw new InvalidOperationException("not on the weekend screen");
+            Write("drafter-fast-weekend", fw);
             return 0;
         }
     }

@@ -9,6 +9,9 @@ namespace GreenFlag.Harness
     {
         public int s, f, e, dnf, pl, su, cr, beats, hz, calls, cwon, ndnf, fol, combos, chain, board, exp, toss, stops, perfect, setups, pk, cautions, tfx, tlive, rref, rep, push;
         public double slow, dur, hand, dead, idle, empty, dry, stopT, fgain, odds;
+        /// <summary>Board Q173: skips taken and the race seconds they covered.</summary>
+        public int skips;
+        public double skipped;
         public List<StopRow> sd = new List<StopRow>();
     }
 
@@ -50,6 +53,10 @@ namespace GreenFlag.Harness
         /// <summary>Step 41's tire strategy check: how every style but none calls a caution. "bot" = the browser harness's tire rule
         /// (stay on 60%+ tires, two on 40%+, else four), "chief" = take the crew chief's call, or a fixed "stay", "two" or "four".</summary>
         public static string CautionPolicy = "bot";
+
+        /// <summary>Board Q173: every style but none presses "skip to the next battle" whenever the race is quiet, and plays
+        /// nothing while it runs (it stops on the race's own rule: a battle, a caution, the radio, the pit window, the last laps).</summary>
+        public static bool Skip;
 
         sealed class Pending { public int Uid; public double At; public bool Hazard; }
 
@@ -117,6 +124,12 @@ namespace GreenFlag.Harness
                         : me.Tires >= 60 && me.Damage < 25 ? PitService.Stay : me.Tires >= 40 ? PitService.Two : PitService.Four;
                     if (CautionPolicy != "chief") r.SetCautionCall(call);
                 }
+                if (Skip && style != "none" && r.SkipOn)
+                {
+                    if (r.Skipping && r.SkipStep() == null) { lastBeat = r.Beats; continue; }
+                    // under caution the bot sets its call first (above), then skips to the restart like a player would
+                    if (!r.Skipping && r.SkipStart() == null) { pend = null; lastBeat = r.Beats; continue; }
+                }
                 if (style == "none" || r.Attempt != null) continue;
 
                 var hz = r.Hand.Find(h => h.Special);
@@ -183,6 +196,8 @@ namespace GreenFlag.Harness
                 }
             }
 
+            r.SkipEnd();
+            row.skips = r.SkipCount; row.skipped = r.SkipSecs;
             var res = r.Result();
             var s = r.CardStats;
             row.s = res.MyStart; row.f = res.MyFinish; row.e = res.MyExpected; row.dnf = res.MyDnf ? 1 : 0;

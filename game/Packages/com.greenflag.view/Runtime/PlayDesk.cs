@@ -135,7 +135,9 @@ namespace GreenFlag.View
             {
                 if (r.PitGame == null) PlanT = 0;
                 double k = 1;
-                if (!Driver.Paused && !r.Done) k = r.SlowMo(realSeconds, r.Selected != null, HazardPicked);
+                // board Q173: a skip fast-forwards (no slow-mo; the speed buttons stack on top only when they are faster)
+                if (Skipping) k = Math.Max(1, SkipRules.Speed / Driver.Speed);
+                else if (!Driver.Paused && !r.Done) k = r.SlowMo(realSeconds, r.Selected != null, HazardPicked);
                 Driver.TimeScale = k;
             }
             Driver.Advance(realSeconds);
@@ -158,7 +160,7 @@ namespace GreenFlag.View
             switch (e.Kind)
             {
                 case RaceEventKind.DrawBeat:
-                    if (BeatPause && r.Attempt == null && r.Phase == RacePhase.Green && r.Me.Pit == null && Aim == null)
+                    if (BeatPause && !Skipping && r.Attempt == null && r.Phase == RacePhase.Green && r.Me.Pit == null && Aim == null)
                     {
                         Driver.Paused = true; BeatPaused = true; BeatStops++;
                     }
@@ -247,6 +249,7 @@ namespace GreenFlag.View
         {
             var r = Race;
             if (uid is int u && !r.Hand.Exists(h => h.Uid == u)) return;
+            if (uid != null && Skipping) EndSkip("You picked a card");
             r.Selected = uid;
             Refresh();
         }
@@ -293,11 +296,68 @@ namespace GreenFlag.View
         /// <summary>P: pause or resume (also ends a draw-beat pause).</summary>
         public void TogglePause()
         {
+            if (Skipping) EndSkip("Paused");
             if (Driver.Paused) Resume();
             else Driver.Paused = true;
         }
 
         void Resume() { Driver.Paused = false; BeatPaused = false; }
+
+        // ------------------------------------------------------------------ board Q173: skip to the next battle
+
+        /// <summary>The race is fast-forwarding (to the next battle, or under caution to the restart).</summary>
+        public bool Skipping => Race.Skipping;
+        /// <summary>Why the last skip ended (null before the first).</summary>
+        public string SkipEnded { get; private set; }
+        /// <summary>Skips this race and the race seconds they covered (the race keeps the count).</summary>
+        public int Skips => Race.SkipCount;
+        public double Skipped => Race.SkipSecs;
+        Func<bool> skipCheck;
+        double skipFrom;
+
+        /// <summary>The skip button is up: a stock car or late model race, quiet right now, nothing on screen holding the race.</summary>
+        public bool CanSkip => Skipping || (Race.SkipOn && !Held && Race.SkipBlock() == null);
+
+        /// <summary>The skip button (K, or the right stick click): starts a skip, or stops the one running. Returns null, or
+        /// why it can't skip (also shown as a toast).</summary>
+        public string Skip()
+        {
+            if (Skipping) { EndSkip("You took over"); return null; }
+            if (Aim != null) AimEnd(true);
+            if (Drag != null) DragEnd(true);
+            var why = Race.SkipStart();
+            if (why != null) { Say("Can't skip now", why, Rgb.Hex("#5b2a2d")); return why; }
+            Race.Selected = null;
+            if (Driver.Paused) Resume();
+            skipFrom = Race.T;
+            skipCheck ??= SkipCheck;
+            Driver.StopTicks = skipCheck;
+            Refresh();
+            return null;
+        }
+
+        bool SkipCheck()
+        {
+            var why = Race.SkipStep();
+            if (why == null) return false;
+            Ended(why);
+            return true;
+        }
+
+        void EndSkip(string why)
+        {
+            if (!Skipping) return;
+            Race.SkipEnd();
+            Ended(why);
+        }
+
+        void Ended(string why)
+        {
+            Driver.StopTicks = null;
+            Driver.TimeScale = 1;
+            SkipEnded = why;
+            Say("Back to racing", why + " · skipped " + Math.Round(Race.T - skipFrom).ToString(System.Globalization.CultureInfo.InvariantCulture) + " s", Rgb.Hex("#1d3b5c"));
+        }
 
         // ------------------------------------------------------------------ drag to play
 
@@ -368,6 +428,7 @@ namespace GreenFlag.View
             if (Aim != null) return true;
             var uid = AimTarget();
             if (uid == null) return false;
+            if (Skipping) EndSkip("You went for a card");
             Aim = new AimState { Uid = uid.Value, PrevSel = Race.Selected, Key = key };
             if (Driver.Paused) Resume();
             Select(uid);
