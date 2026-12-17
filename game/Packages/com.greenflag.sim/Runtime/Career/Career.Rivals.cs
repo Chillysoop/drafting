@@ -312,7 +312,7 @@ namespace GreenFlag.Sim
 
         /// <summary>
         /// The off-season (run by WrapSeason, before you sign): every class driver's season goes in their path, they grow, the
-        /// veterans may retire, and each one may step up a series (P3 or better; P10 or better with skill 5+; the heir from
+        /// veterans may retire, and each one may step up a series after two seasons in it (board Q172; P3 or better; P10 or better with skill 5+; the heir from
         /// P12), move to a bigger team (P4 or better) or lose the ride to a smaller one (P15 or worse). The journeyman moves
         /// every winter. Then your field reshuffles: class drivers who left give their seats to rookies, class drivers who
         /// arrived take the worst seat on their team, the best three field drivers on small teams move up, and the two worst
@@ -370,7 +370,7 @@ namespace GreenFlag.Sim
                 var t = Teams.For(d.Series);
                 int r = t[d.Team].Rating;
                 var nx = SeasonRules.Next(d.Series);
-                bool up = nx != null && SeasonRules.Rung(nx.Value) <= SeasonRules.Rung(def.Cap) && (rank <= 3 || (rank <= 10 && d.Skill >= 5) || (def.Money && rank <= 12));
+                bool up = nx != null && SeasonRules.Rung(nx.Value) <= SeasonRules.Rung(def.Cap) && SeasonRules.StepUpOpen(d.Series, d.SeasonsIn(d.Series)) && (rank <= 3 || (rank <= 10 && d.Skill >= 5) || (def.Money && rank <= 12));
                 if (up)
                 {
                     int want = rank <= 3 ? 5 : 4;

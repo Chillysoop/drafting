@@ -244,13 +244,16 @@ namespace GreenFlag.Sim.Tests
         [Fact]
         public void Contract_offers_follow_the_points_finish()
         {
-            var champ = SeasonRules.Offers(Series.Kart, Teams.PlayerTeam, 1);
+            // board Q172: no step-up offers in a rung's first season, only a better team
+            Assert.Equal(new[] { OfferKind.Stay, OfferKind.Move }, SeasonRules.Offers(Series.Kart, Teams.PlayerTeam, 1, 1).Select(o => o.Kind));
+            Assert.Equal(new[] { OfferKind.Stay }, SeasonRules.Offers(Series.Late, Teams.PlayerTeam, 12, 1).Select(o => o.Kind));
+            var champ = SeasonRules.Offers(Series.Kart, Teams.PlayerTeam, 1, 2);
             Assert.Equal(new[] { OfferKind.Stay, OfferKind.Move, OfferKind.Promote, OfferKind.Promote }, champ.Select(o => o.Kind));
             Assert.Equal(new[] { 5, 3 }, champ.Where(o => o.Kind == OfferKind.Promote).Select(o => o.Rating));
             Assert.All(champ.Where(o => o.Kind == OfferKind.Promote), o => Assert.Equal(Series.Late, o.Series));
             Assert.Equal(6, champ[1].Rating);                     // rating 3 + 3 for a top-3 season
             Assert.Equal(518 / 50 * 50 + 0, SeasonRules.Offer(OfferKind.Stay, Series.Kart, Teams.PlayerTeam, 4).Per); // 150 x 3 x 1.15 = 517.5 -> 500
-            var p12 = SeasonRules.Offers(Series.Late, Teams.PlayerTeam, 12);
+            var p12 = SeasonRules.Offers(Series.Late, Teams.PlayerTeam, 12, 2);
             Assert.Equal(new[] { OfferKind.Stay, OfferKind.Promote }, p12.Select(o => o.Kind));
             Assert.Equal(Series.Stock, p12[1].Series);
             Assert.Single(SeasonRules.Offers(Series.Stock, Teams.PlayerTeam, 15));
@@ -265,7 +268,7 @@ namespace GreenFlag.Sim.Tests
             var c = Career.New("brawler", seed: 21);
             c.EnterGarage();
             c.Field.First(e => e.IsMe).Starts = 6;
-            c.Offers = SeasonRules.Offers(Series.Kart, c.Team, 2);
+            c.Offers = SeasonRules.Offers(Series.Kart, c.Team, 2, 2);
             int bank = c.Money;
             int pi = c.Offers.FindIndex(o => o.Kind == OfferKind.Promote);
             var o = c.Offers[pi];
@@ -296,7 +299,7 @@ namespace GreenFlag.Sim.Tests
             var c = Career.New("brawler", seed: 22);
             c.EnterGarage();
             var before = c.SponsorOffers.Select(o => o.Per).ToList();
-            c.Offers = SeasonRules.Offers(Series.Kart, c.Team, 1);
+            c.Offers = SeasonRules.Offers(Series.Kart, c.Team, 1, 2);
             c.SignContract(c.Offers.FindIndex(o => o.Kind == OfferKind.Promote));
             var after = c.SponsorOffers.Select(o => o.Per).ToList();
             for (int i = 0; i < before.Count; i++) Assert.Equal(SeasonRules.R100(before[i] * 2), after[i]);   // karts 15% -> late models 30%
@@ -512,13 +515,15 @@ namespace GreenFlag.Sim.Tests
         [Fact]
         public void A_kart_career_climbs_to_late_models_through_the_menus()
         {
-            var m = MenuBot.Run(new CareerMenu { PickPersona = "brawler", NewSeed = 1 }, 7, null, new MenuBot { QualiSkill = "great" });   // the mouse bot, as the harness (P9 in season 1)
+            // board Q172: two kart seasons (the second on the even-season calendar), then late models
+            var m = MenuBot.Run(new CareerMenu { PickPersona = "brawler", NewSeed = 1 }, 13, null, new MenuBot { QualiSkill = "great" });   // the mouse bot, as the harness
             var c = m.Career;
-            Assert.Equal(2, c.Season);
+            Assert.Equal(3, c.Season);
             Assert.Equal(new[] { Series.Kart, Series.Late }, c.Ladder);
             Assert.Equal(Series.Late, c.Series);
-            Assert.Equal(7, c.Results.Count);
-            Assert.Equal("cedar", c.Results[6].TrackId);
+            Assert.Equal(13, c.Results.Count);
+            Assert.Equal(CareerRules.KartCalendars[1], c.Results.Where(r => r.Season == 2).Select(r => r.TrackId));
+            Assert.Equal("cedar", c.Results[12].TrackId);
             Assert.True(c.Contract.Per > 0);
         }
 

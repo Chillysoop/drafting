@@ -6838,3 +6838,29 @@ function rideOffer(rk){const s=G.series||'stock',nx=RIDE.from[s];if(!nx||rideSea
   const p=document.querySelector('#reward .ladder + p.muted');if(p)p.textContent=p.textContent.replace(/\d+ late model teams? wants? you\./,'Only the top 14 in points get a regular late model offer, but one late model team has a spare seat for you.');};}
 Object.assign(window.__gfdLate,{RIDE,rideOffer,rideSeasons,rollOffers,showOffers});
 </script>
+<script id="ladder-js">
+/* Board Q172: slow the ladder. Karts and late models take LADDER.min seasons each before the step-up offers open (a careful
+   player reached stock cars by race 15, about 3 hours in, against the 10-15 hour goal; launch review Dec 12). A better team
+   in the same series still calls after a top-10 season. The kart ride offer (RIDE.after) comes from the same season. */
+const LADDER={min:{kart:2,late:2}};
+function ladderOpen(s){return rideSeasons(s)>=(LADDER.min[s]||0);}
+{const _ro=rollOffers;rollOffers=function(rk){const out=_ro.apply(this,arguments),s=G.series||'stock';
+  return ladderOpen(s)?out:out.filter(o=>o.kind!=='promote');};}
+{const _so=showOffers;showOffers=function(){_so.apply(this,arguments);const s=G&&(G.series||'stock'),nx=s&&SERIES[s].next;if(!nx||ladderOpen(s))return;
+  const p=document.querySelector('#reward .ladder + p.muted');
+  if(p)p.textContent=p.textContent.replace(/No .+? team called: [^.]+\./,`${SERIES[nx].one[0].toUpperCase()+SERIES[nx].one.slice(1)} teams are watching. Step-up offers open after your ${['','first','second','third'][LADDER.min[s]]||LADDER.min[s]+'th'} ${SERIES[s].one} season, for the top ${OFFER_TIERS[OFFER_TIERS.length-1].max} in points.`);};}
+/* The second season of a rung was a cakewalk (a careful bot won 80%+ of it on a better team), so the drivers who stay in
+   karts or late models find speed over the winter: +LADDER.stay "Field +N on your pace" points, each LADDER.read[s] lower on
+   your cards and LADDER.car Power/Handling/Aero on their cars. Once only (LADDER.stay x (min-1)), so a career stuck in a rung
+   doesn't sink further every season. Matches C# SeasonRules.StayUp/StayReadKart/StayReadLate/StayCar/StayCap. */
+LADDER.stay=2;LADDER.read={kart:4,late:6};LADDER.car=1;
+function ladderCap(s){return SERIES[s]&&SERIES[s].next&&!GROW.series[s]?LADDER.stay*Math.max(0,(LADDER.min[s]||0)-1):0;}
+{const _sw=seasonWrap;seasonWrap=function(){const s=G&&(G.series||'stock');const out=_sw.apply(this,arguments);if(!G||!BAL.natural)return out;
+  G.fieldUp=G.fieldUp||{};const u=G.fieldUp[s]||0,d=Math.max(0,Math.min(LADDER.stay,ladderCap(s)-u));
+  if(d){G.fieldUp[s]=u+d;growField(d*LADDER.car);G.notice=(G.notice||'')+` The ${SERIES[s].one} drivers who stayed found speed over the winter: they are +${u+d} on your pace next season.`;if(out)out.fieldUp=d;saveSeason();}
+  return out;};}
+// late models already read fieldUp at GROW.read (6, = LADDER.read.late) in fieldOdds; karts are added here
+{const _fo=fieldOdds;fieldOdds=function(R){_fo.apply(this,arguments);if(!race||!race.track||!race.track.kart||!G||!BAL.natural)return;
+  const u=((G.fieldUp||{}).kart)||0;if(u)R.a(-Math.round(u*LADDER.read.kart),`Field +${u} on your pace`,'field');};}
+Object.assign(window.__gfdLate,{LADDER,ladderOpen,ladderCap});
+</script>

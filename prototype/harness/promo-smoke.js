@@ -4,7 +4,7 @@
 // series and team: the car and crew are the new team's, the driver, money, collection and parts stay, kart cards turn into
 // their stock car cousins, the persona grows up and the rivals move up with half their Grudge. The save keeps it. A late
 // model race on Crossroads Figure-8 runs with pit stops, the crossover hazard and no page errors. A late season in the top
-// 14 brings a stock car offer, and signing it puts the save in stock cars. A low finish brings no promotion offer.
+// 14 brings a stock car offer (board Q172: from the second season in a rung), and signing it puts the save in stock cars. A low finish brings no promotion offer.
 const {chromium}=require('playwright');
 const html=process.argv[2],shots=process.argv[3]||null;
 (async()=>{const b=await chromium.launch();const errs=[];
@@ -35,7 +35,15 @@ const html=process.argv[2],shots=process.argv[3]||null;
   if(k0.len!==6||!/of 6/i.test(k0.eb)||k0.series!=='kart'||k0.team!==9||k0.tn!=='Garage 77 Karting'||!/Rung 1/i.test(k0.ride))fail('kart career '+JSON.stringify(k0));
   // a grudge to carry up
   await p.evaluate(()=>{const G=window.__gfd.G;const id=Object.keys(G.riv)[0];G.riv[id].g=6;G.money=20000;});
-  // kart season ends P2: stay, a better kart team, and two late model teams (step 23: the next series' smaller teams, rated 5 and 3)
+  // board Q172: the first kart season ends P2 with no late model offer (stay or a better kart team); the offers screen says
+  // when they open. Stay for season 2.
+  const e0=await endSeason(2);
+  if(e0.offers.some(o=>o.startsWith('promote'))||!e0.offers.some(o=>o.startsWith('move:kart')))fail('first kart season offers '+JSON.stringify(e0));
+  await click('#e-next');
+  const w0=await p.evaluate(()=>document.getElementById('reward').innerText);
+  if(!/Late model teams are watching\. Step-up offers open after your second kart season/.test(w0))fail('watching text '+w0.slice(0,400));
+  await p.evaluate(()=>{window.__gfdLate.signOffer(0);window.__gfd.showGarage();});
+  // second kart season ends P2: stay, a better kart team, and two late model teams (step 23: the next series' smaller teams, rated 5 and 3)
   const e1=await endSeason(2);
   if(e1.rk!==2||e1.offers.filter(o=>o.startsWith('promote:late')).length!==2||!e1.offers[0].startsWith('stay:kart')||!e1.offers.some(o=>o.startsWith('move:kart')))fail('kart offers '+JSON.stringify(e1));
   const nx=await p.evaluate(()=>document.getElementById('e-next').innerText);if(!/contract offers/i.test(nx))fail('season review button '+nx);
@@ -78,8 +86,12 @@ const html=process.argv[2],shots=process.argv[3]||null;
    window.__gfdHeadless=false;return {hz:r.stats.crossHz||0,wr:r.stats.crossWr||0,fin:r.phase,n:r.stats.crossN,c:r.stats.crossC,f8k:r.f8k,cd:r.f8cd,t:r.t,res:g.G.results[g.G.results.length-1]};});
   if(res.fin!=='finished'||!res.res)fail('figure-8 finish '+JSON.stringify(res));
   console.log(W,'figure-8 race:',JSON.stringify({finish:res.res.finish,crossHz:res.hz,crossWrecks:res.wr,n:res.n,c:res.c,f8k:res.f8k,cd:res.cd,t:res.t}));
-  // late season ends P6: two stock car offers; sign one and the save is a stock car career
+  // late season 1 ends P6: no stock car offer yet (board Q172); stay. Late season 2 ends P6: two stock car offers; sign one
+  // and the save is a stock car career
   await p.evaluate(()=>{const g=window.__gfd;g.G.reward=null;});
+  const e1b=await endSeason(6);
+  if(e1b.offers.some(o=>o.startsWith('promote')))fail('first late season offers '+JSON.stringify(e1b));
+  await p.evaluate(()=>{window.__gfdLate.signOffer(0);window.__gfd.showGarage();});
   const e2=await endSeason(6);
   if(e2.offers.filter(o=>o.startsWith('promote:stock')).length!==2)fail('late offers '+JSON.stringify(e2));
   await click('#e-next');

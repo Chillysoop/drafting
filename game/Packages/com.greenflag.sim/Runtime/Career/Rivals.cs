@@ -54,6 +54,8 @@ namespace GreenFlag.Sim
         public List<RivalHist> Hist = new List<RivalHist>();
         public List<string> Path = new List<string>();
         public RivalDef Def => RivalBook.Get(Id);
+        /// <summary>Seasons raced in a series, from the path ("Season N: Karts, P4 for ..."); board Q172's ladder rule.</summary>
+        public int SeasonsIn(Series s) { string k = ": " + SeasonRules.SeriesName(s) + ", P"; return Path.Count(p => p.Contains(k)); }
         public ClassDriver Clone() { var c = (ClassDriver)MemberwiseClone(); c.Hist = Hist.Select(h => h.Clone()).ToList(); c.Path = new List<string>(Path); return c; }
     }
 

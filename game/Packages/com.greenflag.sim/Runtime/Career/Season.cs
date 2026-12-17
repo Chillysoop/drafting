@@ -264,6 +264,26 @@ namespace GreenFlag.Sim
         public static string SeriesName(Series s) => s == Series.Kart ? "Karts" : s == Series.Late ? "Late models" : "Stock cars";
         public static string SeriesOne(Series s) => s == Series.Kart ? "kart" : s == Series.Late ? "late model" : "stock car";
 
+        /// <summary>Board Q172: seasons you race in a series before its step-up offers open (karts 2, late models 2). A careful
+        /// player used to reach stock cars by race 15, about 3 hours in, against the 10-15 hour goal (launch review, Dec 12).
+        /// Better-team offers inside the series still come after a top-10 season, so the second season is a step up too.</summary>
+        public static int MinSeasons(Series s) => s == Series.Stock ? 0 : LadderSeasons;
+        public static int LadderSeasons = 2;
+        /// <summary>Board Q172: after each season in karts or late models the drivers who stay in the series find this many car
+        /// points (Power, Handling, Aero) over the winter. Without it a careful player won 80%+ of a second kart or late model
+        /// season on a better team, and carried that into stock cars.</summary>
+        public static int StayUp = 2;
+        /// <summary>Board Q172: card read per winter point in karts and in late models (the stock field's GrowRead is 6).</summary>
+        public static double StayReadKart = 4, StayReadLate = 6;
+        public static double StayRead(Series s) => s == Series.Kart ? StayReadKart : StayReadLate;
+        /// <summary>Board Q172: car points per winter point for the drivers who stay in karts or late models.</summary>
+        public static int StayCar = 1;
+        /// <summary>Board Q172: the most winter points a lower rung's field gains, one winter's worth (the winter before your
+        /// second season), so a career stuck in a rung doesn't fall further behind every season.</summary>
+        public static int StayCap(Series s) => Grows(s) || Next(s) == null ? 0 : StayUp * Math.Max(0, MinSeasons(s) - 1);
+        /// <summary>True once seasonsHere (seasons done in s, the one just finished included) opens the step-up offers.</summary>
+        public static bool StepUpOpen(Series s, int seasonsHere) => seasonsHere >= MinSeasons(s);
+
         /// <summary>Promotion offers by final points position: which team ratings in the next series call (step 23's tiers, board Q83).</summary>
         public static int[] PromotionTiers(int rank) => rank <= 3 ? new[] { 5, 3 } : rank <= 8 ? new[] { 4, 3 } : rank <= 14 ? new[] { 3 } : new int[0];
 
@@ -307,7 +327,7 @@ namespace GreenFlag.Sim
         }
 
         /// <summary>Season-end offers: always stay; a better team in the same series after a top-10 season; and step-up offers
-        /// from the next series' smaller teams after a top-14 season. seasonsHere counts the seasons done in this series,
+        /// from the next series' smaller teams after a top-14 season, once MinSeasons are done there (board Q172). seasonsHere counts the seasons done in this series,
         /// the one just finished included: from RideAfter kart seasons on, a kart career with no step-up offer gets a ride offer.</summary>
         public static List<ContractOffer> Offers(Series s, int curTeam, int rank, int seasonsHere = 0)
         {
@@ -320,7 +340,7 @@ namespace GreenFlag.Sim
                 if (teams[ti].Rating > curR && ti != curTeam) o.Add(Offer(OfferKind.Move, s, ti, rank));
             }
             var nx = Next(s);
-            if (nx != null)
+            if (nx != null && StepUpOpen(s, seasonsHere))
             {
                 var used = new HashSet<int>();
                 foreach (int r in PromotionTiers(rank))
