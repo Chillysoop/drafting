@@ -99,7 +99,43 @@ namespace GreenFlag.View
             double needV = h * Math.Sin(el) / 2, needH = w / 2 / Math.Max(0.1, aspect);
             double dist = Math.Max(needV, needH) / Math.Tan(half) * 1.1 + h * Math.Cos(el) * 0.15;
             look = new Vec3(cx, 0, cz);
+            // board Q168: a layout whose wide end faces the camera (Copper Canyon Reverse) can still swell past the edge in
+            // perspective, so back off in 5% steps until the walls and pit road are all in frame (tracks that fit already don't move)
+            var ring = WideRing(layout);
+            for (int i = 0; i < 30 && !Fits(ring, new Vec3(cx, dist * Math.Sin(el), cz - dist * Math.Cos(el)), look, aspect); i++) dist *= 1.05;
             eye = new Vec3(cx, dist * Math.Sin(el), cz - dist * Math.Cos(el));
+        }
+
+        TrackLayout ringFor;
+        Vec2[] ringPts;
+
+        Vec2[] WideRing(TrackLayout l)
+        {
+            if (ringFor != l)
+            {
+                ringFor = l;
+                var a = l.Ring(TrackLayout.OuterLane, 120); var b = l.Ring(TrackLayout.PitPadOut, 120);
+                ringPts = new Vec2[a.Length + b.Length];
+                a.CopyTo(ringPts, 0); b.CopyTo(ringPts, a.Length);
+            }
+            return ringPts;
+        }
+
+        bool Fits(Vec2[] pts, Vec3 eye, Vec3 look, double aspect)
+        {
+            var f = look - eye; double fl = Math.Sqrt(f.X * f.X + f.Y * f.Y + f.Z * f.Z); f = f * (1 / fl);
+            // right = f x up, up = right x f (as the view tests build the camera)
+            var r = new Vec3(-f.Z, 0, f.X); double rl = Math.Sqrt(r.X * r.X + r.Z * r.Z); r = r * (1 / rl);
+            var u = new Vec3(r.Y * f.Z - r.Z * f.Y, r.Z * f.X - r.X * f.Z, r.X * f.Y - r.Y * f.X);
+            double tv = Math.Tan(FovY * Math.PI / 360) * 0.98, th = tv * aspect;
+            foreach (var p in pts)
+            {
+                var v = new Vec3(p.X - eye.X, -eye.Y, p.Z - eye.Z);
+                double z = v.X * f.X + v.Y * f.Y + v.Z * f.Z;
+                if (z <= 0) return false;
+                if (Math.Abs((v.X * r.X + v.Y * r.Y + v.Z * r.Z) / z) > th || Math.Abs((v.X * u.X + v.Y * u.Y + v.Z * u.Z) / z) > tv) return false;
+            }
+            return true;
         }
     }
 }

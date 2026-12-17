@@ -80,7 +80,8 @@ namespace GreenFlag.View
             if (t.IsPath)
             {
                 // the slice's TG(): walk the pieces like a turtle, then centre the bounding box on the origin
-                double x = 0, z = 0, th = 0, arc = 0;
+                // board Q168: a reversed layout sets off the other way, so it lands where the forward layout is and the venue looks the same
+                double x = 0, z = 0, th = t.Reverse ? Math.PI : 0, arc = 0;
                 int k = 0;
                 foreach (var p in t.Path)
                 {

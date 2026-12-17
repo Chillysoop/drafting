@@ -17,6 +17,9 @@ namespace GreenFlag.View
             return new Rgb(((n >> 16) & 255) / 255f, ((n >> 8) & 255) / 255f, (n & 255) / 255f, a);
         }
 
+        /// <summary>Every channel but alpha times k (a light's colour times its intensity).</summary>
+        public Rgb Scale(float k) => new Rgb(R * k, G * k, B * k, A);
+
         /// <summary>The slice's shade(): f below 0 darkens toward black, above 0 lightens toward white.</summary>
         public Rgb Shade(float f)
         {

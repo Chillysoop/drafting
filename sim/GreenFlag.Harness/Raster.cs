@@ -19,17 +19,12 @@ namespace GreenFlag.Harness
         P3 eye, fwd, right, up;
         float focal;
         const float Near = 0.5f;
-        // the scene sun (RaceView: Euler(52, -35, 0), intensity 1.15, flat ambient 0.52/0.54/0.58)
-        static readonly P3 ToSun = Sun();
-        static readonly Rgb Ambient = new Rgb(0.52f, 0.54f, 0.58f);
-        const float SunI = 1.15f;
+        // the scene light (TrackSky: by day RaceView's sun, Euler(52, -35, 0), intensity 1.15, flat ambient 0.52/0.54/0.58)
+        P3 ToSun = TrackSky.For(null, null).ToSun;
+        Rgb Ambient = TrackSky.For(null, null).Ambient, SunC = TrackSky.For(null, null).Sun;
 
-        static P3 Sun()
-        {
-            double p = 52 * Math.PI / 180, y = -35 * Math.PI / 180;
-            var f = new P3(Math.Cos(p) * Math.Sin(y), -Math.Sin(p), Math.Cos(p) * Math.Cos(y));
-            return (f * -1).Normalized;
-        }
+        /// <summary>Board Q168: light the scene as a track's conditions say (night floodlights, rain overcast).</summary>
+        public void Light(SceneLight l) { ToSun = l.ToSun; Ambient = l.Ambient; SunC = l.Sun; }
 
         public Raster(int w, int h, Rgb clear)
         {
@@ -60,10 +55,10 @@ namespace GreenFlag.Harness
                 cv[i] = new P3(P3.Dot(d, right), P3.Dot(d, up), P3.Dot(d, fwd));
                 // two-sided: light the side facing the camera
                 if (P3.Dot(wn, d) > 0) wn = wn * -1;
-                float k = part.Unlit ? 1 : Math.Max(0, P3.Dot(wn, ToSun)) * SunI;
+                float k = part.Unlit ? 1 : Math.Max(0, P3.Dot(wn, ToSun));
                 var c = m.C[i];
                 if (tint.HasValue) c = new Rgb(c.R * tint.Value.R, c.G * tint.Value.G, c.B * tint.Value.B, c.A);
-                lit[i] = part.Unlit ? c : new Rgb(c.R * (Ambient.R + k), c.G * (Ambient.G + k), c.B * (Ambient.B + k), c.A);
+                lit[i] = part.Unlit ? c : new Rgb(c.R * (Ambient.R + SunC.R * k), c.G * (Ambient.G + SunC.G * k), c.B * (Ambient.B + SunC.B * k), c.A);
             }
             for (int t = 0; t + 2 < m.T.Count; t += 3)
             {

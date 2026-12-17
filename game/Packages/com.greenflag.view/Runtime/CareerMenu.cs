@@ -546,7 +546,8 @@ namespace GreenFlag.View
             nx.Row("Expected finish (car ratings)", "P" + c.ExpectedFinish().ToString(inv));
             nx.Row("Points", c.SeasonResults.Count > 0 ? $"P{c.MyRank()} · {c.MyPoints} pts" : "Season starts here");
             nx.Row("Team", $"{c.TeamName} · rating {c.SeriesTeams[c.Team].Rating}{(c.Contract.Per > 0 ? " · " + Money(c.Contract.Per) + " a race" : " · no salary yet")}");
-            var rules = TrackRules.Text(t.Kind);
+            if (t.VariantText != null) nx.Text(t.VariantText, Amber);
+            var rules = TrackRules.Text(t);
             if (rules != null) nx.Text(rules);
             if (c.Series == Series.Late && !c.Results.Any(r => Tracks.ById(r.TrackId).Late))
                 nx.Text("New in late models: pit stops and tire strategy. Your crew chief plans a stop in the fuel window (press PIT on the plan lap, or leave it to the crew chief), and under caution you choose stay out, fuel, two or four tires. Fresh tires pass cars on old ones; staying out keeps track position.", Amber);
@@ -593,6 +594,14 @@ namespace GreenFlag.View
             foreach (var id in c.Spares) { var part = Parts.Get(id); eq.Add(new MenuItem { Kind = MenuKind.Part, Id = "equip:" + id, Label = part.Name, Value = "spare · " + CareerRules.SlotName(part.Slot), Note = part.Text }); }
 
             StandingsSection(p, 1, $"Season {c.Season} standings", c.StandingsTop(10), c.SeasonResults.Count == 0 ? "No races yet. A win pays 40 points, 2nd 35, then one less per place." : null);
+            // board Q168: the season's calendar, with the variants called out (night, wet, reverse, long, sprint)
+            var cal = p.Section($"Season {c.Season} calendar", 1, c.Series == Series.Stock ? "The premier calendar changes every season: 13 venues, 10 a season." : null);
+            for (int i = 0; i < c.SeasonLength; i++)
+            {
+                var ct = Tracks.ById(c.Calendar[i]);
+                string state = i < c.RaceIdx ? (i < c.SeasonResults.Count ? $" · P{c.SeasonResults[i].Finish}" : " · done") : i == c.RaceIdx ? " · next" : "";
+                cal.Row($"{i + 1}. {ct.Name}", (ct.Tag != null ? ct.Tag + " · " : "") + (ct.Kind != TrackKind.None ? TrackDef.KindName(ct.Kind) : ct.Type) + state, i == c.RaceIdx ? Green : ct.Tag != null ? Amber : (Rgb?)null);
+            }
 
             bool ok = c.DeckOk(t);
             var dk = p.Section($"Race deck ({c.Deck.Count} of {c.Collection.Count} cards owned)", 1, "You keep every card in your collection. Before each race you pick which to take. The track sets a minimum, and your tune sets how many attack, defense and drafting cards fit.", ok ? (Rgb?)null : Red);
@@ -658,7 +667,7 @@ namespace GreenFlag.View
             var side = p.Section($"Race deck · {c.Deck.Count} cards", 1, null, ok ? (Rgb?)null : Red);
             side.Text(FamStrip(c.Deck));
             RulesRows(side, t);
-            if (TrackRules.Text(t.Kind) != null) side.Text(TrackRules.Text(t.Kind));
+            if (TrackRules.Text(t) != null) side.Text(TrackRules.Text(t));
             side.Button("deck.auto", "Auto-build for " + DeckRules.ShortName(t), note: "Picks the cards that fit this track and your tune best");
             if (!ok) side.Button("deck.fix", "Fix rules");
             if (c.TrackDecks.ContainsKey(t.Id)) side.Button("deck.last", $"Last {DeckRules.ShortName(t)} deck", note: "The deck you raced here last time");

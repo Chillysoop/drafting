@@ -147,7 +147,9 @@ namespace GreenFlag.Sim
         /// <summary>This season's calendar once a save has fixed it (step 40, save format 5); null = the series' calendar in this build.
         /// A season that is under way keeps the tracks it started with when a later build changes the calendar.</summary>
         public List<string> Cal;
-        public IReadOnlyList<string> Calendar => (IReadOnlyList<string>)Cal ?? CareerRules.Calendar(Series);
+        public IReadOnlyList<string> Calendar => (IReadOnlyList<string>)Cal ?? CareerRules.Calendar(Series, SeriesSeason);
+        /// <summary>Board Q168: which of your seasons in this series is the current one (1 = your first), so the premier calendars rotate.</summary>
+        public int SeriesSeason => Past.Count(p => p.Series == Series) + 1;
         public int SeasonLength => Calendar.Count;
         public TrackDef NextTrack => Tracks.ById(Calendar[RaceIdx % Calendar.Count]);
         public double PayMul => CareerRules.PayMul(Difficulty, Info, Stakes, Series);
@@ -321,7 +323,7 @@ namespace GreenFlag.Sim
             if (u.Focus == ComboFocus.Draft) fit += 0.4 * t.DraftBias;
             if (u.Focus == ComboFocus.Bumper) fit += 0.3 * (t.Contact - 1.1) * 2;
             if (u.Focus == ComboFocus.LongRun) fit += 0.4 * (t.Wear - 0.8);
-            fit += TrackRules.SetupFit(t.Kind, u);
+            fit += TrackRules.SetupFit(t, u);
             return fit > 0.15 ? (1, "Good fit here") : fit < -0.15 ? (-1, "Poor fit here") : (0, "Fine here");
         }
 

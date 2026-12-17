@@ -21,7 +21,9 @@ namespace GreenFlag.Harness
             Closeup(Path.Combine(outDir, "closeup.png"), w, h);
             foreach (var kind in new[] { CarKind.Stock, CarKind.Late, CarKind.Kart })
                 Png.Write(Path.Combine(outDir, $"livery-sheet-{kind.ToString().ToLowerInvariant()}.png"), CarArt.Livery(0, 14, kind));
-            var shots = new (string track, double at)[] { ("carver", 0.35), ("mill", 0.5), ("ridge", 0.3), ("hollow", 0.4), ("cedar", 0.45), ("cross", 0.3) };
+            var shots = new (string track, double at)[] { ("carver", 0.35), ("mill", 0.5), ("ridge", 0.3), ("hollow", 0.4), ("cedar", 0.45), ("cross", 0.3),
+                // board Q168: the track variants
+                ("carvern", 0.35), ("talonn", 0.4), ("milln", 0.5), ("ridgew", 0.3), ("copperr", 0.3), ("harborl", 0.4) };
             foreach (var (track, at) in shots)
             {
                 foreach (var look in new[] { Looks.Tv, Looks.Clean })
@@ -44,7 +46,9 @@ namespace GreenFlag.Harness
             var d = new RaceDriver(new Race(RaceSetup.Quick(t, 61)));
             double until = t.Laps * t.LapTime * at;
             while (d.Race.T < until && !d.Race.Done) d.Advance(1 / 30.0);
-            var r = new Raster(w, h, look.Sky);
+            var sky = TrackSky.For(t, look);
+            var r = new Raster(w, h, sky.Sky);
+            r.Light(sky);
             var rig = new CameraRig { Mode = mode };
             CarPose me = default;
             foreach (var p in d.Poses) if (p.IsMe) me = p;
@@ -53,6 +57,7 @@ namespace GreenFlag.Harness
             foreach (var part in TrackArt.Build(d.Layout, look)) r.Draw(part);
             var kind = CarArt.KindFor(t);
             foreach (var p in d.Poses) DrawCar(r, p, p.IsPace ? CarKind.Pace : kind);
+            if (sky.Wet) r.Overlay(RainLayer.Streaks(), 0, 0, r.W, r.H, true);
             if (look.Broadcast) Layer(r);
             r.SavePng(file);
         }

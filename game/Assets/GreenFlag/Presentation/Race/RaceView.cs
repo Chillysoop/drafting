@@ -114,11 +114,19 @@ namespace GreenFlag.Presentation
             track = TrackBuilder.Build(Driver.Layout, Look);
             carsRoot = new GameObject("Cars");
             fx = new FxView(carsRoot.transform);
+            // board Q168: the light comes from the track's conditions (day sun, night floodlights, rain overcast)
+            var sky = TrackSky.For(Driver.Race.Track, Look);
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.52f, 0.54f, 0.58f);
-            if (sun != null) Kit.SetArtLight(sun, RenderSettings.ambientLight);
+            RenderSettings.ambientLight = Kit.C(sky.Ambient);
+            if (sun != null)
+            {
+                sun.transform.rotation = Quaternion.Euler(sky.Pitch, sky.Yaw, 0);
+                sun.intensity = Mathf.Max(sky.Sun.R, Mathf.Max(sky.Sun.G, sky.Sun.B));
+                sun.color = sun.intensity > 0 ? new Color(sky.Sun.R / sun.intensity, sky.Sun.G / sun.intensity, sky.Sun.B / sun.intensity) : Color.white;
+                Kit.SetArtLight(sun, RenderSettings.ambientLight);
+            }
             Cam.clearFlags = CameraClearFlags.SolidColor;
-            Cam.backgroundColor = Kit.C(Look.Sky);
+            Cam.backgroundColor = Kit.C(sky.Sky);
             ApplyPixelSize();
         }
 

@@ -23,6 +23,8 @@ With `StockRules` off the races are the browser slice's, and `parity` and `json`
 
 ## The new tracks and the calendar
 
+Board Q168 added six variants and three rotating premier calendars: see [track-variants.md](track-variants.md). The calendar below is step 42's.
+
 Three tracks go on the end of `Tracks.All`, so the browser harness's track indexes still match.
 
 | Track | Kind | Laps | What it asks for |

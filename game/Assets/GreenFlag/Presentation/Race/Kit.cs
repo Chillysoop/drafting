@@ -81,7 +81,7 @@ namespace GreenFlag.Presentation
         public static void SetArtLight(Light sun, Color ambient)
         {
             Shader.SetGlobalVector("_GFSunDir", -sun.transform.forward);
-            Shader.SetGlobalColor("_GFSunCol", Color.white * sun.intensity);
+            Shader.SetGlobalColor("_GFSunCol", sun.color * sun.intensity);
             Shader.SetGlobalColor("_GFAmbient", ambient);
         }
 

@@ -7,6 +7,10 @@ namespace GreenFlag.Sim
     /// <summary>Step 42: the four kinds of premier stock car track, each with its own rules (Race.Rules.cs). None off the stock series.</summary>
     public enum TrackKind { None, ShortTrack, Intermediate, Superspeedway, RoadCourse }
 
+    /// <summary>Board Q168: the conditions a race runs in. Night races run on a cool track under the lights; Rain is a wet road
+    /// course on rain tires (ovals don't race in the rain).</summary>
+    public enum TrackCond { Day, Night, Rain }
+
     /// <summary>One piece of a non-oval layout: a straight of length S, or a turn of A degrees (positive = left) at radius R.</summary>
     public readonly struct PathPiece
     {
@@ -40,6 +44,17 @@ namespace GreenFlag.Sim
         public int FuelRange;
         /// <summary>Null for an oval.</summary>
         public PathPiece[] Path;
+        /// <summary>Board Q168, track variants: the venue this is a variant of (null for an original track), its conditions, whether
+        /// it runs the layout backwards, and the short label the calendar shows ("Night", "Wet", "Reverse", "Long", "Sprint").</summary>
+        public string Of;
+        public TrackCond Cond;
+        public bool Reverse;
+        public string Tag;
+        /// <summary>One line on what the variant changes, for the garage and the calendar. Null for an original track.</summary>
+        public string VariantText;
+
+        public string Venue => Of ?? Id;
+        public bool IsVariant => Of != null;
 
         public bool IsPath => Path != null;
         public Series Series => Kart ? Series.Kart : Late ? Series.Late : Series.Stock;
@@ -55,6 +70,22 @@ namespace GreenFlag.Sim
 
         public static string KindName(TrackKind k) =>
             k == TrackKind.ShortTrack ? "Short track" : k == TrackKind.Intermediate ? "Intermediate" : k == TrackKind.Superspeedway ? "Superspeedway" : k == TrackKind.RoadCourse ? "Road course" : "";
+
+        public static string CondName(TrackCond c) => c == TrackCond.Night ? "Night" : c == TrackCond.Rain ? "Rain" : "Day";
+
+        /// <summary>A path layout driven the other way round: the front straight stays first, the rest of the pieces come in reverse
+        /// order and every turn bends the other way. The pieces still close the lap, so the layout needs no new solve.</summary>
+        public static PathPiece[] Reversed(PathPiece[] p)
+        {
+            var r = new PathPiece[p.Length];
+            r[0] = p[0];
+            for (int k = 1; k < p.Length; k++)
+            {
+                var q = p[p.Length - k];
+                r[k] = q.IsStraight ? q : PathPiece.Turn(-q.A, q.R, q.Name);
+            }
+            return r;
+        }
 
         public TrackDef With(string id, System.Action<TrackDef> change)
         {
@@ -142,7 +173,62 @@ namespace GreenFlag.Sim
             Path = new[] { St(2.019239), Tn(90, 0.5), St(0.8), Tn(45, 1.2, "Mesa Sweeper"), St(0.6), Tn(-45, 0.4), Tn(45, 0.4), St(4.034315), Tn(180, 0.45, "Copper Hairpin"), St(1.4), Tn(-90, 0.55), St(1.5), Tn(90, 0.6), St(2), Tn(45, 0.9, "Canyon Kink") },
         };
 
-        public static readonly IReadOnlyList<TrackDef> All = new[] { Millbrook, Carver, Talon, Pinewood, Ridgeback, PinewoodKart, HollowCreek, CedarBowl, MillbrookLate, Crossroads, BrambleHill, Lakeshore, GraniteFalls, RidgebackLate, HarborPoint, Ironside, CopperCanyon };
+        // ---------------------------------------------------------------- board Q168: track variants
+        // Six variants of the premier tracks bring the stock series to 13 venues, so a season no longer laps the same 7. Each one is
+        // the base track's geometry and art with different conditions or length, and each changes what wins there.
+
+        /// <summary>Talon Ridge at night: a cool track keeps the tires (wear 0.6 -> 0.45) and the cool, dense air pulls the draft harder.</summary>
+        public static readonly TrackDef TalonNight = Talon.With("talonn", t =>
+        {
+            t.Of = "talon"; t.Cond = TrackCond.Night; t.Tag = "Night"; t.Name = "Talon Ridge Twilight 400";
+            t.Wear = 0.45; t.Draft = 0.033;
+            t.VariantText = "Night race: the cool track keeps its grip, tires last longer and the draft pulls harder.";
+        });
+
+        /// <summary>Carver under the lights: tires fall off less (wear 1.0 -> 0.8), so a long run is less of an edge than in the day.</summary>
+        public static readonly TrackDef CarverNight = Carver.With("carvern", t =>
+        {
+            t.Of = "carver"; t.Cond = TrackCond.Night; t.Tag = "Night"; t.Name = "Carver Under the Lights";
+            t.Wear = 0.8;
+            t.VariantText = "Night race: the cool track grips, tires fall off less and passing reads better.";
+        });
+
+        /// <summary>Millbrook's Saturday night sprint: 18 laps on one tank, no pit stop, a cool track and lots of contact. Draw beats
+        /// on both straights (Millbrook has one), so the shorter race still deals as many cards.</summary>
+        public static readonly TrackDef MillbrookNight = Millbrook.With("milln", t =>
+        {
+            t.Of = "mill"; t.Cond = TrackCond.Night; t.Tag = "Sprint"; t.Name = "Millbrook Saturday Night";
+            t.Laps = 18; t.FuelRange = 18; t.Wear = 0.95; t.Contact = 1.45; t.BeatPoints = 2;
+            t.VariantText = "Saturday night sprint: 18 laps on one tank with no pit stop, draws on both straights, a cool track and short tempers.";
+        });
+
+        /// <summary>Harbor Point's long race: 20 laps on a short fuel window, so two stops and a tire race at the end.</summary>
+        public static readonly TrackDef HarborLong = HarborPoint.With("harborl", t =>
+        {
+            t.Of = "harbor"; t.Tag = "Long"; t.Name = "Harbor Point 400";
+            t.Laps = 20; t.FuelRange = 8;
+            t.VariantText = "The long one: 20 laps and two pit stops on worn asphalt. Tires decide it.";
+        });
+
+        /// <summary>Ridgeback in the wet: rain tires barely wear, everyone is slower, the spray kills the tow and the cars slide.</summary>
+        public static readonly TrackDef RidgebackWet = Ridgeback.With("ridgew", t =>
+        {
+            t.Of = "ridge"; t.Cond = TrackCond.Rain; t.Tag = "Wet"; t.Name = "Ridgeback in the Wet";
+            t.Laps = 9; t.LapTime = 48; t.FuelRange = 7; t.Wear = 0.5; t.HandlingW = 2.0; t.Contact = 1.25; t.PassDiff = 1.12;
+            t.Draft = 0.006; t.DraftRange = 0.45; t.DraftBias = -0.3; t.AiWreckK = 1.3;
+            t.VariantText = "Rain race: wet tires, no tow in the spray, risky moves slide off. Handling counts double.";
+        });
+
+        /// <summary>Copper Canyon run backwards: the long straight now ends in the chicane, and the hairpin comes off a short straight.</summary>
+        public static readonly TrackDef CopperReverse = CopperCanyon.With("copperr", t =>
+        {
+            t.Of = "copper"; t.Reverse = true; t.Tag = "Reverse"; t.Name = "Copper Canyon Reverse";
+            t.Path = TrackDef.Reversed(CopperCanyon.Path);
+            t.BeatAt = new[] { 3, 7, 9 };
+            t.VariantText = "Run backwards: the long straight ends in the chicane, and the hairpin comes off a short straight.";
+        });
+
+        public static readonly IReadOnlyList<TrackDef> All = new[] { Millbrook, Carver, Talon, Pinewood, Ridgeback, PinewoodKart, HollowCreek, CedarBowl, MillbrookLate, Crossroads, BrambleHill, Lakeshore, GraniteFalls, RidgebackLate, HarborPoint, Ironside, CopperCanyon, TalonNight, CarverNight, MillbrookNight, HarborLong, RidgebackWet, CopperReverse };
 
         public static TrackDef ById(string id)
         {
