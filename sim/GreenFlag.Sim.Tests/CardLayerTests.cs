@@ -53,7 +53,8 @@ namespace GreenFlag.Sim.Tests
         [Fact]
         public void DifficultyReadsOnCards()
         {
-            // board Q153: Easy +2, Normal -4, Hard -13, Brutal -17 on every card read, karts at 60%; karts cap at 85%
+            // board Q153: Easy +2, Normal -4, Brutal -17 on every card read, karts at 60%; karts cap at 85%
+            // board Q165: Hard -12 in stock cars, 30% of it in karts (-4) and 50% in late models (-6)
             double ReadAt(string track, DifficultyLevel lv)
             {
                 var t = Tracks.ById(track);
@@ -65,7 +66,8 @@ namespace GreenFlag.Sim.Tests
                 var cd = CardBook.Get(t.Kart ? "k_tow" : "tuck_in");
                 return r.ComputeOdds(cd, r.Ctx()).Read;
             }
-            Assert.Equal(-9, ReadAt("carver", DifficultyLevel.Hard) - ReadAt("carver", DifficultyLevel.Normal), 9);
+            Assert.Equal(-8, ReadAt("carver", DifficultyLevel.Hard) - ReadAt("carver", DifficultyLevel.Normal), 9);
+            Assert.Equal(-2, ReadAt("hollow", DifficultyLevel.Hard) - ReadAt("hollow", DifficultyLevel.Normal), 9); // -4 vs -2
             Assert.Equal(6, ReadAt("carver", DifficultyLevel.Easy) - ReadAt("carver", DifficultyLevel.Normal), 9);
             Assert.Equal(-8, ReadAt("hollow", DifficultyLevel.Brutal) - ReadAt("hollow", DifficultyLevel.Normal), 9); // -10 vs -2
             var k = Scenario.Green("hollow");

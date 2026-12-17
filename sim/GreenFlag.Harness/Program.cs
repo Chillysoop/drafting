@@ -80,6 +80,9 @@ namespace GreenFlag.Harness
         static int CareerCmd(int races, string persona, uint seed, string quali = "avg")
         {
             var m = new GreenFlag.View.CareerMenu { PickPersona = persona, NewSeed = seed };
+            // CAREER_DIFF=hard (easy/normal/brutal) plays the career on that difficulty (board Q165 measured Hard this way)
+            var diffEnv = Environment.GetEnvironmentVariable("CAREER_DIFF");
+            if (!string.IsNullOrEmpty(diffEnv)) m.PickDiff = (DifficultyLevel)Enum.Parse(typeof(DifficultyLevel), diffEnv, true);
             var bot = new GreenFlag.View.MenuBot { QualiSkill = quali == "skip" ? null : quali };
             Console.WriteLine("race track    fin exp start tier          purse bonus total    bank  plays  obj  pts rank   then: card pick, part pick, cards owned");
             int bad = 0, shown = 0;

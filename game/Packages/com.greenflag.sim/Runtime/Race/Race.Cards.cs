@@ -236,7 +236,7 @@ namespace GreenFlag.Sim
             if ((f == CardFamily.Pass || f == CardFamily.Draft) && c.Ahead != null && c.Ahead.HasEffect(EffectKind.Block)) R.A(-22, "He is blocking", "block");
             DriverOdds(cd, c, R);
             RivalOdds(cd, c, R);
-            { int dv = (int)Math.Round(Diff.Cards * (Track.Kart ? 0.6 : 1), MidpointRounding.AwayFromZero); if (dv != 0) R.A(dv, $"{Diff.Name} field", "diff"); }
+            { int dv = (int)Math.Round(Diff.Cards * (Track.Kart ? Diff.KartCards : Track.Late ? Diff.LateCards : 1), MidpointRounding.AwayFromZero); if (dv != 0) R.A(dv, $"{Diff.Name} field", "diff"); }
             if (Bal.OddsAdj != 0) R.B(Bal.OddsAdj);
 
             var o = new Odds { Read = R.V, Sd = Math.Max(9, 21 - st.Consistency * 1.1), Mods = R.Mods };
