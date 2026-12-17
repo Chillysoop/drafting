@@ -46,7 +46,9 @@ namespace GreenFlag.Harness
             new Pack { Id = "draft", Name = "Draft pack", For = TrackKind.Superspeedway, Add = new[] { "bump_draft", "slingshot", "draft_train", "tuck_in", "side_draft", "push_limit" }, Tune = T(0, 2, ComboFocus.Draft) },
             new Pack { Id = "longrun", Name = "Long run", For = TrackKind.Intermediate, Add = new[] { "save_tires", "save_tires", "high_line", "high_line", "hot_laps", "clear_air" }, Tune = T(-1, -1, ComboFocus.LongRun) },
             new Pack { Id = "bumper", Name = "Bumper", For = TrackKind.ShortTrack, Add = new[] { "bump_run", "bump_run", "bump_run", "block", "block", "high_line" }, Tune = T(0, -2, ComboFocus.Bumper) },
-            new Pack { Id = "braking", Name = "Braking zones", For = TrackKind.RoadCourse, Add = new[] { "dive_bomb", "dive_bomb", "crossover", "crossover", "push_limit", "block" }, Tune = T(1, -2, ComboFocus.Bumper) },
+            // board Q163: a second Block in place of Push the Limit. With Hold the Line rationed, the braking zones deck needs its own defence
+            // (its lead over the bumper deck fell from 1.8 to 0.1 places with Push the Limit; 1.0 with two Blocks).
+            new Pack { Id = "braking", Name = "Braking zones", For = TrackKind.RoadCourse, Add = new[] { "dive_bomb", "dive_bomb", "crossover", "crossover", "block", "block" }, Tune = T(1, -2, ComboFocus.Bumper) },
         };
 
         /// <summary>The setup check's deck: one of everything.</summary>

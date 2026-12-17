@@ -31,4 +31,6 @@ Tried on the way (Normal / Hard stock share): 20 s cooldown alone 34% / 54%; plu
 - Late model season (C# `lateseason`): careful average finish target P3 to P8 is now P3 to P9. Over three seeds the rationing costs a rookie about 0.8 places (seed 61: P7.2 to P8.5; seeds 62, 63: P7.0 to P7.5, P6.9 to P7.3).
 - Pad and mouse bot tests: Harbor's floor is 2 plays (was 4). A rookie Drafter at Harbor has almost nothing at the bots' 65% bar; before, it played Hold the Line 16 times there. That is a card-pool finding for board Q169 (bigger card pool), not an input bug.
 
+- Premier stock harness (`stockseason`): its road course "Braking zones" deck swaps Push the Limit for a second Block. With Hold the Line rationed its lead over the Bumper deck fell from 1.8 to 0.1 places (target 0.8); with two Blocks it leads by 1.0 and each kind of track still has its own best deck.
+
 All other checks unchanged and passing: 689 C# tests, determinism (`check 5`), parity with the browser slice, career, kart, late, stock and rival arc harnesses, and the 12 browser smokes.
