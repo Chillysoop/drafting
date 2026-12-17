@@ -2,10 +2,10 @@ name: sim
 
 on:
   pull_request:
-    paths: ['sim/**', 'game/Packages/com.greenflag.sim/**', 'game/Packages/com.greenflag.view/**', '.github/workflows/sim.yml']
+    paths: ['sim/**', 'game/Packages/com.greenflag.sim/**', 'game/Packages/com.greenflag.view/**', 'game/Assets/GreenFlag/Presentation/**', '.github/workflows/sim.yml']
   push:
     branches: [main]
-    paths: ['sim/**', 'game/Packages/com.greenflag.sim/**', 'game/Packages/com.greenflag.view/**']
+    paths: ['sim/**', 'game/Packages/com.greenflag.sim/**', 'game/Packages/com.greenflag.view/**', 'game/Assets/GreenFlag/Presentation/**']
 
 jobs:
   test:
@@ -21,6 +21,8 @@ jobs:
           if grep -rnE '^\s*using\s+Unity(Engine|Editor)' game/Packages/com.greenflag.sim/Runtime game/Packages/com.greenflag.view/Runtime; then
             echo "::error::The sim and the view model must not reference UnityEngine or UnityEditor"; exit 1
           fi
+      - name: Unity screens compile (UI Toolkit, board Q174; against UnityEngine 2021.3 reference assemblies, no editor)
+        run: dotnet build sim/GreenFlag.Presentation.Check -c Release
       - name: dotnet test
         run: dotnet test sim/GreenFlag.Sim.sln --logger "trx;LogFileName=sim.trx" --results-directory "$RUNNER_TEMP/sim-tests"
       - name: Headless races, each run twice (same seed must give the same race)

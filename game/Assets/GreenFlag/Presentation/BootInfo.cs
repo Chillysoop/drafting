@@ -1,5 +1,6 @@
 using GreenFlag.Sim;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace GreenFlag.Presentation
 {
@@ -10,7 +11,6 @@ namespace GreenFlag.Presentation
     public sealed class BootInfo : MonoBehaviour
     {
         string line;
-        GUIStyle style;
 
         void Awake()
         {
@@ -22,10 +22,18 @@ namespace GreenFlag.Presentation
                    $"Carver seed 61: you P{res.MyStart} → P{res.MyFinish}, {res.Cautions} caution(s)  ·  fingerprint {race.Fingerprint()}";
         }
 
-        void OnGUI()
+        void Start()
         {
-            style ??= new GUIStyle(GUI.skin.label) { fontSize = 22, alignment = TextAnchor.MiddleCenter };
-            GUI.Label(new Rect(0, 0, Screen.width, Screen.height), line, style);
+            // board Q174: a UI Toolkit label (it was OnGUI)
+            var root = UiRoot.Document(transform, "Boot info", 0);
+            var label = new Label(line) { enableRichText = false };
+            UiRoot.Fill(label);
+            label.style.unityFontDefinition = UiRoot.FontDef(Skin.F.Mono);
+            label.style.fontSize = 22;
+            label.style.color = Skin.Ink;
+            label.style.unityTextAlign = TextAnchor.MiddleCenter;
+            label.style.whiteSpace = WhiteSpace.Normal;
+            root.Add(label);
         }
     }
 }

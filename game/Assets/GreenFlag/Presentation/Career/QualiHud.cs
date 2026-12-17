@@ -6,7 +6,7 @@ using static GreenFlag.Presentation.Skin;
 namespace GreenFlag.Presentation
 {
     /// <summary>
-    /// The qualifying run screen (roadmap step 37), in immediate-mode GUI like the menus and in the slice's look (Skin): the real track's outline with your car
+    /// The qualifying run screen (roadmap step 37), painted on a UI Toolkit PaintSurface (board Q174) in the slice's look (Skin): the real track's outline with your car
     /// and the corners on it, the brake bar with its OK, Good and Perfect zones and the sweeping needle, the corner and what to
     /// do, the last mark, your chain, Focus and lap times, and a BRAKE button. Brake is Space, Enter, the controller's A, or the
     /// BRAKE button held with the mouse; CareerFlow reads them into Held and ticks the run. QualiPanel (engine-free) has the
@@ -30,7 +30,6 @@ namespace GreenFlag.Presentation
             scale = Mathf.Clamp(Screen.height / 1080f, 0.6f, 2f);
             float s = scale, W = Screen.width, H = Screen.height, pad = 24 * s;
             if (panel == null || panel.Track != run.Plan.Track) { panel = new QualiPanel(run.Plan.Track); outline = panel.Outline(); }
-            Keys(Event.current);
             Fill(new Rect(0, 0, W, H), Bg);
 
             Text(new Rect(pad, pad, W - 2 * pad, 16 * s), "QUALIFYING · TIMED RUN", F.Mono, 12 * s, Muted, TextAnchor.MiddleCenter);
@@ -95,21 +94,23 @@ namespace GreenFlag.Presentation
             Text(new Rect(laps.x + 12 * s, laps.y + 12 * s, laps.width - 24 * s, 36 * s), lt.Length > 0 ? lt : "—", F.Lcd, 24 * s, LcdInk);
 
             // BRAKE: hold with the mouse
-            var brake = new Rect((W - 280 * s) / 2, H - 118 * s, 280 * s, 72 * s);
+            var brake = brakeRect = new Rect((W - 280 * s) / 2, H - 118 * s, 280 * s, 72 * s);
             Shadow(brake, 8 * s, s, 0.5f, 4);
             Fill(brake, MouseHeld ? Amber : Hex("#c62b2b"), 8 * s);
             Stroke(brake, MouseHeld ? Hex("#ffd86b") : Hex("#ff7b7f"), 2 * s, 8 * s);
             Text(brake, "Brake", F.Display, 36 * s, MouseHeld ? PlateInk : Color.white, TextAnchor.MiddleCenter);
-            var e = Event.current;
-            if (e.type == EventType.MouseDown && e.button == 0 && brake.Contains(e.mousePosition)) { MouseHeld = true; e.Use(); }
-            if (e.type == EventType.MouseUp && e.button == 0 && MouseHeld) { MouseHeld = false; e.Use(); }
             Text(new Rect(pad, H - 36 * s, W - 2 * pad, 24 * s), flow.PadActive ? $"Hold {PadGlyphs.Of(flow.PadStyle, PadButton.Confirm)}, let go in the zone · {PadGlyphs.Of(flow.PadStyle, PadButton.Back)} gives up (average lap)" : "Hold Space, let go in the zone · Esc gives up (average lap)", F.Mono, 12 * s, Muted, TextAnchor.MiddleCenter);
         }
 
-        void Keys(Event e)
+        Rect brakeRect;
+
+        /// <summary>The run screen's pointer and keys: the BRAKE button held with the mouse, Space or Enter held, Esc gives up.</summary>
+        public void Input(UiEvent e)
         {
-            if (e.type != EventType.KeyDown && e.type != EventType.KeyUp) return;
-            bool down = e.type == EventType.KeyDown;
+            if (e.type == UiEventType.MouseDown && e.button == 0 && brakeRect.Contains(e.mousePosition)) { MouseHeld = true; flow.PadActive = false; e.Use(); return; }
+            if (e.type == UiEventType.MouseUp && e.button == 0 && MouseHeld) { MouseHeld = false; e.Use(); return; }
+            if (e.type != UiEventType.KeyDown && e.type != UiEventType.KeyUp) return;
+            bool down = e.type == UiEventType.KeyDown;
             switch (e.keyCode)
             {
                 case KeyCode.Space: case KeyCode.Return: case KeyCode.KeypadEnter: KeyHeld = down; flow.PadActive = false; e.Use(); break;
