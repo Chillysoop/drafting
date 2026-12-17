@@ -42,6 +42,17 @@ namespace GreenFlag.Sim
         public TossKind Toss;
         public CardFamily TossFamily;
         public double TossValue;
+        /// <summary>Board Q169: the older card this one counts as for track rules, conditions, shapes and the deck builder's track fit
+        /// (Feather the Throttle reads like Save the Tires at night). Null = itself.</summary>
+        public string Kin;
+        /// <summary>Board Q169: only useful in a narrow window (the last laps, a caution, a restart). The deck builder's score and the
+        /// career bot rate it lower, so an auto-built deck doesn't fill up with cards it can rarely play.</summary>
+        public bool Narrow;
+        /// <summary>Board Q169: a signature card. When it lands it sets your stance for the rest of the race (one at a time).</summary>
+        public StanceDef Stance;
+
+        /// <summary>The id the track rules look at: Kin, or the card's own id.</summary>
+        public string RuleId => Kin ?? Id;
 
         /// <summary>Has a critical failure (a wreck).</summary>
         public bool CanWreck => OnCritFail != null;
@@ -52,7 +63,7 @@ namespace GreenFlag.Sim
         /// <summary>Caution and restart cards: dealt mostly under yellow, and back to the deck at the green.</summary>
         public bool Situational => Family == CardFamily.Restart || Family == CardFamily.Pit;
         /// <summary>Passing, high-risk and Bump Draft raise Heat.</summary>
-        public bool Heats => (Family == CardFamily.Pass || Family == CardFamily.Risk || Id == "bump_draft") && !NoHeat;
+        public bool Heats => (Family == CardFamily.Pass || Family == CardFamily.Risk || RuleId == "bump_draft") && !NoHeat;
 
         public Action<CardCtx> Effect(Tier t)
         {
@@ -67,6 +78,32 @@ namespace GreenFlag.Sim
         }
 
         public override string ToString() => Name;
+    }
+
+    /// <summary>
+    /// Board Q169, a signature card's stance: what it does to the rest of your race once it lands. Only one stance is active;
+    /// landing another replaces it. A neutral landing sets it at half strength.
+    /// </summary>
+    public sealed class StanceDef
+    {
+        public string Name;
+        /// <summary>The families the stance helps, and by how much their read goes up.</summary>
+        public CardFamily[] Fams = new CardFamily[0];
+        public int Bonus;
+        /// <summary>Read change for every other family (All In makes the rest of your hand worse).</summary>
+        public int Other;
+        /// <summary>Tire cost of every card you play is multiplied by this (a landed card costs none, so this is the cost of a miss).</summary>
+        public double TireMul = 1;
+        /// <summary>Your car's tire wear is multiplied by this for the rest of the race.</summary>
+        public double Wear = 1;
+        /// <summary>A landed card of these families gives +1 Momentum.</summary>
+        public CardFamily[] MomOn = new CardFamily[0];
+        /// <summary>Heat's odds penalty is multiplied by this (Cool Head halves it).</summary>
+        public double HeatMul = 1;
+        /// <summary>Kart: a landed drafting card gives an extra Tow pip.</summary>
+        public bool TowOnDraft;
+
+        public bool Helps(CardFamily f) => Array.IndexOf(Fams, f) >= 0;
     }
 
     /// <summary>Rules shared by every card: family links, names, setup time, and the outcome helpers.</summary>

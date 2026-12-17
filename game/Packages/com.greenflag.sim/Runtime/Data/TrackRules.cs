@@ -45,7 +45,7 @@ namespace GreenFlag.Sim
         {
             double k = CardFit(t.Kind, cd);
             if (t.Kind == TrackKind.None) return k;
-            var f = cd.Family; var id = cd.Id;
+            var f = cd.Family; var id = cd.RuleId;
             if (t.Cond == TrackCond.Night) k += f == CardFamily.Pass ? 0.3 : id == "push_limit" || id == "hot_laps" ? 0.5 : id == "save_tires" ? -0.6 : 0;
             if (t.Cond == TrackCond.Rain) k += f == CardFamily.Draft ? -0.8 : f == CardFamily.Risk || id == "dive_bomb" || id == "push_limit" || id == "hot_laps" ? -0.8 : id == "save_tires" ? -0.6 : id == "block" ? 0.5 : id == "evade" ? 0.6 : 0;
             return k;
@@ -62,7 +62,7 @@ namespace GreenFlag.Sim
         /// <summary>How much the rules on a track favor a card, for the deck builder's score (about one rarity step at most).</summary>
         public static double CardFit(TrackKind k, CardDef cd)
         {
-            var f = cd.Family; var id = cd.Id;
+            var f = cd.Family; var id = cd.RuleId;
             switch (k)
             {
                 case TrackKind.Superspeedway: return f == CardFamily.Draft ? 0.8 : f == CardFamily.Pass ? -0.8 : 0;

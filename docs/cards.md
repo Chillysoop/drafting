@@ -28,6 +28,7 @@ Card rolls use their own generator, `race.CardRng`, seeded from the race seed. H
 | `Cards/CardDef.cs` | Card fields, families, rarities, outcome tiers, toss kinds, damage zones, family links, attempt times | `CARDS` fields, `LINKS`, `attemptT`, `zoneOf` |
 | `Cards/StockCards.cs` | The 24 stock cards plus Evade, Reel Them In and Tape the Grille, each with its read and its five outcomes | `CARDS` |
 | `Cards/KartCards.cs` | The 13 kart cards and their card-to-card `Next` combos | `KART_CARDS` |
+| `Cards/PoolCards.cs`, `Cards/KartPoolCards.cs` | Board Q169: 47 more stock and 13 more kart cards, signature cards and stances (C# only, see [card-pool.md](card-pool.md)) | none |
 | `Cards/CardBook.cs` | Lookup, the stock and kart base decks, the kart-to-late-model card swap | `BASE_DECK`, `KART_BASE`, `KART_TO_STOCK` |
 | `Cards/CardCtx.cs` | What a card sees (your car, gaps, the track spot) and the outcome helpers; the odds builder, `Odds`, `Erf` and `Phi` | `ctxFor`, `R`, `erf` |
 | `Cards/Parts.cs` | All 21 parts, kart parts included | `PARTS` |

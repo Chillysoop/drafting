@@ -70,7 +70,7 @@ namespace GreenFlag.Sim
         void RivalPlay(CardDef cd, Tier tier, RaceCar target)
         {
             if (!IsRival(target)) return;
-            if ((cd.Family == CardFamily.Pass || cd.Family == CardFamily.Risk || cd.Id == "bump_draft") && CardRules.Landed(tier))
+            if ((cd.Family == CardFamily.Pass || cd.Family == CardFamily.Risk || cd.RuleId == "bump_draft") && CardRules.Landed(tier))
             {
                 RivalIncidentAdd(target, "pass");
                 AddGrudge(target, 0.5, "hard pass");

@@ -175,6 +175,7 @@ namespace GreenFlag.View
                 case RaceEventKind.HazardOffered: Say("Wreck ahead!", "Evade is in your hand: free slow-mo", Rgb.Hex("#8a1c20")); break;
                 case RaceEventKind.ReelOffered: Say("Reel Them In", "A free card to close the gap", Rgb.Hex("#1d3b5c")); break;
                 case RaceEventKind.PerfectStop: Say("Perfect stop!", e.Text, Rgb.Hex("#1f6b40")); break;
+                case RaceEventKind.Stance: Say("Stance: " + e.Text, "For the rest of the race, until you land another signature card", Rgb.Hex("#6b4d00")); break;
                 case RaceEventKind.LooseWheel: Say("Loose wheel", e.Text, Rgb.Hex("#8a1c20")); break;
                 case RaceEventKind.Overdrive: if (!r.RadioOn) Say("Crew chief", e.Text, Rgb.Hex("#6b3a10")); break;
                 case RaceEventKind.RadioAnswered:

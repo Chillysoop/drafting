@@ -22,6 +22,8 @@ namespace GreenFlag.Sim
         // natural passing (board Q143-Q152): a side by side ends with the defender holding on or the attacker clearing (Text = the
         // stat that won it, "on Power, 7 vs 5", or empty), and the Hold the Line card is dealt to you
         SideHeld, SideCleared, HoldOffered,
+        // card pool (board Q169): a signature card set your stance (Text = the stance, Card = the card)
+        Stance,
     }
 
     /// <summary>

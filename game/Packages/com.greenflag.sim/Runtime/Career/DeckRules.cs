@@ -91,6 +91,7 @@ namespace GreenFlag.Sim
             var cd = CardBook.Get(id);
             var f = cd.Family;
             double s = cd.Rarity == Rarity.Uncommon ? 1.6 : cd.Rarity == Rarity.Rare ? 2.2 : cd.Rarity == Rarity.Special ? 1.8 : 1;
+            if (cd.Narrow) s -= 1;
             if (CareerRules.TrackMinFor(t, f) > 0) s += 0.8;
             if (f == CardFamily.Draft) s += t.DraftBias;
             if (f == CardFamily.Defend) s += 0.8 * (t.Contact - 1);
