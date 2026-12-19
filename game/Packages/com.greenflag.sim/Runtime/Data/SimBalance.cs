@@ -57,6 +57,10 @@ namespace GreenFlag.Sim
         public bool Natural = true;
         /// <summary>Board Q160: card read per point the late model or stock field has grown since you joined the series.</summary>
         public double GrowRead = 6;
+        /// <summary>Board Q164: extra card read per answer point (the top teams' cars are already at 10, so the read carries it).</summary>
+        public double AnsRead = 4;
+        /// <summary>Board Q164: pace for every other stock car per answer point (about one Power point).</summary>
+        public double AnsPace = 0.003;
         public double NatFollow = 0.7, NatPBase = 3.2, NatPPace = 80, NatPStat = 0.06, NatDecay = 12, NatRestartSec = 8, NatLookSec = 0.7;
         public double NatSideMin = 1.3, NatSideMax = 2.6, NatSideLoss = 0.97, NatHighK = 1.25, NatHighP = 0.3;
         public double NatDirty = 0.012, NatDirtyGap = 0.4, NatTrain = 0.004, NatPush = 0.002, NatPusher = 6, NatNoPush = -8;

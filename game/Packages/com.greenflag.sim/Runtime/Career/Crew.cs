@@ -71,7 +71,7 @@ namespace GreenFlag.Sim
         public static readonly CrewRole[] CallRoles = { CrewRole.CrewChief, CrewRole.Spotter, CrewRole.Engineer };
 
         /// <summary>Training one level (the slice's CREW_TRAIN).</summary>
-        public static int TrainCost(int lvl) => 3000 + 1200 * Math.Max(0, lvl - 3);
+        public static int TrainCost(int lvl) => CareerRules.Top(3000 + 1200 * Math.Max(0, lvl - 3), lvl);
         /// <summary>XP to the next level (the slice's CREW_XP).</summary>
         public static int XpNeed(int lvl) => 60 + 20 * lvl;
         /// <summary>A hire's wage at stock car pay (the slice's 250 per level above 2).</summary>

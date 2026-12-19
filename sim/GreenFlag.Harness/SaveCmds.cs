@@ -127,7 +127,10 @@ namespace GreenFlag.Harness
             Write("bully-premier-race-4", MenuBot.Run(new CareerMenu { PickPersona = "bully", NewSeed = 24 }, 3));
             // step 43 (format 8): a kart career promoted to late models with the class around it, a silly season behind it
             // and rivals' messages waiting unanswered
-            var rv = MenuBot.Run(new CareerMenu { PickPersona = "brawler", NewSeed = 25 }, 8, null, new MenuBot { SkipRivals = true });
+            // (format 11 moved the shop prices, so the first seed from 25 up that still gets there is used)
+            CareerMenu rv = null;
+            for (uint sd = 25; sd < 45 && (rv == null || rv.Career.Unanswered == 0 || rv.Career.Series != Series.Late); sd++)
+                rv = MenuBot.Run(new CareerMenu { PickPersona = "brawler", NewSeed = sd }, 8, null, new MenuBot { SkipRivals = true });
             if (rv.Career.Unanswered == 0 || rv.Career.Series != Series.Late) throw new InvalidOperationException("no unanswered message in late models");
             Write("brawler-late-models-rivals-inbox", rv);
             return 0;

@@ -38,6 +38,8 @@ namespace GreenFlag.Sim
         public CarStats StartCar;
         /// <summary>Board Q160: car points the field has gained since you joined this series (Career.FieldUp).</summary>
         public int FieldUp;
+        /// <summary>Board Q164: answer points the field earned from your winning seasons (Career.FieldAns, part of FieldUp).</summary>
+        public int FieldAns;
 
         /// <summary>A race on a fresh field for the track's series, everything rolled from one seed.</summary>
         public static RaceSetup Quick(TrackDef track, uint seed, CarStats myStats = null)

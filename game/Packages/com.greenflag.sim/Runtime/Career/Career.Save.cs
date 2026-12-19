@@ -14,7 +14,7 @@ namespace GreenFlag.Sim
         /// </summary>
         public static readonly IReadOnlyDictionary<Type, string[]> SaveCoverage = new Dictionary<Type, string[]>
         {
-            [typeof(Career)] = new[] { "Name", "Persona", "Series", "Diff", "Info", "Stakes", "Survive", "Money", "Season", "RaceIdx", "Over", "Base", "Collection", "Deck", "PartsOwned", "Equipped", "Tune", "Hist", "TrackDecks", "Results", "ShopPart", "ShopRerolls", "shopRolled", "Reward", "DeckNote", "deckFor", "Seed", "Rng", "StartCar", "FieldUp",
+            [typeof(Career)] = new[] { "Name", "Persona", "Series", "Diff", "Info", "Stakes", "Survive", "Money", "Season", "RaceIdx", "Over", "Base", "Collection", "Deck", "PartsOwned", "Equipped", "Tune", "Hist", "TrackDecks", "Results", "ShopPart", "ShopRerolls", "shopRolled", "Reward", "DeckNote", "deckFor", "Seed", "Rng", "StartCar", "FieldUp", "FieldAns",
                 "Field", "Pts", "Contract", "Sponsor", "SponsorOffers", "Objectives", "RivalId", "Past", "Review", "Offers", "Ladder", "Qual", "QualRunning", "-ContractNote", "Cal",
                 "Driver", "Event", "EventsHeld", "Staff", "Hire", "hireFor", "Poach", "Poached",
                 "Class", "ClassRng", "Inbox", "msgN", "News", "-RivalsOn" },
@@ -44,7 +44,7 @@ namespace GreenFlag.Sim
             [typeof(ContractOffer)] = new[] { "Kind", "Series", "Team", "Rating", "Per", "Sign", "Name", "Neg" },
             [typeof(StandRow)] = new[] { "Pos", "Id", "Pts", "Wins", "Best", "Name", "Team", "IsMe" },
             [typeof(PastSeason)] = new[] { "Season", "Rank", "Pts", "Series", "Sponsor", "Met" },
-            [typeof(SeasonReview)] = new[] { "Season", "Rank", "Pts", "FieldUp", "Series", "Table", "Sponsor", "Goal", "Prog", "Met", "Bonus", "RenewPer", "RenewBonus" },
+            [typeof(SeasonReview)] = new[] { "Season", "Rank", "Pts", "FieldUp", "FieldAns", "Series", "Table", "Sponsor", "Goal", "Prog", "Met", "Bonus", "RenewPer", "RenewBonus" },
             [typeof(QualiResult)] = new[] { "Season", "RaceIdx", "Pos", "Best", "TrackId", "Card", "Grid", "Times", "Time", "Avg", "Skip", "Counts" },
             // step 38: the driver. A rolled check keeps its dice and its lines; its sums, odds and tier are worked out again on load.
             [typeof(Driver)] = new[] { "Bg", "Attr", "Prof", "Lvl", "Xp", "Pts", "Hype", "Fans", "Respect", "ImgX", "ImgY", "Trail", "Log", "NextMom" },
@@ -76,7 +76,7 @@ namespace GreenFlag.Sim
                 .Set("diff", Diff.ToString()).Set("info", Info.ToString()).Set("stakes", Stakes.ToString()).Set("survive", Survive)
                 .Set("money", Money).Set("season", Season).Set("raceIdx", RaceIdx).Set("over", Over)
                 .Set("seed", (long)Seed).Set("rng", (long)Rng.State)
-                .Set("base", LoadoutJson(Base)).Set("startCar", CarJson(StartCar ?? Car)).Set("fieldUp", GrowJson(FieldUp))
+                .Set("base", LoadoutJson(Base)).Set("startCar", CarJson(StartCar ?? Car)).Set("fieldUp", GrowJson(FieldUp)).Set("fieldAns", GrowJson(FieldAns))
                 .Set("collection", JsonValue.Of(Collection)).Set("deck", JsonValue.Of(Deck)).Set("partsOwned", JsonValue.Of(PartsOwned));
             var eq = JsonValue.Obj();
             foreach (PartSlot s in Enum.GetValues(typeof(PartSlot))) if (Equipped.TryGetValue(s, out var id)) eq.Set(s.ToString(), id);
@@ -116,6 +116,7 @@ namespace GreenFlag.Sim
                     Collection = j["collection"].Strings(), Deck = j["deck"].Strings(), PartsOwned = j["partsOwned"].Strings(), Tune = TuneFrom(j["tune"]),
                 };
                 foreach (var kv in j["fieldUp"].IsNull ? Enumerable.Empty<KeyValuePair<string, JsonValue>>() : j["fieldUp"].Fields) c.FieldUp[(Series)Enum.Parse(typeof(Series), kv.Key)] = kv.Value.Int();
+                foreach (var kv in j["fieldAns"].Fields) c.FieldAns[(Series)Enum.Parse(typeof(Series), kv.Key)] = kv.Value.Int();
                 Personas.Get(c.Persona);
                 foreach (var kv in j["equipped"].Fields)
                 {
@@ -188,6 +189,8 @@ namespace GreenFlag.Sim
             return o;
         }
         /// <summary>Save format 9 to 10 (board Q160): no field growth yet (it catches up before the next race).</summary>
+        /// <summary>Save format 10 to 11 (board Q164): no answer points yet (the next winning season earns the first).</summary>
+        public static JsonValue MigrateV10(JsonValue c) { if (c["fieldAns"].IsNull) c.Set("fieldAns", JsonValue.Obj()); return c; }
         public static JsonValue MigrateV9(JsonValue c) { if (c["fieldUp"].IsNull) c.Set("fieldUp", JsonValue.Obj()); return c; }
         public static JsonValue MigrateV8(JsonValue c) { if (c["startCar"].IsNull) c.Set("startCar", c["base"]["car"]); return c; }
 

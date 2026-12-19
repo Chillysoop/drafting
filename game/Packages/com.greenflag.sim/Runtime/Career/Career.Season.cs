@@ -66,7 +66,8 @@ namespace GreenFlag.Sim
         internal int FieldGrow()
         {
             if (!SeasonRules.Grows(Series)) return 0;
-            int t = Math.Min(SeasonRules.GrowCap, Math.Max(0, SeasonRules.JsRound((SeasonRules.CarAvg(Base.Car) - SeasonRules.GrowFrom) * SeasonRules.GrowK)));
+            int t = Math.Min(SeasonRules.GrowCap, Math.Max(0, SeasonRules.JsRound((SeasonRules.CarAvg(Base.Car) - SeasonRules.GrowFrom) * SeasonRules.GrowK)))
+                + (FieldAns.TryGetValue(Series, out var a) ? a : 0);
             int had = FieldUp.TryGetValue(Series, out var u) ? u : 0, d = t - had;
             if (d <= 0) return 0;
             FieldUp[Series] = t;
@@ -266,6 +267,9 @@ namespace GreenFlag.Sim
             Past.Add(new PastSeason { Season = Season, Series = Series, Rank = rk, Pts = MyPoints, Sponsor = sp?.Id, Met = rv.Met });
             // silly season (step 43): the class's careers move and your field reshuffles before the offers
             SillySeason(Standings());
+            // board Q164: a winning stock season earns the field an answer point before it grows
+            int wins = SeasonResults.Count(r => !r.Dnf && r.Finish == 1), ans = FieldAns.TryGetValue(Series, out var fa) ? fa : 0;
+            if (SeasonRules.Grows(Series) && wins >= SeasonRules.AnsWins && ans < SeasonRules.AnsCap) { FieldAns[Series] = ans + 1; rv.FieldAns = 1; }
             rv.FieldUp = FieldGrow();
             var offers = new List<SponsorDeal>();
             if (rv.Met) offers.Add(new SponsorDeal { Id = sp.Id, Per = rv.RenewPer, Bonus = rv.RenewBonus, Renew = true });
