@@ -108,6 +108,11 @@ namespace GreenFlag.View
                 case "dmg": return "Damage";
                 case "field": return "Field";
                 case "drv": return "Driver";
+                case "rules": return "Track rules";
+                case "rival": return "Rival";
+                case "stance": return "Stance";
+                case "gear": return "Gear";
+                case "diff": return "Difficulty";
                 default: return kind;
             }
         }

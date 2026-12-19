@@ -142,21 +142,25 @@ namespace GreenFlag.Presentation
             Pylon.Rows(r, n, rows);
             var (trk, right, flag) = Pylon.Header(r);
             var box = new Rect(x, y, w, hh + rows.Count * rh + 6 * s);
-            Shadow(box, 3 * s, s, 0.4f, 3);
-            Fill(box, PanelC, 3 * s);
+            // board Q189 art: the scoring tower as a broadcast panel, the flag state on a slanted plate across its top, each
+            // position in its own little tile (the leader's gold)
+            Slice(box, UiArt.Panel(Theme, tall: true), s, UiArt.PanelMargin);
             Color head = flag == PylonFlag.Green ? Green : flag == PylonFlag.Caution ? Amber : flag == PylonFlag.Final ? Ink : Hex("#3b4458");
             Color hi = flag == PylonFlag.Green ? GreenInk : flag == PylonFlag.Caution || flag == PylonFlag.Final ? Hex("#121722") : Ink;
-            Fill(new Rect(x, y, w, hh), head, 3 * s);
-            Fill(new Rect(x, y + hh - 3 * s, w, 3 * s), head);
-            Text(new Rect(x + 8 * s, y, w - 16 * s, hh), trk, F.Display, 14 * s, hi);
-            Text(new Rect(x + 8 * s, y, w - 16 * s, hh), right, F.Display, 14 * s, hi, TextAnchor.MiddleRight);
+            var hr = new Rect(x - 2 * s, y - 2 * s, w + 4 * s, hh);
+            Slice(hr, UiArt.Plate(Theme, new Rgb(head.r, head.g, head.b), 30), s, UiArt.PlateMargin);
+            Text(new Rect(hr.x + 14 * s, hr.y, hr.width - 30 * s, hh), trk, F.Display, 14 * s, hi);
+            Text(new Rect(hr.x + 14 * s, hr.y, hr.width - 30 * s, hh), right, F.Display, 14 * s, hi, TextAnchor.MiddleRight);
             float ry = y + hh;
             foreach (var row in rows)
             {
-                if (row.Pos == 0) { Fill(new Rect(x, ry + rh / 2 - 2 * s, w, 4 * s), new Color(1, 1, 1, 0.08f)); ry += rh; continue; }
-                if (row.IsMe) Fill(new Rect(x, ry, w, rh), MeRow); else if (row.Pos % 2 == 0) Fill(new Rect(x, ry, w, rh), Row);
+                if (row.Pos == 0) { Fill(new Rect(x + 6 * s, ry + rh / 2 - 1 * s, w - 12 * s, 2 * s), new Color(1, 1, 1, 0.12f)); ry += rh; continue; }
+                if (row.IsMe) Fill(new Rect(x + 3 * s, ry + 1 * s, w - 6 * s, rh - 2 * s), MeRow, 2 * s);
+                else Fill(new Rect(x + 30 * s, ry + rh - 1, w - 36 * s, 1), new Color(1, 1, 1, Glossy ? 0.1f : 0.05f));
                 var ink = row.Dnf ? Muted : Ink;
-                Text(new Rect(x + 6 * s, ry, 22 * s, rh), row.Pos.ToString(), F.Display, 14 * s, ink);
+                var pt = new Rect(x + 5 * s, ry + 3 * s, 24 * s, rh - 6 * s);
+                Fill(pt, row.Pos == 1 ? Hex("#f2c94c") : Glossy ? Hex("#06102a", 0.85f) : Hex("#05070c", 0.8f), 2 * s);
+                Text(pt, row.Pos.ToString(), F.Display, 14 * s, row.Pos == 1 ? Hex("#121722") : ink, TextAnchor.MiddleCenter);
                 Fill(new Rect(x + 38 * s, ry + 5 * s, 6 * s, rh - 10 * s), Kit.C(Looks.Team(row.Team).Body), 1 * s);
                 Text(new Rect(x + 50 * s, ry, 40 * s, rh), "#" + row.Number, F.MonoMed, 12 * s, row.IsMe ? Ink : Muted);
                 Text(new Rect(x + 90 * s, ry, 96 * s, rh), row.IsMe ? "You" : row.Name, F.DisplayBold, 14 * s, ink);
@@ -194,10 +198,8 @@ namespace GreenFlag.Presentation
             if (!(d.Banner is GreenFlag.View.Banner b)) return;
             float s = scale, w = 460 * s, h = 62 * s;
             var r = new Rect((Screen.width - w) / 2, 104 * s, w, h);
-            Shadow(r, 6 * s, s, 0.5f, 4);
-            Fill(r, Kit.C(b.Bg), 6 * s);
-            Stroke(r, new Color(0, 0, 0, 0.35f), 2 * s, 6 * s);
-            Fill(new Rect(r.x + 8 * s, r.y + 2 * s, r.width - 16 * s, 1), new Color(1, 1, 1, 0.3f));
+            // board Q189 art: the flag call on a big slanted plate in the flag's colour, as a TV score bug
+            Slice(r, UiArt.Plate(Theme, b.Bg, 62), s, UiArt.PlateMargin);
             Text(r, b.Text, F.Display, 34 * s, Kit.C(b.Fg), TextAnchor.MiddleCenter);
         }
 
@@ -207,8 +209,7 @@ namespace GreenFlag.Presentation
             float s = scale, w = 560 * s, lh = 21 * s, h = d.Booth.Count * lh + 14 * s;
             var r = new Rect(16 * s, Screen.height - h - 16 * s, w, h);
             if (view.Desk != null) { var b = view.Layout.Booth; w = Mathf.Min(w, (float)b.W); r = new Rect((float)b.X, (float)b.Bottom - h, w, h); }
-            Fill(r, PanelC, 4 * s);
-            Stroke(r, LineC, 1, 4 * s);
+            Slice(r, UiArt.Panel(Theme, tall: true), s, UiArt.PanelMargin);
             float tw = Width("BOOTH", F.Display, 12 * s) + 12 * s;
             for (int i = 0; i < d.Booth.Count; i++)
             {
@@ -219,24 +220,41 @@ namespace GreenFlag.Presentation
             }
         }
 
+        /// <summary>How many other cars get a number tag in the follow camera (the nearest to it).</summary>
+        const int MaxTags = 6;
+        readonly List<(CarPose p, Vector3 sp)> tags = new List<(CarPose, Vector3)>();
+
         void CarTags(RaceDriver d)
         {
             var cam = view.Cam;
             if (cam == null) return;
             bool close = view.Rig.Resolve(d.Race.Phase) == CameraMode.Follow;
             float s = scale;
+            // board Q189 art: only the cars around you get a tag (the nearest few to the camera), each a small dark plate with
+            // the team's colour down its side, so the pack far ahead no longer turns into a stack of numbers
+            tags.Clear();
             foreach (var p in d.Poses)
             {
                 if (p.IsPace || (!close && !p.IsMe) || (p.Dnf && !p.IsMe)) continue;
                 var world = Kit.V(p.P, TrackLayout.CarH * 2.2);
                 var sp = cam.WorldToViewportPoint(world);
                 if (sp.z <= 0 || sp.x < 0 || sp.x > 1 || sp.y < 0 || sp.y > 1) continue;
-                float gx = sp.x * Screen.width, gy = (1 - sp.y) * Screen.height;
                 if (close && sp.z > 160) continue;   // far cars bunch up into unreadable stacks
+                tags.Add((p, sp));
+            }
+            tags.Sort((a, b) => a.sp.z.CompareTo(b.sp.z));
+            int shown = 0;
+            foreach (var (p, sp) in tags)
+            {
+                if (!p.IsMe && shown >= MaxTags) continue;
+                if (!p.IsMe) shown++;
+                float gx = sp.x * Screen.width, gy = (1 - sp.y) * Screen.height;
                 string text = p.IsMe ? "YOU" : NumberOf(d.Race, p.Id).ToString();
-                var tr = new Rect(gx - 40 * s, gy - 26 * s, 80 * s, 24 * s);
-                Text(new Rect(tr.x + 1.5f * s, tr.y + 1.5f * s, tr.width, tr.height), text, F.Display, (p.IsMe ? 16 : 22) * s, new Color(0, 0, 0, 0.65f), TextAnchor.MiddleCenter);
-                Text(tr, text, F.Display, (p.IsMe ? 16 : 22) * s, p.IsMe ? Amber : Ink, TextAnchor.MiddleCenter);
+                float px = (p.IsMe ? 14 : 16) * s, tw = Width(text, F.Display, px) + 16 * s, th = 20 * s;
+                var tr = new Rect(gx - tw / 2, gy - th - 6 * s, tw, th);
+                Slice(tr, UiArt.Plate(Theme, p.IsMe ? new Rgb(Amber.r, Amber.g, Amber.b) : new Rgb(0.04f, 0.07f, 0.16f), 20), s, UiArt.PlateMargin);
+                if (!p.IsMe) Fill(new Rect(tr.x + 5 * s, tr.y + 4 * s, 3 * s, th - 8 * s), Kit.C(Looks.Team(p.Team).Body), 1 * s);
+                Text(new Rect(tr.x + (p.IsMe ? 0 : 4 * s), tr.y, tr.width, th), text, F.Display, px, p.IsMe ? Hex("#1a1300") : Ink, TextAnchor.MiddleCenter);
             }
         }
 
@@ -274,9 +292,11 @@ namespace GreenFlag.Presentation
                 var k = keys[i];
                 var r = new Rect(x, y, widths[i], h);
                 bool hover = k.enabled && Hover(r);
-                Shadow(r, 4 * s, s, 0.3f, 2);
-                Fill(r, k.on ? Ink : hover ? Hex("#1b2333") : Hex("#111725", 0.95f), 4 * s);
-                Stroke(r, k.on ? Ink : hover ? Accent : ModEdge, Mathf.Max(1, 1.5f * s), 4 * s);
+                // board Q189 art: key caps from the art kit (glossy on the broadcast)
+                float f0 = Fade;
+                if (!k.enabled) Fade = f0 * 0.5f;
+                Slice(r, UiArt.Button(Theme, k.on ? UiButton.On : UiButton.Dash, null, hover && !k.on), s, UiArt.ButtonMargin);
+                Fade = f0;
                 var ink = k.on ? Bg : k.enabled ? Ink : A(Ink, 0.4f);
                 Text(new Rect(r.x, r.y + 4 * s, r.width, 20 * s), k.label, F.DisplayBold, 14 * s, ink, TextAnchor.MiddleCenter);
                 Text(new Rect(r.x, r.y + 22 * s, r.width, 14 * s), k.key, F.Mono, 10 * s, k.on ? A(Bg, 0.7f) : Muted, TextAnchor.MiddleCenter);
