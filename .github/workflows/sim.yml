@@ -143,13 +143,13 @@ jobs:
             dotnet run --project sim/GreenFlag.Harness -c Release --no-build -- classarc 2 61 6 2
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Ladder pace (board Q172, two seasons each in karts and late models before stock cars)
+      - name: Ladder pace (board Q172 + Q209: two kart seasons and three late model seasons before stock cars)
         run: |
           set -o pipefail
           {
             echo '### Ladder: careers from karts through the menus, the race each one first reaches late models and stock cars'
             echo '```'
-            dotnet run --project sim/GreenFlag.Harness -c Release --no-build -- ladder 1 32 61 smart
+            dotnet run --project sim/GreenFlag.Harness -c Release --no-build -- ladder 1 50 61 smart
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Fast weekends and skip (board Q173, one-screen race weekend, skip to the next battle and to the restart)
