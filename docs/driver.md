@@ -22,6 +22,8 @@ Between races your driver talks to the press, sponsors, owners, officials and fa
 
 ## More events, stories and a random schedule (board Q170)
 
+Ported to the browser on Dec 19 (board Q201): see [browser-port.md](browser-port.md).
+
 - **35 events** (`OffTrack.cs`, `OffTrackMore.cs`, `OffTrackStories.cs`). The 11 new one-night events: Paddock parents (karts only), Post-race tech (late models and stock), Midweek show (late models only), Teammate tension (only with a teammate), Contest winner, Morning radio, The engineer's wild idea, Breakfast with a legend, Sim racing stream, Merch design meeting and Rain delay. `EventDef.Only` limits an event to some series. Each series can draw from at least 28.
 - **Stories** (`Stories.cs`, `OffTrackStories.cs`): four three-part stories, 12 events.
   - *The factory call* (late models and stock): a car maker's scout, a day at their tech center, their offer (factory parts as a +1 car clause, or a bonus).

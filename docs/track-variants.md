@@ -87,4 +87,4 @@ shots of all six variants; they are in project files `design/track-variants/` (c
 - At the Millbrook sprint the persona decks don't beat hands-off (+1.4 vs +1.7, seeds 61); only the short track deck
   does well there. It is on the Decision Board.
 - The reversed layout puts the grandstand and pit road on the other side of the front straight (the art follows the driving line).
-- The browser slice still has its 4 stock tracks; the variants are in the Unity build only. It is on the Decision Board.
+- Ported to the browser on Dec 19 (board Q193): see [browser-port.md](browser-port.md).

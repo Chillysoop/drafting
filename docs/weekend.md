@@ -3,7 +3,7 @@
 Launch review (Dec 12): before most races a player clicks through 6 to 8 screens (sponsor, off-track event, garage tabs,
 deck builder, qualifying, Crew HQ, rivals), and a stock race has long quiet stretches where a careful player plays about 12
 cards in 8 minutes. Conner answered yes on Dec 16 to "Add a race weekend fast path (auto deck, auto qualifying, one Go
-Racing button) and a skip-to-next-battle button in quiet stock stretches". Unity/C# only; the browser slice is unchanged.
+Racing button) and a skip-to-next-battle button in quiet stock stretches". Ported to the browser on Dec 19 (board Q214, Q215): see [browser-port.md](browser-port.md).
 
 ## Fast race weekends
 
