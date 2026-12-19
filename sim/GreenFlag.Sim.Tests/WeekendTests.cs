@@ -396,6 +396,25 @@ namespace GreenFlag.Sim.Tests
         }
 
         [Fact]
+        public void Garage_skip_qualifying_is_the_same_tidy_run_as_fast_weekends()
+        {
+            // board Q215: skipping the mini-game in the garage costs no places, giving up halfway still grids by ratings
+            var m = FastCareer();
+            Assert.True(m.Press("fast.quali"));
+            var twin = m.Career.Clone();
+            Assert.True(m.Press("quali.skip"));
+            Assert.Equal(CareerScreen.QualiDone, m.Screen);
+            Assert.False(m.Career.Qual.Skip);
+            twin.TidyQuali();
+            Assert.Equal(twin.Qual.Pos, m.Career.Qual.Pos);
+            var g = FastCareer();
+            Assert.True(g.Press("fast.quali"));
+            Assert.True(g.Press("quali.start"));
+            Assert.True(g.Press("quali.giveup"));
+            Assert.True(g.Career.Qual.Skip);
+        }
+
+        [Fact]
         public void Run_qualifying_yourself_from_the_weekend()
         {
             var m = FastCareer();

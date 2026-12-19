@@ -44,6 +44,16 @@ namespace GreenFlag.Sim
             return l;
         }
 
+        /// <summary>Qualifying without playing it: a tidy, average run (the menu bot's "avg" driver, seeded from the career).
+        /// Fast weekends and the garage's "Skip qualifying" both use it (board Q173 + Q215), so skipping the mini-game is
+        /// free. Giving up halfway through a run still grids you by car ratings.</summary>
+        public QualiResult TidyQuali()
+        {
+            var run = StartQuali(null);
+            new QualiBot("avg", Seed ^ (uint)(Season * 1000 + RaceIdx) ^ 0xFA57u).Play(run);
+            return FinishQuali(run);
+        }
+
         /// <summary>The fast weekend's prep: sponsor, deck, qualifying. Returns what it did (for a toast), or null when it can't
         /// (CantFastRace says why). qualify false leaves qualifying to you. The race itself starts from NextRace() as always.</summary>
         public List<string> FastPrep(bool qualify = true)
@@ -69,9 +79,7 @@ namespace GreenFlag.Sim
             {
                 // a tidy, average run (the menu bot's "avg" driver), not the old skip's grid by car ratings: fast weekends
                 // shouldn't cost a few places a race just for not playing the qualifying mini-game
-                var run = StartQuali(null);
-                new QualiBot("avg", Seed ^ (uint)(Season * 1000 + RaceIdx) ^ 0xFA57u).Play(run);
-                FinishQuali(run);
+                TidyQuali();
                 done.Add($"Qualified P{Qual.Pos}");
             }
             return done;

@@ -305,7 +305,13 @@ namespace GreenFlag.View
                     Quali = c.StartQuali(QualiCard);
                     Screen = CareerScreen.QualiRun;
                     return true;
-                case "quali.skip": case "quali.giveup":
+                case "quali.skip":
+                    // board Q215: the same tidy, average simmed run as fast weekends, so skipping costs no places
+                    Quali = null;
+                    c.TidyQuali();
+                    Screen = CareerScreen.QualiDone;
+                    return true;
+                case "quali.giveup":
                     Quali = null;
                     c.FinishQuali(null);
                     Screen = CareerScreen.QualiDone;
@@ -322,6 +328,8 @@ namespace GreenFlag.View
                     Screen = Home;
                     return true;
                 case "deck": if (Screen != CareerScreen.DeckBuilder) deckFrom = Screen; Screen = CareerScreen.DeckBuilder; return true;
+                // board Q181: a private test day at the next track, once everything is at 10
+                case "test.day": if (!c.BookTestDay()) return false; Toast = $"Test day booked at {c.NextTrack.Name}: every card reads +{Career.TestRead} this race."; return true;
                 case "buy": if (c.BuyStat(arg)) Toast = $"{CareerRules.ShopStatOf(arg).Name} up to {c.StatLevel(arg)}."; return true;
                 case "part.buy": { var p = c.ShopPart; if (c.BuyShopPart()) Toast = $"{Parts.Get(p).Name} bought{(c.EquippedIn(Parts.Get(p).Slot) == p ? " and fitted" : ". It's in your spares")}."; return true; }
                 case "part.reroll": c.RerollShopPart(); return true;
@@ -607,6 +615,7 @@ namespace GreenFlag.View
                 int lvl = c.StatLevel(st.Id); var no = c.CantBuyStat(st.Id);
                 shop.Add(new MenuItem { Kind = MenuKind.Button, Id = "buy:" + st.Id, Label = $"{st.Group}: {st.Name} {lvl}", Value = lvl >= CareerRules.StatMax ? "Max" : "+1 · " + Money(c.StatCost(st.Id)), Enabled = no == null, Note = st.Text });
             }
+            TestDayItem(shop);
 
             var dealer = p.Section("Parts dealer", 1);
             if (c.ShopPart != null)
@@ -875,6 +884,14 @@ namespace GreenFlag.View
                 s.Row($"{r.Pos}. {(r.IsMe ? r.Name + " (you)" : r.Name)}", $"{r.Pts} pts{(r.Wins > 0 ? $" · {r.Wins} win{(r.Wins > 1 ? "s" : "")}" : "")}{(r.Pos > 1 && lead > 0 ? $" · −{lead - r.Pts}" : "")} · {r.Team}", r.IsMe ? Green : (Rgb?)null);
         }
 
+        /// <summary>Board Q181: the test day row (garage shop and race weekend). Shown locked until everything is at 10.</summary>
+        void TestDayItem(MenuSection s)
+        {
+            var c = Career; var no = c.CantTestDay;
+            s.Add(new MenuItem { Kind = MenuKind.Button, Id = "test.day", Label = $"Test day at {c.NextTrack.Name}", Value = c.TestDay ? "Booked" : Money(c.TestDayPrice), Enabled = no == null,
+                Note = (c.TestDay ? "" : no != null ? no + ". " : "") + $"A private day of laps at the next track: every card reads +{Career.TestRead} in that race. One race only." });
+        }
+
         MenuPage QualiPage()
         {
             var c = Career; var t = c.NextTrack;
@@ -886,7 +903,7 @@ namespace GreenFlag.View
                 Sub = $"A rolling start, then {pl.Laps} timed laps ({pl.Checks.Count} corners). At every corner a needle sweeps the brake bar: let go of Space (A on a controller, or the BRAKE button) when it is in the green zone, gold is Perfect. Hold it down early for slow-mo while your Focus lasts. Clean corners in a row build a chain up to ×4. Your time sets where you start.",
             };
             p.Actions.Add(new MenuItem { Kind = MenuKind.Button, Id = "quali.start", Label = "Start the run", Primary = true, Note = QualiCard != null ? CardBook.Get(QualiCard).Name + " starts the race in your discard pile" : null });
-            p.Actions.Add(new MenuItem { Kind = MenuKind.Button, Id = "quali.skip", Label = "Skip: sim an average lap", Note = "The same odds as a grid by car ratings" });
+            p.Actions.Add(new MenuItem { Kind = MenuKind.Button, Id = "quali.skip", Label = "Skip: the crew sims a tidy run", Note = "An average, clean lap: the same as fast weekends" });
             p.Actions.Add(new MenuItem { Kind = MenuKind.Button, Id = "quali.back", Label = "Back to the garage" });
             p.Default = "quali.start";
             var car = p.Section("Your car", 0, "Power, Aero, Handling and Racecraft set your base lap, like the AI's. Driver coaching (Racecraft and Consistency) makes every car quicker here.");

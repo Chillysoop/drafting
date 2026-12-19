@@ -225,6 +225,7 @@ namespace GreenFlag.Sim
             l.Grit = Driver.Score(DAttr.Grit);
             l.Wits = Driver.Score(DAttr.Wits);
             l.DriverMom = Driver.NextMom;
+            l.TestRead = TestDay ? TestRead : 0;
             return l;
         }
 
@@ -373,6 +374,7 @@ namespace GreenFlag.Sim
             DriverAfterRace(race, res);
             CrewAfterRace(race, res);
             Money += res.Total;
+            TestDay = false;   // board Q181: a test day is for one race
             Results.Add(res);
             ApplyStakes(res);
             Reward = new RewardOffer { Res = res, Cards = RollCards(res.Tier), Parts = CareerRules.PartPick(res.Tier) ? RollParts(2) : null };

@@ -65,7 +65,7 @@ namespace GreenFlag.Sim.Tests
         public void TheKartCalendarVisitsEveryKartCircuit()
         {
             var cal = CareerRules.Calendar(Series.Kart);
-            Assert.Equal(6, cal.Count);
+            Assert.Equal(8, cal.Count);   // board Q209 (was 6)
             Assert.Equal("pinek", cal[0]);
             Assert.Equal("lake", cal[cal.Count - 1]);
             Assert.Equal(KartIds.OrderBy(x => x), cal.Distinct().OrderBy(x => x));
@@ -218,7 +218,7 @@ namespace GreenFlag.Sim.Tests
         public void AKartSeasonRunsAllFourCircuitsThroughTheMenus()
         {
             var m = new CareerMenu { PickPersona = "linepainter", NewSeed = 7 };
-            m = MenuBot.Run(m, 6, QuickRace);
+            m = MenuBot.Run(m, CareerRules.Calendar(Series.Kart).Count, QuickRace);
             var k = m.Career;
             var s1 = k.Results.Where(r => r.Season == 1).ToList();
             Assert.Equal(CareerRules.Calendar(Series.Kart), s1.Select(r => r.TrackId));

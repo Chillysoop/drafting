@@ -5,12 +5,14 @@ kart points get a late model offer and those players finish P15 to P20 every sea
 
 ## The rule
 
-- From the **second kart season** on (`RideAfter = 2`, the slice's `RIDE.after`), a kart career whose season-end offers
+- From the **second kart season** on (`RideAfter(Kart)` = `MinSeasons(Kart)` = 2, the slice's `RIDE.after`), a kart career whose season-end offers
   hold no step-up offer gets one anyway: a **ride offer** from the smallest late model team (rated closest to 3,
   Backstretch Garage).
 - Same salary as that team's usual step-up offer, **no signing bonus**. It can be negotiated like any offer.
 - It comes back every season end until you take it. A career that earns a regular late model offer gets no extra ride.
-- Late models have no fallback to stock cars (see board question in the PR).
+- **Board Q186 (Dec 19): late models have the same fallback.** Once the late model step-up offers are open (three late
+  model seasons since Q209) and a season end holds none, the smallest stock car team (rated closest to 3, Dusty Road
+  Racing) offers a ride, same rules. `RideTo(s)` is now `Next(s)`, `RideAfter(s)` is `MinSeasons(s)`.
 - Signing it is an ordinary promotion: kart cards turn into late model cards, the persona grows up, car and crew are the
   new team's.
 
@@ -32,3 +34,6 @@ Browser `career-sim.js`, 44 races, 4 careers per run, seed 61, Normal:
 | human:mix | promoted after season 1 | unchanged (never sees a ride offer) |
 
 Checks: `prototype/harness/ride-smoke.js` (CI "Kart ride offer check"), C# `RideOfferTests` (3 tests).
+
+With Q186, every spam and hands-off bot career reaches stock cars at race 47 (Unity `ladder 4 70 61 spam,none`, 16 each),
+where hands-off careers used to stay in late models at P17-P20 every season. They race stock cars at P13-P16 on average.

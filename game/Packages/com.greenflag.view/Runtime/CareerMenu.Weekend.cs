@@ -80,6 +80,7 @@ namespace GreenFlag.View
             if (c.Series == Series.Late && !c.Results.Any(r => Tracks.ById(r.TrackId).Late))
                 nx.Text("New in late models: pit stops and tire strategy. Your crew chief plans a stop in the fuel window (press PIT on the plan lap, or leave it to the crew chief).", Amber);
 
+            if (c.AllMaxed) TestDayItem(nx);
             var go = p.Section("Go racing does this", 0, "Fast weekends are on. Everything here is one press away if you want to do it yourself; the garage can turn fast weekends off.");
             foreach (var line in c.WeekendPlan()) go.Text("• " + line);
             if (why != null) go.Text(why + ".", Red);
