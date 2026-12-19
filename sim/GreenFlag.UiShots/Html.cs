@@ -39,7 +39,7 @@ namespace GreenFlag.UiShots
             sb.Clear();
             sb.Append("<!doctype html><meta charset=utf-8><title>").Append(Esc(title)).Append("</title><style>");
             foreach (var f in fonts)
-                sb.Append("@font-face{font-family:'").Append(Path.GetFileNameWithoutExtension(f)).Append("';src:url('file://").Append(f).Append("')}");
+                sb.Append("@font-face{font-family:'").Append(Path.GetFileNameWithoutExtension(f)).Append("';src:url(data:font/ttf;base64,").Append(Convert.ToBase64String(File.ReadAllBytes(f))).Append(")}");
             sb.Append("html,body{margin:0;padding:0}body{width:").Append(W).Append("px;height:").Append(H).Append("px;position:relative;overflow:hidden;background:#000}");
             sb.Append("div{display:flex;flex-direction:column;position:relative;box-sizing:border-box;flex-shrink:1;min-width:0;min-height:0;border-style:solid;border-width:0;font-kerning:normal}");
             sb.Append("div.l{white-space:normal;overflow-wrap:normal}img.m{position:absolute;pointer-events:none;image-rendering:pixelated}");

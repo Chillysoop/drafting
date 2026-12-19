@@ -231,7 +231,7 @@ namespace GreenFlag.View
             string key = $"plate/{th}/{(fill is Rgb f ? K(f) : "-")}/{h}";
             return Cached(key, () =>
             {
-                int m = PlateMargin, lean = Math.Max(3, h / 3), w = 40;
+                int m = PlateMargin, lean = Math.Max(3, h / 3), w = Math.Max(40, 2 * (lean + 3) + 8);
                 var cv = new Canvas((w + 2 * m) * D, (h + 2 * m) * D, D);
                 double x0 = m, y0 = m, x1 = m + w, y1 = m + h;
                 bool tv = th == UiTheme.Broadcast;
