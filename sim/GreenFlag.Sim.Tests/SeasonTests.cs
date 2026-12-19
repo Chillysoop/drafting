@@ -224,9 +224,9 @@ namespace GreenFlag.Sim.Tests
         [Fact]
         public void The_season_wraps_into_offers_and_a_new_season()
         {
-            var m = MenuBot.Run(new CareerMenu { PickPersona = "brawler", NewSeed = 7 }, 6, Quick);
+            var m = MenuBot.Run(new CareerMenu { PickPersona = "brawler", NewSeed = 7 }, CareerRules.Calendar(Series.Kart).Count, Quick);
             var c = m.Career;
-            // the bot signed a contract and is in season 2's garage (karts are 6 races)
+            // the bot signed a contract and is in season 2's garage (karts are 8 races since board Q209)
             Assert.Equal(2, c.Season);
             Assert.Equal(0, c.RaceIdx);
             Assert.Single(c.Past);
@@ -253,7 +253,7 @@ namespace GreenFlag.Sim.Tests
             Assert.All(champ.Where(o => o.Kind == OfferKind.Promote), o => Assert.Equal(Series.Late, o.Series));
             Assert.Equal(6, champ[1].Rating);                     // rating 3 + 3 for a top-3 season
             Assert.Equal(518 / 50 * 50 + 0, SeasonRules.Offer(OfferKind.Stay, Series.Kart, Teams.PlayerTeam, 4).Per); // 150 x 3 x 1.15 = 517.5 -> 500
-            var p12 = SeasonRules.Offers(Series.Late, Teams.PlayerTeam, 12, 2);
+            var p12 = SeasonRules.Offers(Series.Late, Teams.PlayerTeam, 12, SeasonRules.MinSeasons(Series.Late));
             Assert.Equal(new[] { OfferKind.Stay, OfferKind.Promote }, p12.Select(o => o.Kind));
             Assert.Equal(Series.Stock, p12[1].Series);
             Assert.Single(SeasonRules.Offers(Series.Stock, Teams.PlayerTeam, 15));
@@ -516,14 +516,14 @@ namespace GreenFlag.Sim.Tests
         public void A_kart_career_climbs_to_late_models_through_the_menus()
         {
             // board Q172: two kart seasons (the second on the even-season calendar), then late models
-            var m = MenuBot.Run(new CareerMenu { PickPersona = "brawler", NewSeed = 1 }, 13, null, new MenuBot { QualiSkill = "great" });   // the mouse bot, as the harness
+            var m = MenuBot.Run(new CareerMenu { PickPersona = "brawler", NewSeed = 1 }, 17, null, new MenuBot { QualiSkill = "great" });   // the mouse bot, as the harness
             var c = m.Career;
             Assert.Equal(3, c.Season);
             Assert.Equal(new[] { Series.Kart, Series.Late }, c.Ladder);
             Assert.Equal(Series.Late, c.Series);
-            Assert.Equal(13, c.Results.Count);
+            Assert.Equal(17, c.Results.Count);   // 2 x 8 kart races (board Q209), then the first late model race
             Assert.Equal(CareerRules.KartCalendars[1], c.Results.Where(r => r.Season == 2).Select(r => r.TrackId));
-            Assert.Equal("cedar", c.Results[12].TrackId);
+            Assert.Equal("cedar", c.Results[16].TrackId);
             Assert.True(c.Contract.Per > 0);
         }
 

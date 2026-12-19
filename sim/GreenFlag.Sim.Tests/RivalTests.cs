@@ -73,9 +73,13 @@ namespace GreenFlag.Sim.Tests
         /// <summary>Board Q172: a rung takes two seasons. Ends one season with this order, stays, and ends the next the same way.</summary>
         static void EndRung(Career c, params int[] first)
         {
-            EndSeason(c, first);
-            Assert.DoesNotContain(c.Offers, o => o.Kind == OfferKind.Promote);
-            Assert.True(c.SignContract(c.Offers.FindIndex(o => o.Kind == OfferKind.Stay)));
+            // board Q172 + Q209: every season of the rung before the step-up offers open
+            for (int i = 1; i < SeasonRules.MinSeasons(c.Series); i++)
+            {
+                EndSeason(c, first);
+                Assert.DoesNotContain(c.Offers, o => o.Kind == OfferKind.Promote);
+                Assert.True(c.SignContract(c.Offers.FindIndex(o => o.Kind == OfferKind.Stay)));
+            }
             EndSeason(c, first);
         }
 

@@ -83,7 +83,7 @@ namespace GreenFlag.Sim.Tests
             var k = Career.New("packrat");
             Assert.Equal(Series.Kart, k.Series);
             Assert.Equal("pinek", k.NextTrack.Id);
-            Assert.Equal(6, k.SeasonLength);
+            Assert.Equal(8, k.SeasonLength);   // board Q209 (was 6)
         }
 
         [Fact]
@@ -301,7 +301,7 @@ namespace GreenFlag.Sim.Tests
         public void The_kart_menu_loop_wraps_into_season_two()
         {
             var m = new CareerMenu { PickPersona = "brawler", NewSeed = 2 };
-            MenuBot.Run(m, 7, RunRace);
+            MenuBot.Run(m, CareerRules.Calendar(Series.Kart).Count + 1, RunRace);
             Assert.Equal(2, m.Career.Season);
             Assert.Equal(1, m.Career.RaceIdx);
             Assert.All(m.Career.Collection, id => Assert.True(CardBook.Get(id).Kart));

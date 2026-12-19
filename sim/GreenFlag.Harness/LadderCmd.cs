@@ -21,16 +21,17 @@ namespace GreenFlag.Harness
 
         public static int Run(int n, int maxRaces, uint seed0, string styles, int seasons, int stayUp = -1)
         {
-            int was = SeasonRules.LadderSeasons, stayWas = SeasonRules.StayUp;
+            int was = SeasonRules.LadderSeasons, stayWas = SeasonRules.StayUp, lateWas = SeasonRules.LateExtra;
+            var lx = Environment.GetEnvironmentVariable("GF_LATEX"); if (lx != null) SeasonRules.LateExtra = int.Parse(lx);
             if (stayUp >= 0) SeasonRules.StayUp = stayUp;
             var sr = Environment.GetEnvironmentVariable("GF_STAYREAD"); if (sr != null) { var v = sr.Split(','); SeasonRules.StayReadKart = double.Parse(v[0], System.Globalization.CultureInfo.InvariantCulture); SeasonRules.StayReadLate = double.Parse(v[v.Length - 1], System.Globalization.CultureInfo.InvariantCulture); }
             var sc = Environment.GetEnvironmentVariable("GF_STAYCAR"); if (sc != null) SeasonRules.StayCar = int.Parse(sc);
-            if (seasons > 0) SeasonRules.LadderSeasons = seasons;
-            bool own = SeasonRules.LadderSeasons == was && SeasonRules.StayUp == stayWas;
+            if (seasons > 0) { SeasonRules.LadderSeasons = seasons; if (lx == null) SeasonRules.LateExtra = 0; }
+            bool own = SeasonRules.LadderSeasons == was && SeasonRules.StayUp == stayWas && SeasonRules.LateExtra == lateWas;
             bool ok = true;
             try
             {
-                Console.WriteLine($"Ladder: careers from karts through the menus, {n} per kart persona (seeds {seed0}+), up to {maxRaces} races, {SeasonRules.LadderSeasons} season(s) a rung before step-up offers, lower-rung field +{SeasonRules.StayUp} a winter");
+                Console.WriteLine($"Ladder: careers from karts through the menus, {n} per kart persona (seeds {seed0}+), up to {maxRaces} races, {SeasonRules.MinSeasons(Series.Kart)} kart and {SeasonRules.MinSeasons(Series.Late)} late model season(s) before step-up offers, lower-rung field +{SeasonRules.StayUp} a winter");
                 Console.WriteLine("style  careers  reach late  race (avg)  reach stock  race (avg, min-max)  hours to stock (avg)  kart seasons  late seasons");
                 foreach (var style in styles.Split(','))
                 {
@@ -66,13 +67,13 @@ namespace GreenFlag.Harness
                     Console.WriteLine($"{style,-6} {careers,7}  {lateAt.Count,10}  {(lateAt.Count > 0 ? lateAt.Average() : 0),10:F1}  {stockAt.Count,11}  {(stockAt.Count > 0 ? $"{stockAt.Average():F1} ({stockAt.Min()}-{stockAt.Max()})" : "-"),19}  {(hrs.Count > 0 ? hrs.Average() : 0),20:F1}  {ks.Average(),12:F1}  {ls.Average(),12:F1}");
                     if (own && style == "smart")
                     {
-                        bool two = ks.All(k => k >= SeasonRules.MinSeasons(Series.Kart)) && (stockAt.Count == careers);
-                        Console.WriteLine($"{(two ? "PASS" : "FAIL")}  smart: every career races {SeasonRules.MinSeasons(Series.Kart)}+ kart seasons and reaches stock cars within {maxRaces} races");
+                        bool two = ks.All(k => k >= SeasonRules.MinSeasons(Series.Kart)) && ls.All(k => k >= SeasonRules.MinSeasons(Series.Late)) && (stockAt.Count == careers);
+                        Console.WriteLine($"{(two ? "PASS" : "FAIL")}  smart: every career races {SeasonRules.MinSeasons(Series.Kart)}+ kart and {SeasonRules.MinSeasons(Series.Late)}+ late model seasons and reaches stock cars within {maxRaces} races");
                         ok &= two;
                     }
                 }
             }
-            finally { SeasonRules.LadderSeasons = was; SeasonRules.StayUp = stayWas; }
+            finally { SeasonRules.LadderSeasons = was; SeasonRules.StayUp = stayWas; SeasonRules.LateExtra = lateWas; }
             return ok ? 0 : 1;
         }
     }

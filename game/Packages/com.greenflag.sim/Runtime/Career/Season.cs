@@ -267,8 +267,12 @@ namespace GreenFlag.Sim
         /// <summary>Board Q172: seasons you race in a series before its step-up offers open (karts 2, late models 2). A careful
         /// player used to reach stock cars by race 15, about 3 hours in, against the 10-15 hour goal (launch review, Dec 12).
         /// Better-team offers inside the series still come after a top-10 season, so the second season is a step up too.</summary>
-        public static int MinSeasons(Series s) => s == Series.Stock ? 0 : LadderSeasons;
+        /// <remarks>Board Q209: late models take one more season (three), so a careful player reaches stock cars after about
+        /// 10 hours instead of 6 (with the longer kart and late model seasons in CareerRules.Calendar).</remarks>
+        public static int MinSeasons(Series s) => s == Series.Stock ? 0 : s == Series.Late ? LadderSeasons + LateExtra : LadderSeasons;
         public static int LadderSeasons = 2;
+        /// <summary>Board Q209: extra late model seasons on top of LadderSeasons.</summary>
+        public static int LateExtra = 1;
         /// <summary>Board Q172: after each season in karts or late models the drivers who stay in the series find this many car
         /// points (Power, Handling, Aero) over the winter. Without it a careful player won 80%+ of a second kart or late model
         /// season on a better team, and carried that into stock cars.</summary>

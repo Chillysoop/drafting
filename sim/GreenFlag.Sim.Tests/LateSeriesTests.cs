@@ -15,11 +15,11 @@ namespace GreenFlag.Sim.Tests
         public void TheLateCalendarIsMostlyShortOvalsPlusAFigure8AndARoadCourse()
         {
             var cal = CareerRules.Calendar(Series.Late).Select(Tracks.ById).ToList();
-            Assert.Equal(8, cal.Count);
+            Assert.Equal(10, cal.Count);   // board Q209 (was 8): every track twice
             Assert.All(cal, t => Assert.True(t.Late));
             Assert.Equal(6, cal.Count(t => !t.IsPath));
-            Assert.Single(cal, t => t.Fig8);
-            Assert.Single(cal, t => t.IsPath && !t.Fig8);
+            Assert.Equal(2, cal.Count(t => t.Fig8));
+            Assert.Equal(2, cal.Count(t => t.IsPath && !t.Fig8));
             Assert.Equal("cedar", cal[0].Id);
             Assert.Equal("gran", cal[cal.Count - 1].Id);
             Assert.Equal(Tracks.All.Where(t => t.Late).Select(t => t.Id).OrderBy(x => x), cal.Select(t => t.Id).Distinct().OrderBy(x => x));
@@ -149,7 +149,7 @@ namespace GreenFlag.Sim.Tests
         [Fact]
         public void ALateSeasonRunsTheWholeCalendarThroughTheMenus()
         {
-            var m = MenuBot.Run(new CareerMenu { PickPersona = "gambler", PickSeries = Series.Late, NewSeed = 9 }, 8, QuickRace);
+            var m = MenuBot.Run(new CareerMenu { PickPersona = "gambler", PickSeries = Series.Late, NewSeed = 9 }, CareerRules.Calendar(Series.Late).Count, QuickRace);
             var k = m.Career;
             Assert.Equal(CareerRules.Calendar(Series.Late), k.Results.Where(r => r.Season == 1).Select(r => r.TrackId));
             Assert.Single(k.Past);
