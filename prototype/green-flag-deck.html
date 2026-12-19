@@ -7567,7 +7567,7 @@ function poNote(root,txt){if(!txt||!root)return;const h=[...root.querySelectorAl
 // season end: the title purse
 {const _sw=seasonWrap;seasonWrap=function(rk){const p=poNow();let add=0,st=null;
  if(p){st=poOf(p,me().id);add=r100((st==='champ'?PO.purse.champ:st==='final'?PO.purse.final:st==='chase'?PO.purse.chase:0)*(ECON.stock||0.4));G.money+=add;}
- const out=_sw.apply(this,arguments);if(p&&out){out.po=st;out.purse=add;if(add)G.notice=`${G.notice} Title purse: ${money(add)} (${PO_N[st]}).`;else if(st)G.notice=`${G.notice} Out of the Chase.`;}
+ const out=_sw.apply(this,arguments);if(G)G.poPurse=add;if(p&&out){out.po=st;out.purse=add;if(add)G.notice=`${G.notice} Title purse: ${money(add)} (${PO_N[st]}).`;else if(st)G.notice=`${G.notice} Out of the Chase.`;}
  if(G)G.po=null;return out;};}
 // the race HUD's title box in the finale: where the Championship 4 run right now
 function renderTitleBox(){let el=$('#titlebox');const p=race&&!PRACT&&G&&poNow(),on=p&&p.final&&p.champ<0&&G.results.length===seasonLen()-1;
@@ -7579,4 +7579,73 @@ function renderTitleBox(){let el=$('#titlebox');const p=race&&!PRACT&&G&&poNow()
 {const _sv=showScreen;showScreen=function(n){const out=_sv.apply(this,arguments);if(n!=='race'){const el=$('#titlebox');if(el)el.hidden=true;}return out;};}
 Object.assign(window.__gfd,{standings,scoreRace,standingsTable});
 window.__gfdPO={PO,hasPO,poNow,poOrder,poOf,scorePlayoff,playoffLine,renderTitleBox};
+</script>
+<script id="fast-js">
+/* ===== Board Q214: the Unity/C# fast race weekend and skip to the next battle, ported (docs/weekend.md, Race.Skip.cs,
+   Career.FastPrep). Board Q215: the garage's "Skip qualifying" runs a tidy average lap (the QualiBot "avg" driver)
+   instead of gridding you by car ratings. */
+// ---- skip to the next battle (stock cars and late models; karts never skip)
+const SKIP={gap:1.0,finalLaps:1,maxSec:90,speed:16};
+const skipOn=()=>!!(race&&race.track&&!race.track.kart&&!PRACT);
+function skipCommon(){const r=race,m=meCar();
+ if(!skipOn())return 'No skipping in karts';if(r.phase==='finished')return 'The race is over';if(m.dnf)return 'You\'re out of the race';
+ if(m.pit||r.pg2)return 'Pit stop';if(lapOf(r.order[0])>r.track.laps-SKIP.finalLaps)return 'White flag';
+ if(r.radio&&r.radio.kind==='mech')return 'A risky crew call is on the radio';if(r.hazard)return 'Wreck ahead';if(r.attempt)return 'A card is in play';return null;}
+function skipBattle(){const m=meCar();let best=null,bg=0;
+ for(const c of [aheadOf(m),behindOf(m)]){if(!c||c.dnf||c.pit)continue;const g=gapSec(c,m);if(Math.abs(g)<=SKIP.gap&&(!best||Math.abs(g)<Math.abs(bg))){best=c;bg=g;}}
+ return best?(bg>0?`Battle: #${best.num!=null?best.num:(G.cars[best.id]||{}).num} is ${bg.toFixed(1)} s ahead`:`Battle: #${best.num!=null?best.num:(G.cars[best.id]||{}).num} is ${(-bg).toFixed(1)} s behind`):null;}
+function skipBlock(){if(!race)return 'No race';const w=skipCommon();if(w)return w;const p=race.phase;if(p==='caution')return null;if(p==='restart')return 'Restart';if(p!=='green')return 'Not on green yet';return skipBattle();}
+function skipStart(){const r=race;if(!r||r.skip)return null;const w=skipBlock();if(w)return w;
+ r.skip={at:r.t,caution:r.phase==='caution',cautions:r.cautions};r.skipN=(r.skipN||0)+1;r.sel=null;return null;}
+function skipEnd(why){const r=race;if(!r||!r.skip)return;r.skipSecs=(r.skipSecs||0)+(r.t-r.skip.at);r.skip=null;
+ if(why&&!window.__gfdHeadless&&typeof toast==='function')toast('Back to racing',why);renderSkipKey();}
+function skipStep(){const r=race;if(!r||!r.skip)return null;const S=r.skip,m=meCar();
+ if(!S.caution&&r.phase==='green'&&!m.pit&&!r.pitReq){const pl=myPlan();if(pl&&lapOf(m)>=pl.lap)pitButton();}
+ let why=skipCommon();
+ if(!why){if(S.caution){if(r.cautions!==S.cautions)why='Another caution';else if(r.phase!=='caution')why='Restart: back to green';}
+  else if(r.cautions!==S.cautions||r.phase!=='green')why='Caution';else if(r.t-S.at>=SKIP.maxSec)why=`${SKIP.maxSec} s skipped`;else why=skipBattle();}
+ if(!why&&r.sel)why='You took over';
+ if(why)skipEnd(why);return why;}
+function skipToggle(){if(!race)return;if(race.skip){skipEnd(null);return;}const w=skipStart();if(w&&!window.__gfdHeadless)toast('Can\'t skip',w);renderSkipKey();}
+// the sim runs exactly as it would; the clock runs at 16x (the speed buttons only stack when faster), no slow-mo, no beat pauses
+{const _u=update;update=function(dt){const out=_u.apply(this,arguments);if(race&&race.skip){if(race.paused&&race._beatPaused){race.paused=false;race._beatPaused=false;}skipStep();}return out;};}
+{const _cw=cautionWarp;cautionWarp=function(){const w=_cw.apply(this,arguments);return race&&race.skip?Math.max(w,SKIP.speed/Math.max(1,race.speed||1)):w;};}
+{const _sf=slowFactor;slowFactor=function(raw){return race&&race.skip?1:_sf.apply(this,arguments);};}
+{const _pc=playCard;playCard=function(){if(race&&race.skip)skipEnd('You took over');return _pc.apply(this,arguments);};}
+function renderSkipKey(){let b=$('#skipkey');const pm=$('#pitmod');if(!race||!skipOn()||screen!=='race'||!pm){if(b)b.hidden=true;return;}
+ if(!b){$('#race').insertAdjacentHTML('beforeend','<button id="skipkey" class="btn small" style="position:absolute;z-index:6;pointer-events:auto;font-family:var(--display);text-transform:uppercase;letter-spacing:.04em" hidden></button>');b=$('#skipkey');b.onclick=e=>{e.stopPropagation();skipToggle();};}
+ const on=!!race.skip,can=!on&&!skipBlock();b.hidden=!(on||can);if(b.hidden)return;
+ b.textContent=on?'Back to racing · K':race.phase==='caution'?'Skip to the restart · K':'Skip to next battle · K';b.classList.toggle('primary',on);
+ const R=pm.getBoundingClientRect(),P=$('#race').getBoundingClientRect();b.style.right=Math.max(8,P.right-R.right)+'px';b.style.bottom=Math.max(8,P.bottom-R.top+6)+'px';}
+{let skT=0;const _rd=render;render=function(){const out=_rd.apply(this,arguments);if(!window.__gfdHeadless&&race){const t=performance.now();if(t-skT>250){skT=t;try{renderSkipKey();}catch(e){}}}return out;};}
+addEventListener('keydown',e=>{if(screen!=='race'||!race||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;if((e.key||'').toLowerCase()!=='k')return;const t=e.target;if(t&&/INPUT|TEXTAREA|SELECT/.test(t.tagName))return;e.preventDefault();skipToggle();});
+{const _sv=showScreen;showScreen=function(n){const out=_sv.apply(this,arguments);if(n!=='race'){const b=$('#skipkey');if(b)b.hidden=true;}return out;};}
+
+// ---- Q215: "Skip qualifying" runs a tidy average lap
+{const _sq=showQuali;showQuali=function(){const out=_sq.apply(this,arguments);const b=$('#q-skip');
+ if(b&&QBOT.avg){b.textContent='Skip: sim a tidy lap';b.title='The crew sims a tidy, average run (the same driver as fast weekends)';
+  b.onclick=()=>{qualiAuto('avg',null);saveSeason();if(QS)QS.phase='done';renderQuali();};}return out;};}
+
+// ---- fast race weekends: per career, off by default (title: More options; garage: the Fast weekends button)
+function fastPrep(){const t=TRACKS[arcTi(G.raceIdx)];
+ if(!G.sponsor&&G.sponsorOffers&&G.sponsorOffers.length){const o=[...G.sponsorOffers].sort((a,b)=>(b.renew?1:0)-(a.renew?1:0)||b.per-a.per)[0];
+  G.sponsor={id:o.id,per:o.per,bonus:o.bonus,since:G.season||1,renew:!!o.renew};G.sponsorOffers=null;G.nextObjectives=rollRaceObjectives();}
+ G.deck=G.fastOwnDeck&&G.deck&&G.deck.length?fixDeck(t,G.deck):autoDeck(t);G.deckFor=G.raceIdx;
+ qualiAuto('avg',null);return t;}
+function fastGo(){if(!G||!evClear())return;if(!G.sponsor&&!(G.sponsorOffers&&G.sponsorOffers.length))return;G.notice=null;fastPrep();saveSeason();qualiRace();}
+{const _nc=newCareer;newCareer=function(){const out=_nc.apply(this,arguments);if(G){G.fast=!!titleSel.fast;G.fastOwnDeck=false;}return out;};}
+{const _sg=showGarage;showGarage=function(){const out=_sg.apply(this,arguments);try{fastGarage();}catch(e){}return out;};}
+function fastGarage(){const go=$('#g-go');if(!go||!G)return;const row=go.parentElement;
+ if(!$('#g-fast')){row.insertAdjacentHTML('beforeend',`<button class="btn small" id="g-fast" title="Fast race weekends: one Go racing signs the best sponsor, has the crew build the deck, sims a tidy qualifying lap and starts the race">Fast weekends: ${G.fast?'on':'off'}</button>${G.fast?`<label class="muted" style="font-size:13px"><input type="checkbox" id="g-fastown" ${G.fastOwnDeck?'checked':''}> Keep my deck</label>`:''}`);
+  $('#g-fast').onclick=()=>{G.fast=!G.fast;saveSeason();showGarage();};const ow=$('#g-fastown');if(ow)ow.onchange=()=>{G.fastOwnDeck=ow.checked;saveSeason();};}
+ if(!G.fast)return;const ok=evClear()&&(G.sponsor||(G.sponsorOffers&&G.sponsorOffers.length));go.disabled=!ok;go.textContent='Go racing';
+ go.title=ok?'Signs the best sponsor offer if you have none, has the crew build the deck, sims a tidy qualifying lap and starts the race':'Tonight\'s off-track event comes first';
+ go.onclick=()=>{if(!go.disabled)fastGo();};
+ if(!$('#g-fastnote'))row.insertAdjacentHTML('afterend',`<p class="muted" id="g-fastnote" style="font-size:13px;margin:4px 0 0">Fast weekend: Go racing ${G.sponsor?'':'signs the best sponsor offer, '}has the crew build the deck${G.fastOwnDeck?' (keeping yours, fixed to the rules)':''}, sims a tidy qualifying lap and starts the race. Build race deck and qualifying are still one press away.</p>`);}
+{const _rt=renderTitle;renderTitle=function(){const out=_rt.apply(this,arguments);try{const det=$('#t-more'),inner=det&&det.lastElementChild;
+ if(inner&&!$('#t-fast')){inner.insertAdjacentHTML('beforeend',`<div class="panel grid" id="t-fast" style="gap:6px"><h3 style="margin:0">Race weekends</h3><div class="row" style="gap:6px"><button class="chip${titleSel.fast?'':' on'}" data-fast="0">Full: garage, deck, qualifying</button><button class="chip${titleSel.fast?' on':''}" data-fast="1">Fast: one Go racing</button></div><p class="muted" style="font-size:13px;margin:0">Fast weekends sign the best sponsor, have the crew build the deck, sim a tidy qualifying lap and start the race. Off-track events still come first. You can switch in the garage any time.</p></div>`);
+  inner.querySelectorAll('[data-fast]').forEach(b=>b.onclick=()=>{titleSel.fast=b.dataset.fast==='1';renderTitle();});}}catch(e){}return out;};}
+renderTitle();
+Object.assign(window.__gfd,{skipStart,skipEnd,skipStep,skipBlock,skipToggle,fastPrep,fastGo});
+window.__gfdFast={SKIP,skipOn,skipBlock,skipStart,skipStep,skipEnd,skipToggle,renderSkipKey,fastPrep,fastGo,fastGarage};
 </script>

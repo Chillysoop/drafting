@@ -7,7 +7,7 @@ Board Q169 asked to grow the pool to about 70 stock and 25 kart cards, with 10 o
 | Stock car and late model cards | 25 (22 you can own, 3 dealt by the race) | 72 (69 you can own) | 2 → 11 |
 | Kart cards | 13 | 26 | 0 → 3 |
 
-The browser slice keeps its 38 cards. Nothing about a persona's starting deck changed, so the parity check against the slice is untouched; the new cards come to you from reward picks like any other card (`Career.RewardOffer` draws from every card in `CardBook`).
+The browser slice kept its 38 cards until Dec 19, when board Q197 ported the pool ([browser-port.md](browser-port.md)). Nothing about a persona's starting deck changed, so the parity check against the slice is untouched; the new cards come to you from reward picks like any other card (`Career.RewardOffer` draws from every card in `CardBook`).
 
 ## Files
 

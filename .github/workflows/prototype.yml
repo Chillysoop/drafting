@@ -47,3 +47,5 @@ jobs:
         run: node prototype/harness/ride-smoke.js "$PWD/prototype/green-flag-deck.html"
       - name: Season balance check
         run: node prototype/harness/season-bal-smoke.js "$PWD/prototype/green-flag-deck.html"
+      - name: Unity features ported to the browser (board Q193, Q197, Q201, Q205, Q214, Q215)
+        run: node prototype/harness/port-smoke.js "$PWD/prototype/green-flag-deck.html"

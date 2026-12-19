@@ -1,6 +1,6 @@
 # Stock car playoff (board Q171)
 
-The launch review (Dec 12) found that after promotion every premier season was the same 10 races with no climax. Board Q171 (answered yes) asked for playoffs or a title-decider finale. This is both: a short Chase that ends in a winner-take-all finale. Stock cars only; karts and late models keep their points title. Unity/C# only; the browser prototype keeps its points title.
+The launch review (Dec 12) found that after promotion every premier season was the same 10 races with no climax. Board Q171 (answered yes) asked for playoffs or a title-decider finale. This is both: a short Chase that ends in a winner-take-all finale. Stock cars only; karts and late models keep their points title. Ported to the browser on Dec 19 (board Q205): see [browser-port.md](browser-port.md).
 
 ## Format (10-race season)
 

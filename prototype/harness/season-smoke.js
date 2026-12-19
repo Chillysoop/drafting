@@ -55,7 +55,7 @@ const html=process.argv[2],shots=process.argv[3]||null;
   }
   if(i===3){await p.evaluate(()=>{const e=document.getElementById('garage');e.scrollTop=e.scrollHeight;});await shot('garage-calendar');}
  }
- const end=await p.evaluate(()=>{const G=window.__gfd.G,s=window.__gfd.readSave();return {txt:document.getElementById('reward').innerText.slice(0,400),review:(document.getElementById('e-spons')||{}).innerText||'',save:!!s&&s.G.season===2,n:G.results.length,season:G.season,past:G.past,offers:G.sponsorOffers,money:G.money};});
+ const end=await p.evaluate(()=>{const G=window.__gfd.G,s=window.__gfd.readSave();return {txt:document.getElementById('reward').innerText.slice(0,400),review:(document.getElementById('e-spons')||{}).innerText||'',save:!!s&&s.G.season===2,n:G.results.length,season:G.season,past:G.past,offers:G.sponsorOffers,money:G.money-(G.poPurse||0)};}); // board Q205: the playoff's title purse is paid on top
  await shot('season-end');
  if(!/Season complete/i.test(end.txt))fail('no season end screen');
  // step 17: the career carries on into season 2, saved; the sponsor renews (goal met: bonus paid, renewal offer) or walks (not offered again)

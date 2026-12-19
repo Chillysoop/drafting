@@ -61,10 +61,14 @@ When the slice's balance changes on purpose:
 ```
 cd prototype/harness
 for a in drafter bully whisperer restart gambler; do for t in 0 1 2 3 4; do
-  node sim-harness-v10.js 40 "$PWD/../green-flag-deck.html" "{\"_p\":\"engine\",\"archs\":[\"$a\"],\"trks\":[$t],\"seed\":$((${#a}*13+t*101))}" c_${a}_$t.json none,smart,spam,human,human2,bold,hspam
+  node sim-harness-v10.js 40 "$PWD/../green-flag-deck.html" "{\"_p\":\"engine\",\"archs\":[\"$a\"],\"trks\":[$t],\"seed\":$((${#a}*13+t*101)),\"stockRules\":0}" c_${a}_$t.json none,smart,spam,human,human2,bold,hspam
 done; done
 python3 parity-summary.py ../../sim/parity/browser-baseline.json c_*.json
 ```
+
+`"stockRules":0` keeps the browser's stock track rules off (board Q193 ported `TrackRules`, `Race.RulesOdds`/`CondOdds` and the
+rules pace to the browser with `BAL.stockRules` on by default; the C# `parity` command runs with `StockRules` off, as the
+baseline always has). Leave it out and the stock tracks' cells drift by the rules' effect, not by a bug.
 
 That is about 45 minutes on 4 cores if you run four cells at a time (the committed baseline is two 20-race batches per cell on different seeds). When the C# sim changes on purpose, run `parity` and check the table before updating anything.
 
