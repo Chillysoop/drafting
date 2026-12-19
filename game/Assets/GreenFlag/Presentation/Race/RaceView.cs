@@ -45,6 +45,10 @@ namespace GreenFlag.Presentation
         public System.Func<Race> RaceSource;
         public System.Action<Race> Finished;
         public bool InCareer => RaceSource != null;
+        /// <summary>First-time tips in a career race, or the first-lap tutorial (board Q162). Set before Start; null = none.</summary>
+        public Coach Coach;
+        /// <summary>The first-lap tutorial's practice race: Enter at the flag or Leave tutorial goes back to the title.</summary>
+        public bool Tutorial => Coach is KartTutorial;
 
         public RaceDriver Driver { get; private set; }
         public CameraRig Rig { get; } = new CameraRig();
@@ -56,6 +60,7 @@ namespace GreenFlag.Presentation
         readonly Dictionary<int, CarRig> rigs = new Dictionary<int, CarRig>();
         RaceHud hud;
         HandHud hand;
+        CoachHud coachHud;
         FxView fx;
 
         void Start()
@@ -73,6 +78,7 @@ namespace GreenFlag.Presentation
             sun.shadows = LightShadows.Soft;
             hud = new RaceHud(this);
             hand = new HandHud(this);
+            coachHud = new CoachHud(this);
             NewRace();
         }
 
@@ -140,6 +146,7 @@ namespace GreenFlag.Presentation
         /// <summary>At the flag: back to the career's reward screen, or a new race outside a career.</summary>
         public void FinishOrRestart()
         {
+            if (Tutorial) { Finished?.Invoke(Driver?.Race); return; }
             if (InCareer) { if (Driver != null && Driver.Race.Done) Finished?.Invoke(Driver.Race); }
             else Restart(true);
         }
@@ -158,13 +165,26 @@ namespace GreenFlag.Presentation
             float dt = Time.unscaledDeltaTime;
             if (Desk != null)
             {
+                if (Coach != null)
+                {
+                    Coach.Frame(Desk);
+                    if (Coach.LeaveWanted) { FinishOrRestart(); return; }
+                }
                 Desk.Frame(dt);
                 Readouts.Update(Desk);
                 Layout.Update(Screen.width, Screen.height, Desk, Readouts);
-                if (Autoplay) bot.Frame();
-                else padReader.Read(Pad, dt);
-                Pad.Frame();
-                if (Desk.Race.Done && padReader.ConfirmOrStart) { FinishOrRestart(); return; }
+                if (Coach != null && Coach.Modal && !Autoplay)
+                {
+                    // a tip or tutorial step with a button: the pad's A (or Start) presses it, nothing reaches the hand
+                    padReader.Read((st, b, down) => { if (down && b == PadButton.Confirm) Coach.Ok(Desk); }, dt);
+                }
+                else
+                {
+                    if (Autoplay) { if (Coach != null && Coach.Modal) Coach.Ok(Desk); bot.Frame(); }
+                    else padReader.Read(Pad, dt);
+                    Pad.Frame();
+                    if (Desk.Race.Done && padReader.ConfirmOrStart) { FinishOrRestart(); return; }
+                }
             }
             else Driver.Advance(dt);
             double now = Driver.ViewT;
@@ -186,8 +206,10 @@ namespace GreenFlag.Presentation
 
         void OnGUI()
         {
+            coachHud?.Input();   // a tip or tutorial box gets its clicks and keys first
             hud?.Draw();    // the look's low-res frame, pylon, banners, booth, controls
             hand?.Draw();   // the hand and beats HUD on top
+            coachHud?.Paint();
         }
 
         void OnApplicationFocus(bool focused) { if (!focused) { hand?.LostFocus(); padReader.Release(Pad); } }

@@ -25,6 +25,27 @@ namespace GreenFlag.Sim
         public double Pts, Succ;
     }
 
+    /// <summary>One stat your upgrades moved: the car you started your career with against yours today.</summary>
+    public sealed class StatUp
+    {
+        public string Stat;
+        public int From, To;
+    }
+
+    /// <summary>The results screen's Upgrade report (board Q152): which stats moved since your first car, the pace they are
+    /// worth, and what they did this race (the card odds they added and the side by side battles they decided).</summary>
+    public sealed class UpgradeReport
+    {
+        public List<StatUp> Ups = new List<StatUp>();
+        /// <summary>Pace from car and driver stats, in percent.</summary>
+        public double Pace;
+        /// <summary>Cards whose odds used an upgraded stat, and the average success chance it added (0..1).</summary>
+        public int Cards;
+        public double Succ;
+        /// <summary>Side by side battles you were in, passes held off and made that your first car would have lost or missed.</summary>
+        public int Battles, Held, Won;
+    }
+
     public sealed partial class Race
     {
         public readonly NatStats Nat = new NatStats();
@@ -37,6 +58,8 @@ namespace GreenFlag.Sim
         public RaceCar SideBy;
         public Tier? HoldTier;
         HandCard holdCard;
+        /// <summary>No Hold the Line card (the first-lap tutorial keeps the hand to the cards it is teaching, like the slice's TUT).</summary>
+        public bool HoldOff;
 
         public static readonly string[] NatStatKeys = { "Power", "Handling", "Aero", "Durability", "Racecraft", "Defense", "Consistency", "TireMgmt" };
 
@@ -237,7 +260,7 @@ namespace GreenFlag.Sim
         /// <summary>Q146: a free Hold the Line card while someone is alongside you.</summary>
         void NatOfferHold(RaceCar by)
         {
-            if (!CardsOn || holdCard != null || Hand.Count >= HandMax) return;
+            if (HoldOff || !CardsOn || holdCard != null || Hand.Count >= HandMax) return;
             HoldTier = null; SideBy = by;
             holdCard = new HandCard { Uid = nextUid++, Id = "hold_line", Special = true, Beat = Beats };
             Hand.Add(holdCard);
@@ -339,5 +362,26 @@ namespace GreenFlag.Sim
             if (c.IsMe && fin >= 55 && f0 < 55) Gear.Won++;
         }
 
+
+        /// <summary>A stat's name as the Upgrade report prints it.</summary>
+        public static string GearStatName(string k) => k == "TireMgmt" ? "Tire Mgmt" : k;
+
+        /// <summary>The Upgrade report for this race (the slice's gearReport), or null when nothing has changed since your first
+        /// car, there is no first car, or natural passing is off.</summary>
+        public UpgradeReport GearReport()
+        {
+            if (StartCar == null || !Bal.Natural) return null;
+            var r = new UpgradeReport();
+            foreach (var k in NatStatKeys)
+            {
+                int a = StatOf(StartCar, k), b = StatOf(Me.Stats, k);
+                if (a != b) r.Ups.Add(new StatUp { Stat = k, From = a, To = b });
+            }
+            if (r.Ups.Count == 0) return null;
+            r.Pace = (Me.Stats.Rating - StartCar.Rating) * 100;
+            r.Cards = Gear.Cards; r.Succ = Gear.Cards > 0 ? Gear.Succ / Gear.Cards : 0;
+            r.Battles = Gear.Battles; r.Held = Gear.Held; r.Won = Gear.Won;
+            return r;
+        }
     }
 }

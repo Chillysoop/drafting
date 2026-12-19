@@ -28,7 +28,10 @@ namespace GreenFlag.Sim
             // a finished race's top 10 and play log are only shown on its reward screen, so older results keep the summary
             [typeof(RaceReport)] = new[] { "Season", "RaceNo", "TrackId", "TrackName", "Start", "Finish", "Expected", "Dnf", "Tier", "Mul", "Purse", "Bonus", "Total", "Plays", "Succ", "Crits", "BestChain", "Calls", "CallsWon", "Order", "Log", "Penalty", "LostPart",
                 "ObjE", "BestPos", "BeatMate", "BeatRival", "Rival", "Objectives", "ObjMet", "TierFrom", "Sponsor", "Retainer", "Salary", "Pts", "PtsTotal", "Rank", "RankBefore",
-                "Dmg", "DrvMom", "Hype", "Xp", "LvlUp", "HypeWhy", "Wages", "CrewXp", "CrewUp", "RvWreck", "RvPaid", "Paybacks", "InboxNew", "RvWeek", "Rivals" },
+                "Dmg", "DrvMom", "Hype", "Xp", "LvlUp", "HypeWhy", "Wages", "CrewXp", "CrewUp", "RvWreck", "RvPaid", "Paybacks", "InboxNew", "RvWeek", "Rivals", "Gear" },
+            // the Upgrade report rides with the reward screen's full report only, like the top 10 and the play log
+            [typeof(UpgradeReport)] = new[] { "Ups", "Pace", "Cards", "Succ", "Battles", "Held", "Won" },
+            [typeof(StatUp)] = new[] { "Stat", "From", "To" },
             [typeof(FinishLine)] = new[] { "Pos", "Id", "Name", "Team", "IsMe", "Dnf" },
             [typeof(RewardOffer)] = new[] { "Res", "Cards", "CardRerolls", "Picked", "InDeck", "Parts", "PartRerolls", "PartPicked" },
             // step 37: the season. Your own entrant's Stats are your car (Base.Car) and aren't written twice.
@@ -254,7 +257,15 @@ namespace GreenFlag.Sim
                 foreach (var t in l.Tags) tags.Add(JsonValue.Arr().Add(JsonValue.Of(t.Value)).Add(JsonValue.Of(t.Label)).Add(JsonValue.Of(t.Kind)));
                 log.Add(JsonValue.Obj().Set("lap", l.Lap).Set("card", l.Card).Set("succ", l.Succ).Set("tier", l.Tier.ToString()).Set("tags", tags));
             }
-            return j.Set("order", order).Set("log", log);
+            j.Set("order", order).Set("log", log);
+            if (r.Gear != null)
+            {
+                var ups = JsonValue.Arr();
+                foreach (var u in r.Gear.Ups) ups.Add(JsonValue.Obj().Set("stat", u.Stat).Set("from", u.From).Set("to", u.To));
+                j.Set("gear", JsonValue.Obj().Set("ups", ups).Set("pace", r.Gear.Pace).Set("cards", r.Gear.Cards).Set("succ", r.Gear.Succ)
+                    .Set("battles", r.Gear.Battles).Set("held", r.Gear.Held).Set("won", r.Gear.Won));
+            }
+            return j;
         }
 
         static RaceReport ReportFrom(JsonValue j)
@@ -283,6 +294,12 @@ namespace GreenFlag.Sim
                 var card = l["card"].Str();
                 CardBook.Get(card);
                 r.Log.Add(new PlayLogEntry(l["lap"].Int(), card, l["succ"].Double(), l["tier"].Enum(Tier.Neutral), tags));
+            }
+            var g = j["gear"];
+            if (!g.IsNull)
+            {
+                r.Gear = new UpgradeReport { Pace = g["pace"].Double(), Cards = g["cards"].Int(), Succ = g["succ"].Double(), Battles = g["battles"].Int(), Held = g["held"].Int(), Won = g["won"].Int() };
+                foreach (var u in g["ups"].Items) r.Gear.Ups.Add(new StatUp { Stat = u["stat"].Str(), From = u["from"].Int(), To = u["to"].Int() });
             }
             return r;
         }

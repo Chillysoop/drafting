@@ -39,6 +39,8 @@ namespace GreenFlag.View
         /// <summary>The race stops at each draw beat until you play a card or press P (the slice's BAL.beatPause).</summary>
         public bool BeatPause = true;
         public bool BeatPaused { get; private set; }
+        /// <summary>A first-time tip or a tutorial step holds the race while it is on screen (Coach sets it every frame).</summary>
+        public bool Held;
 
         /// <summary>Real seconds since the desk started (toasts, flashes, the pit plan timer).</summary>
         public double Clock { get; private set; }
@@ -118,6 +120,8 @@ namespace GreenFlag.View
             var r = Race;
             Clock += realSeconds;
             if (r.Selected is int s && !r.Hand.Exists(h => h.Uid == s)) r.Selected = null;
+            // a tip or a tutorial step is up: the race waits for it (Coach)
+            if (Held) { Driver.TimeScale = 0; Driver.Advance(realSeconds); Refresh(); return; }
             if (r.Holding)
             {
                 Driver.TimeScale = 0;

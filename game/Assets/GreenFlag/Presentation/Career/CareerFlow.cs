@@ -17,6 +17,14 @@ namespace GreenFlag.Presentation
     /// The race weekend (step 37): Go racing opens qualifying; during the timed run this ticks the run every frame with brake
     /// held from Space or Enter, the controller's A or the BRAKE button (QualiHud draws it), and its grid screen starts the race.
     /// </summary>
+    /// <summary>First-time tips seen, tips off and tutorial done (board Q162), kept in PlayerPrefs like the slice's localStorage.</summary>
+    public sealed class PrefsTipStore : TextTipStore
+    {
+        const string Key = "gfd-tips-seen";
+        public PrefsTipStore() : base(PlayerPrefs.GetString(Key, "")) { }
+        protected override void Changed() { PlayerPrefs.SetString(Key, Text); PlayerPrefs.Save(); }
+    }
+
     public sealed class CareerFlow : MonoBehaviour
     {
         [Tooltip("0 = a new random career seed each run.")]
@@ -29,6 +37,8 @@ namespace GreenFlag.Presentation
         public PadStyle PadStyle = PadStyle.Xbox;
 
         RaceView view;
+        /// <summary>The tips store: a screenshot tour (-gfshots) keeps its own in memory so it never marks the player's tips.</summary>
+        ITipStore tips;
         MenuHud hud;
         QualiHud quali;
         bool padBrake;
@@ -40,6 +50,8 @@ namespace GreenFlag.Presentation
         {
             var store = SaveStore();
             Menu = store != null ? new CareerMenu(new SaveSlots(store) { Build = Application.version }) : new CareerMenu();
+            tips = ShotTour.Folder() != null ? new TextTipStore("_off") : (ITipStore)new PrefsTipStore();
+            Menu.Tips = tips;
         }
 
         /// <summary>Where saves live on this platform, or null to play without saving.</summary>
@@ -89,6 +101,7 @@ namespace GreenFlag.Presentation
             if (view != null) return; // the race view runs the race and reads the pad itself
             var setup = Menu.TakeRace();
             if (setup != null) { StartRace(setup); return; }
+            if (Menu.TakeTutorial()) { StartTutorial(); return; }
             padReader.Read(onPad, Time.unscaledDeltaTime);
             if (Menu.Screen == CareerScreen.QualiRun) Menu.QualiTick(Time.unscaledDeltaTime, quali.MouseHeld || quali.KeyHeld || padBrake);
             else { padBrake = false; quali.MouseHeld = quali.KeyHeld = false; }
@@ -101,13 +114,29 @@ namespace GreenFlag.Presentation
             view = go.AddComponent<RaceView>();
             view.persona = Menu.Career.Persona;
             view.RaceSource = () => race;
+            view.Coach = new FirstTips(tips);
+            view.Finished = OnFinished;
+        }
+
+        /// <summary>The first-lap tutorial (boards Q154/Q155 in Unity): a kart practice race at Pinewood with the coach over it.
+        /// It never touches a career or a save; leaving it (or Enter at the flag) comes back to the title.</summary>
+        void StartTutorial()
+        {
+            var race = KartTutorial.NewRace((uint)Random.Range(1, 100000));
+            var go = new GameObject("RaceView");
+            view = go.AddComponent<RaceView>();
+            view.persona = KartTutorial.Persona;
+            view.trackId = KartTutorial.Track;
+            view.RaceSource = () => race;
+            view.Coach = new KartTutorial(tips);
             view.Finished = OnFinished;
         }
 
         void OnFinished(Race race)
         {
             if (view == null) return;
-            Menu.RaceFinished(race);
+            if (view.Tutorial) Menu.Toast = tips.TutorialDone ? "Tutorial done. Pick a persona and start your career." : "Left the tutorial. You can replay it from here any time.";
+            else Menu.RaceFinished(race);
             Destroy(view.gameObject);
             view = null;
             Focus.Id = null;

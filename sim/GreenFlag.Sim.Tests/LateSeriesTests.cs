@@ -131,6 +131,7 @@ namespace GreenFlag.Sim.Tests
         public void TheTitleScreenOffersLateModelsToStockPersonas()
         {
             var m = new CareerMenu { PickPersona = "whisperer", NewSeed = 5 };
+            Assert.True(m.Press("title.more"));   // Q162: the start rung lives under More options
             Assert.Contains(Items(m.Page()), i => i.Id == "title.series:Late");
             Assert.True(m.Press("title.series:Late"));
             m.Press("title.persona:brawler");

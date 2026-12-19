@@ -69,6 +69,9 @@ namespace GreenFlag.Sim
         public int Paybacks, InboxNew;
         /// <summary>How each class driver's Grudge moved this race (only the ones it moved for, and this week's rival).</summary>
         public List<RivalLine> Rivals = new List<RivalLine>();
+
+        /// <summary>The Upgrade report (board Q152, ported to Unity for Q162), or null when your car is still the one you started with.</summary>
+        public UpgradeReport Gear;
     }
 
     /// <summary>The reward screen's choices: a card for the collection (or $1,000), and a part after a strong run. Both reroll for money.</summary>
@@ -342,6 +345,7 @@ namespace GreenFlag.Sim
             res.ObjE = rr.MyExpected;
             res.BestPos = race.CardStats.BestPos;
             res.Log.AddRange(race.PlayLog);
+            res.Gear = race.GearReport();
             var teams = Teams.For(race.Track.Series);
             var byId = race.Cars.ToDictionary(c => c.Id);
             foreach (var o in rr.Order)
