@@ -46,7 +46,7 @@ So a restart mixes cars on old tires up front with chargers on fresh ones behind
 | crew chief's calls vs always taking four: +2 places or more | | +4.1 | +4.0 |
 | always staying out doesn't beat the crew chief: −0.5 or more | | +1.2 | +0.3 |
 | Granite Falls has the most pit stops a race | | yes (1.84) | yes |
-| season: careful average finish P3 to P8 | slice about P4 | P6.8 | P5.6 |
+| season: careful average finish P3 to P9 (Q163) | slice about P4 | P6.8 | P5.6 |
 | season: share of races won 15% to 55% | | 22% | 30% |
 | season: careers in the top 14 (a stock car offer): 75% or more | | 100% | 100% |
 

@@ -1327,8 +1327,8 @@ const CARDS={
   txt:'Wreck ahead! Check up and pick a hole. Ignore it and you may be collected.',real:'Driving through the smoke on a spotter’s call.',
   read(c,R){R.b(66);R.a(Math.round((G.stats.handling-5)*2),'Handling');if(c.seg.turn)R.a(-8,'Mid-corner');},
   fx:{cs:c=>{pace(c.car,1.04,5);mom(1);},s:c=>pace(c.car,1.02,4),n:c=>slow(c.car,0.4),f:c=>{slow(c.car,1.2);dmg(c.car,6);}}},
- hold_line:{n:'Hold the Line',fam:'defend',rar:'special',cost:{},wreck:1,
-  txt:'Side by side! Hold your lane and make him lift. Ignore it and the move plays out on the car stats.',real:'Door to door through the corner on the spotter’s “still there, still there”.',
+ hold_line:{n:'Hold the Line',fam:'defend',rar:'special',cost:{tire:3},wreck:1,
+  txt:'Side by side! Hold your lane and make him lift. Ignore it and the move plays out on the car stats. After you play it, the next one comes no sooner than 20 s.',real:'Door to door through the corner on the spotter’s “still there, still there”.',
   can:()=>race.sideBy?0:'Only when someone is alongside',
   read(c,R){R.b(68);const b=race.sideBy;if(b&&c.tires-b.tires>10)R.a(6,'Fresher tires');else if(b&&b.tires-c.tires>10)R.a(-6,'His tires are fresher');if(c.seg.turn)R.a(4,'You have the line');},
   fx:{cs:()=>{race.holdTier='cs';mom(1);},s:()=>{race.holdTier='s';},n:()=>{race.holdTier='n';},f:()=>{race.holdTier='f';},cf:c=>{race.holdTier='cf';dmg(c.car,5);}}},
@@ -1885,7 +1885,7 @@ function playCard(uid){
  const o0=computeOdds(h.id,c);
  race.lastPlayAt=race.t; // tire cost is charged when the move lands (tires never go back up)
  if(cd.cost.mom)race.momentum-=cd.cost.mom;
- race.hand.splice(hi,1);if(h.special){if(h.id==='evade')race.hazard=null;else if(h.id==='hold_line')race.hold=null;else race.reel={cd:race.t+15};}else race.discard.push(h.id);if(race.sel===uid){race.sel=race.sel2||null;race.sel2=null;}else if(race.sel2===uid)race.sel2=null;
+ race.hand.splice(hi,1);if(h.special){if(h.id==='evade')race.hazard=null;else if(h.id==='hold_line'){race.hold=null;race.holdCd=race.t+NAT.holdCd;race.holdsUsed=(race.holdsUsed||0)+1;}else race.reel={cd:race.t+15};}else race.discard.push(h.id);if(race.sel===uid){race.sel=race.sel2||null;race.sel2=null;}else if(race.sel2===uid)race.sel2=null;
  const target=cd.fam==='defend'?c.behind:(['pass','draft','risk','restart'].includes(cd.fam)?c.ahead:null);
  const dur=ATTEMPT_DUR[cd.fam]||1.5;
  if(race._beatPaused)togglePause();race.attempt={id:h.id,uid:h.uid,t0:race.t,dur,end:race.t+dur,target,buffs:race.buffs,o0,odds0:o0.succ,lockOdds:o0.succ,combo:comboFor(cd)};race.buffs=[];
@@ -2028,7 +2028,7 @@ function idlePressure(){if(!BAL.pressure)return 0;const since=race.t-Math.max(ra
    the race keeps a tally of what your upgrades did for the Upgrade report on the results screen. */
 const NAT={follow:0.7,pBase:3.2,pPace:80,pStat:0.06,decay:12,restartSec:8,lookSec:0.7,sideMin:1.3,sideMax:2.6,sideLoss:0.97,highK:1.25,highP:0.3,
  dirty:0.012,dirtyGap:0.4,train:0.004,trainMax:3,push:0.002,pusher:6,noPush:-8,cliffAt:32,cliffK:0.04,memSec:25,memRead:6,memRate:1.5,
- edgeK:3,edgeTire:0.15,edgeCap:15,coverChance:0.35,coverDef:15,coverSec:5,oddsK:1.5,oddsCap:6,idleK:0.08,vsMe:1.3,wreckK:1.3,holdWait:2.5,hunt:3,
+ edgeK:3,edgeTire:0.15,edgeCap:15,coverChance:0.35,coverDef:15,coverSec:5,oddsK:1.5,oddsCap:6,idleK:0.08,vsMe:1.3,wreckK:1.3,holdWait:2.5,holdCd:20,holdLo:43,holdHi:95,holdBase:1,holdPer:3,hunt:3,
  hold:{cs:-60,s:-35,n:0,f:12,cf:25}};
 const NAT_STATS=['power','handling','aero','durability','racecraft','defense','consistency','tireMgmt'];
 const NAT_N={power:'Power',handling:'Handling',aero:'Aero',durability:'Durability',racecraft:'Racecraft',defense:'Defense',consistency:'Consistency',tireMgmt:'Tire Mgmt'};
@@ -2075,7 +2075,7 @@ function natBattle(c){
    natEnd(c);return;}
   B.ph='side';const dur=rand(NAT.sideMin,NAT.sideMax)*(B.lane==='high'?NAT.highK:1);B.until=r.t+dur;r.natStats.sides++;
   const v=V(c);v.sbs={tg:a,until:r.t+dur+0.4};v.side=B.lane==='high'?1:-1;
-  if(a.isMe)natOfferHold(c);
+  if(a.isMe){const f=B.roll+natEdge(c,a,B).v;B.close=f>=NAT.holdLo&&f<NAT.holdHi;if(B.close)natOfferHold(c);else r.natStats.holdSkip=(r.natStats.holdSkip||0)+1;}
   if(notable)commentate(a.isMe?`${c.ref.name} is alongside you ${B.lane==='high'?'on the outside':'on the inside'}!`:c.isMe?`Your driver pulls alongside ${natName(a)}. (auto move)`:`${c.ref.name} and ${a.ref.name} are side by side for P${idx(a)+1}${B.lane==='high'?(B.push?', with a push up top':', up top with no help'):''}.`,!a.isMe&&!c.isMe);
   return;}
  if(a.isMe&&r.attempt&&r.attempt.id==='hold_line'&&r.t<B.until+NAT.holdWait)return;
@@ -2098,8 +2098,10 @@ function natCall(c,a,e,won,notable){const why=natWhy(e,won),wd=natWhy(e,!won);
  if(a.isMe){if(won)commentate(`${c.ref.name} clears you${why}.`);else commentate(`You hold off ${c.ref.name}${wd}!`);if(typeof document!=='undefined'&&!window.__gfdHeadless)pop(a,won?'PASSED'+(why?':'+why.toUpperCase():''):'HELD'+(wd?':'+wd.toUpperCase():''),won?'#ff7b7f':'#58d68d',2.4,0);return;}
  if(c.isMe){commentate(won?`Your driver clears ${natName(a)}${why}. (auto move)`:`Your driver can't make it stick and falls back in line${wd}. (auto move)`);return;}
  if(notable)commentate(won?`${c.ref.name} clears ${a.ref.name}${why} for P${idx(a)+1}.`:`${a.ref.name} holds off ${c.ref.name}${wd}.`,true);}
-/* Q146: a free Hold the Line card while someone is alongside you. */
-function natOfferHold(c){const r=race;if(TUT||!r.hand||r.hold||r.hand.length>=HAND_MAX)return;r.holdTier=null;r.hold={uid:'hl'+Math.random().toString(36).slice(2),by:c};r.sideBy=c;r.hand.push({id:'hold_line',uid:r.hold.uid,special:1});
+/* Q146: a Hold the Line card while someone is alongside you. */
+/* Q163: Hold the Line comes only in a close battle, 20 s apart, and holdBase + Defense/holdPer times a race. */
+function holdMax(){return NAT.holdBase+Math.floor(((G&&G.stats&&G.stats.defense)||4)/NAT.holdPer);}
+function natOfferHold(c){const r=race;if(TUT||!r.hand||r.hold||r.hand.length>=HAND_MAX||r.t<(r.holdCd||0)||(r.holdsUsed||0)>=holdMax())return;r.holdTier=null;r.hold={uid:'hl'+Math.random().toString(36).slice(2),by:c};r.sideBy=c;r.hand.push({id:'hold_line',uid:r.hold.uid,special:1});
  if(r.sel==null)r.sel=r.hold.uid;if(typeof document!=='undefined'&&!window.__gfdHeadless){flag('ALONGSIDE: HOLD THE LINE','#a98bff','#fff',1.6);renderHand();renderGauges(true);}}
 function natDropHold(){const r=race;let h=r.hold;r.sideBy=null;r.holdTier=null;if(!h&&!r.hand.some(x=>x.id==='hold_line'))return;h=h||{};r.hold=null;r.hand=r.hand.filter(x=>x.id!=='hold_line');if(r.sel===h.uid)r.sel=null;if(typeof document!=='undefined'&&!window.__gfdHeadless)renderHand();}
 /* Q149: an AI car covers the inside from any car pressing it, not only from you. */
@@ -3699,7 +3701,7 @@ const GLOSS={
  restart:['Restart','The green flag after a caution. Restart cards (yellow) only work in this window.'],
  draft:['Draft','Running close behind a car cuts your drag. Drafting cards use it; it matters most on big tracks.'],
  pressure:['Idle pressure','If you go a while without playing a card, the field starts reeling you in.'],
- evade:['Evade','A free card you get when a wreck happens just ahead. It doesn’t use Focus.'],hold_line:['Hold the Line','A free card you get when a car pulls alongside you. Land it and he has to lift; ignore it and the car stats decide.'],reel_in:['Reel Them In','A free card you get when nobody is close enough to race. It closes the gap so your passing cards come back.']
+ evade:['Evade','A free card you get when a wreck happens just ahead. It doesn’t use Focus.'],hold_line:['Hold the Line','A special card you get when a car pulls alongside you and the battle is close. Land it and he has to lift; ignore it and the car stats decide. It comes at most every 20 s, and 1 + Defense/3 times a race (2 for a rookie). It uses a little tire if it misses.'],reel_in:['Reel Them In','A free card you get when nobody is close enough to race. It closes the gap so your passing cards come back.']
 };
 const K=(t,k)=>`<span class="kw" data-kw="${k}">${t}</span>`;
 function kwShow(el){const g=GLOSS[el.dataset.kw];if(!g)return;const t=$('#kwtip');t.innerHTML=`<b>${g[0]}</b>${g[1]}`;t.hidden=false;

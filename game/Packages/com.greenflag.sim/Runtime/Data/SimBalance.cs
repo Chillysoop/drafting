@@ -64,6 +64,10 @@ namespace GreenFlag.Sim
         public double NatCliffAt = 32, NatCliffK = 0.04, NatMemSec = 25, NatMemRead = 6, NatMemRate = 1.5;
         public double NatEdgeK = 3, NatEdgeTire = 0.15, NatEdgeCap = 15, NatCoverChance = 0.35, NatCoverDef = 15, NatCoverSec = 5;
         public double NatOddsK = 1.5, NatOddsCap = 6, NatIdleK = 0.08, NatVsMe = 1.3, NatWreckK = 1.3, NatHoldWait = 2.5, NatHunt = 3;
+        /// <summary>Board Q163: Hold the Line comes only when the side by side is in doubt (roll + car edge in [NatHoldLo, NatHoldHi)),
+        /// at least NatHoldCd seconds after you last played it, and NatHoldBase + Defense / NatHoldPer times a race.</summary>
+        public double NatHoldCd = 20, NatHoldLo = 43, NatHoldHi = 95;
+        public int NatHoldBase = 1, NatHoldPer = 3;
         public double LateCrossMe = 0.45, LateCrossAi = 0.004, LateCrossCd = 14, LateCrossWin = 0.6;
 
         // BAL: cards, beats, combos and Focus (only used when the race has a card layer, RaceSetup.Loadout)

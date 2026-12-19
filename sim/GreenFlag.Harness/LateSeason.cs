@@ -154,7 +154,7 @@ namespace GreenFlag.Harness
                         if (rank <= 14) top14++;
                         Console.WriteLine($"{p,-12} {seed,4}  {string.Join(" ", rs.Select(r => (r.Dnf ? "DNF" : "P" + r.Finish).PadLeft(3))),-31}  {rs.Average(r => r.Finish),4:F1}  {rs.Count(r => r.Finish == 1 && !r.Dnf),4}  {(rank < 99 ? "P" + rank : "-"),4}  {past?.Pts ?? 0,3}  {k.Money,6:N0}   {(k.Ladder.Contains(Series.Stock) ? "signed" : rank <= 14 ? "offered" : "no")}");
                     }
-                targets.Add(T("season: careful average finish (slice late models about P4)", "P3 to P8", fin / races, 3, 8));
+                targets.Add(T("season: careful average finish (slice late models about P4; board Q163 rationed Hold the Line, about +0.8)", "P3 to P9", fin / races, 3, 9));
                 targets.Add(T("season: share of late model races won (Normal is harder since board Q153; the browser career bot wins 42% in its late seasons)", "10% to 55%", 100.0 * wins / races, 10, 55));
                 targets.Add(T("season: careers in the top 14 (a stock car offer)", "75% or more", 100.0 * top14 / cs, 75, 100));
             }

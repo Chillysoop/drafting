@@ -502,7 +502,7 @@ namespace GreenFlag.Sim
             if (h.Special)
             {
                 if (cd.Id == "evade") { Hazard = null; HazardCard = null; }
-                else if (cd.Id == "hold_line") holdCard = null;
+                else if (cd.Id == "hold_line") { holdCard = null; HoldCdUntil = T + Bal.NatHoldCd; HoldsUsed++; }
                 else reelCd = T + 15;
             }
             else Discard.Add(h.Id);
