@@ -97,8 +97,8 @@ const html=process.argv[2],shots=process.argv[3]||null;
   await click('#e-next');
   const si=await p.evaluate(()=>window.__gfd.G.offers.list.findIndex(o=>o.kind==='promote'));
   await click(`[data-pick="${si}"]`);await click('#o-sign');if(await p.isVisible('#o-sign'))await click('#o-sign');
-  const s0=await p.evaluate(()=>{const g=window.__gfd,G=g.G;return {len:g.seasonLen(),series:G.series,ct:G.carType,sched:G.sched,arch:G.arch,tn:g.TEAMS[G.team].name,t0:g.TEAMS[0].name,ladder:G.ladder.join(),size:g.deckSize(),next:g.TRACKS[g.arcTi(G.raceIdx)].id};});
-  if(s0.len!==10||s0.series!=='stock'||s0.ct!=='stock'||s0.sched!=='mixed'||s0.arch!=='drafter'||s0.t0!=='Apex Motorsports'||s0.ladder!=='kart,late,stock'||s0.size.min!==12||s0.next!=='mill')fail('stock promotion '+JSON.stringify(s0));
+  const s0=await p.evaluate(()=>{const g=window.__gfd,G=g.G;return {len:g.seasonLen(),series:G.series,ct:G.carType,sched:G.sched,arch:G.arch,tn:g.TEAMS[G.team].name,t0:g.TEAMS[0].name,ladder:G.ladder.join(),size:g.deckSize(),next:g.TRACKS[g.arcTi(G.raceIdx)].id,cal0:window.__gfdTracks?window.__gfdTracks.stockCal()[0]:'mill'};});
+  if(s0.len!==10||s0.series!=='stock'||s0.ct!=='stock'||s0.sched!=='mixed'||s0.arch!=='drafter'||s0.t0!=='Apex Motorsports'||s0.ladder!=='kart,late,stock'||s0.size.min!==12||s0.next!==s0.cal0)fail('stock promotion '+JSON.stringify(s0));
   // the top rung: no promotion; a low finish anywhere brings only a stay offer
   const e3=await endSeason(17);
   if(e3.offers.join()!=='stay:stock:'+(await p.evaluate(()=>window.__gfd.TEAMS[window.__gfd.G.team].r)))fail('low finish offers '+JSON.stringify(e3));

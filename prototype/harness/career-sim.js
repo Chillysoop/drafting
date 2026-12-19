@@ -74,7 +74,7 @@ const {chromium}=require('playwright');
     const x=G.results[G.results.length-1],R=G.reward;
     const s=G.stats;rows.push({cr,series:G.series,season:G.season||1,ri:G.raceIdx+1,len:g.seasonLen(),trk:t.id,fin:x.finish,exp:x.expected,start:x.start,dnf:x.dnf?1:0,tot:x.total,purse:x.purse,bonus:x.bonus,ret:x.retainer||0,sal:x.salary||0,wage:x.wages||0,obj:x.objs.filter(o=>o.ok).reduce((a,o)=>a+o.pay,0),money:G.money,spent,
      car:(s.power+s.handling+s.aero)/3,drv:(s.racecraft+s.defense+s.consistency+s.tireMgmt)/4,crew:CREW.reduce((a,k)=>a+s[k],0)/CREW.length,team:L.myTeam(),tr:g.TEAMS[L.myTeam()].r,
-     rk:g.myRank(),calls:st.calls,cwon:st.cwon,lvl:G.drv?G.drv.lvl:0});
+     rk:g.myRank(),calls:st.calls,cwon:st.cwon,lvl:G.drv?G.drv.lvl:0,po:x.po||null,ev:G.event&&G.event.id||null});
     // reward: the rarest card offered, the first part offered
     if(R){if(R.cardOffer&&R.cardOffer.length){const rr={rare:3,uncommon:2,common:1};const id=[...R.cardOffer].sort((a,b)=>(rr[g.CARDS[b].rar]||0)-(rr[g.CARDS[a].rar]||0))[0];G.coll.push(id);R.picked=id;}
      if(R.relicOffer&&R.relicOffer.length){window.__gfd.addRelic?window.__gfd.addRelic(R.relicOffer[0]):(G.relics.includes(R.relicOffer[0])||G.relics.push(R.relicOffer[0]));}}
@@ -82,6 +82,8 @@ const {chromium}=require('playwright');
     if(last){rows[rows.length-1].seasonRank=g.myRank();g.showEnd(false);const o=offers();signs.push(o);if(o)rows[rows.length-1].signed=o;}
     else{G.raceIdx++;G.relicShop=null;G.shopRerolls=0;G.nextObjectives=g.rollRaceObjectives();G.event=g.offTrackNext();}
    }
+   // board Q197/Q201: the cards you collected and the events and stories you met
+   rows[rows.length-1].end={coll:[...new Set(G.coll)],seen:G.evSeen||{},stories:(G.stories||[]).map(s=>({id:s.id,part:s.part,done:!!s.done,walked:!!s.walked,score:(s.scores||[]).reduce((a,b)=>a+b,0)}))};
    return rows;}
   const ARCHS=['packrat','brawler','linepainter','latebraker'];
   const outR={};

@@ -3534,7 +3534,7 @@ function showReward(){
    ${res.objs.map(o=>`<div class="row objl" style="justify-content:space-between"><span><b style="color:${o.ok?'var(--green)':'var(--red)'}">${o.ok?'✓':'✗'}</b> ${o.ask?'<span class="tier t-solid" style="font-size:11px">Sponsor ask</span> ':''}${o.rv?'<span class="tier t-rough" style="font-size:11px">Rival</span> ':''}${esc(o.n)}</span><b class="mono" style="color:${o.ok?'var(--green)':'var(--muted)'}">${o.ok?money(o.pay):'—'}</b></div>`).join('')}
    <p class="muted" style="font-size:13px">${res.tierFrom?`Every objective met, so your rewards moved up from ${tierName[res.tierFrom]} to ${tierTxt}: ${res.tier==='victory'?'the best card odds and':'better card odds and'} ${res.tier==='strong'||res.tier==='victory'?'a part pick':'three cards to choose from'}.`:res.dnf?'A DNF never moves rewards up.':res.tier==='victory'?'Victory lane is the top reward tier.':'Meet every objective to move your rewards up one tier.'}</p>
    ${spR&&G.sponsor&&G.sponsor.id===spR.id?sponsorStrip():''}</div>
-  ${G.drv&&res.xp?`<div class="panel row" id="w-drv" style="gap:10px;justify-content:space-between"><span class="row" style="gap:8px"><b>Driver</b><span class="fxc up">+${res.xp} XP</span>${res.hype?`<span class="fxc up">+${res.hype} Hype</span><span class="muted" style="font-size:13px">${esc(res.hypeWhy.join(', '))}</span>`:res.hypeWhy&&res.hypeWhy.length?'<span class="muted" style="font-size:13px">Hype is full (3)</span>':'<span class="muted" style="font-size:13px">Hype comes from a ×4 combo or a big finish.</span>'}${res.lvlUp&&res.lvlUp.length?`<b style="color:var(--amber)">Level ${res.lvlUp[res.lvlUp.length-1]}! Spend your point on the driver sheet.</b>`:''}</span><span class="muted" style="font-size:13px">${(()=>{const id=OFF_SCHED[G.results.length];return id&&!last&&res.penalty!=='dead'?`Off track next: ${EVENTS[id].n}`:'';})()}</span></div>`:''}
+  ${G.drv&&res.xp?`<div class="panel row" id="w-drv" style="gap:10px;justify-content:space-between"><span class="row" style="gap:8px"><b>Driver</b><span class="fxc up">+${res.xp} XP</span>${res.hype?`<span class="fxc up">+${res.hype} Hype</span><span class="muted" style="font-size:13px">${esc(res.hypeWhy.join(', '))}</span>`:res.hypeWhy&&res.hypeWhy.length?'<span class="muted" style="font-size:13px">Hype is full (3)</span>':'<span class="muted" style="font-size:13px">Hype comes from a ×4 combo or a big finish.</span>'}${res.lvlUp&&res.lvlUp.length?`<b style="color:var(--amber)">Level ${res.lvlUp[res.lvlUp.length-1]}! Spend your point on the driver sheet.</b>`:''}</span><span class="muted" style="font-size:13px">${(()=>{const n=typeof offTrackPeek==='function'?offTrackPeek():(OFF_SCHED[G.results.length]&&EVENTS[OFF_SCHED[G.results.length]].n);return n&&!last&&res.penalty!=='dead'?`Off track next: ${n}`:'';})()}</span></div>`:''}
   ${typeof rivalRewardPanel==='function'?rivalRewardPanel(res):''}
   <div class="panel grid" style="gap:8px"><div class="row" style="justify-content:space-between"><h3>Points standings</h3>${res.pts!=null?`<span class="mono">+${res.pts} pts · P${res.rank}${res.rankBefore&&G.results.length>1&&res.rankBefore!==res.rank?` <b style="color:${res.rank<res.rankBefore?'var(--green)':'var(--red)'}">${res.rank<res.rankBefore?'▲':'▼'}${Math.abs(res.rankBefore-res.rank)}</b>`:''}</span>`:''}</div>${standingsTable(10)}</div>
   ${res.penalty==='survive'?`<div class="panel" style="border-color:var(--amber)"><h3 style="color:var(--amber)">Survive token used</h3><p>The DNF would have ended your run. Your token saved it, but it still cost ${money(3000)}${res.lostPart?' and your spare '+esc(RELICS[res.lostPart].n):''}. No tokens left.</p></div>`:res.penalty==='ironman'?`<div class="panel" style="border-color:var(--red)"><h3 style="color:var(--red)">Ironman penalty</h3><p>The DNF cost ${money(3000)}${res.lostPart?' and your spare '+esc(RELICS[res.lostPart].n):''}.</p></div>`:''}
@@ -6863,4 +6863,720 @@ function ladderCap(s){return SERIES[s]&&SERIES[s].next&&!GROW.series[s]?LADDER.s
 {const _fo=fieldOdds;fieldOdds=function(R){_fo.apply(this,arguments);if(!race||!race.track||!race.track.kart||!G||!BAL.natural)return;
   const u=((G.fieldUp||{}).kart)||0;if(u)R.a(-Math.round(u*LADDER.read.kart),`Field +${u} on your pace`,'field');};}
 Object.assign(window.__gfdLate,{LADDER,ladderOpen,ladderCap});
+</script>
+<script id="tracks-js">
+/* ================= Board Q193: the premier stock venues in the browser (ports Unity steps 42 + Q168) =================
+   - Three more stock tracks (Unity step 42): Harbor Point (worn 1.5-mile intermediate), Ironside (flat paperclip short track)
+     and Copper Canyon (a second road course).
+   - Six variants (board Q168): Talon Ridge Twilight 400 and Carver Under the Lights (night), Millbrook Saturday Night (18-lap
+     sprint, no stop), Harbor Point 400 (20 laps, two stops), Ridgeback in the Wet (rain) and Copper Canyon Reverse. 13 venues.
+   - Track kinds and their rules (C# Race.Rules.cs RulesOdds/CondOdds/RulesPace, Data/TrackRules.cs): superspeedway,
+     intermediate, short track, road course, plus night and rain. BAL.stockRules turns them off (the parity baseline in
+     sim/parity was made with them off, like the C# side: pass {"stockRules":0} when you refresh it).
+   - The stock season rotates through three 10-race calendars (C# CareerRules.StockCalendars) by your stock season; a season
+     under way keeps the calendar it started with (G.cal). The title's "Ovals" schedule is unchanged.
+   New tracks go on the end of TRACKS, so the harness track indexes 0-9 still match. */
+BAL.stockRules=1;
+const TRK=id=>TRACKS.find(t=>t.id===id);
+{const base=id=>Object.assign({},TRK(id),{_pg:undefined});
+ const rev=p=>[p[0],...p.slice(1).reverse().map(q=>q.s!=null?{s:q.s}:{a:-q.a,r:q.r,n:q.n})];
+ const harbor={id:'harbor',name:'Harbor Point Speedway',short:'Harbor Point',type:'Intermediate',len:'1.5 mi',laps:16,lapTime:27,S:2.0,R:1.05,draft:0.01,draftRange:0.55,draftBias:0.2,wear:1.3,contact:1.0,passDiff:1.0,handlingW:1.1,
+  blurb:'A worn mile-and-a-half by the docks. Abrasive asphalt eats tires over a run, so the long-run car comes to you late. Less draft than Carver.'};
+ const copper={id:'copper',name:'Copper Canyon Raceway',short:'Copper Canyon',type:'Road course',len:'2.6 mi',laps:10,lapTime:44,R:0.5,draft:0.012,draftRange:0.6,draftBias:0.1,wear:1.15,contact:1.1,passDiff:1.05,handlingW:1.5,beatAt:[1,5,8],
+  path:[{s:2.019239},{a:90,r:0.5},{s:0.8},{a:45,r:1.2,n:'Mesa Sweeper'},{s:0.6},{a:-45,r:0.4},{a:45,r:0.4},{s:4.034315},{a:180,r:0.45,n:'Copper Hairpin'},{s:1.4},{a:-90,r:0.55},{s:1.5},{a:90,r:0.6},{s:2},{a:45,r:0.9,n:'Canyon Kink'}],
+  blurb:'Desert road course. A long back straight into the Copper Hairpin, a chicane and a fast sweeper: three heavy braking zones a lap, and the tow only on the back straight.'};
+ TRACKS.push(harbor,
+  {id:'iron',name:'Ironside Speedway',short:'Ironside',type:'Short track',len:'0.5 mi',laps:26,lapTime:17,S:1.3,R:0.55,draft:0.004,draftRange:0.3,draftBias:-0.7,wear:1.15,contact:1.45,passDiff:1.08,handlingW:1.6,
+   blurb:'A flat paperclip half-mile. Long straights into tight, flat corners: hard braking, no draft, lots of beating and banging.'},
+  copper,
+  Object.assign(base('talon'),{id:'talonn',of:'talon',cond:'night',tag:'Night',name:'Talon Ridge Twilight 400',short:'Talon Twilight',wear:0.45,draft:0.033,
+   vtxt:'Night race: the cool track keeps its grip, tires last longer and the draft pulls harder.'}),
+  Object.assign(base('carver'),{id:'carvern',of:'carver',cond:'night',tag:'Night',name:'Carver Under the Lights',short:'Carver Night',wear:0.8,
+   vtxt:'Night race: the cool track grips, tires fall off less and passing reads better.'}),
+  Object.assign(base('mill'),{id:'milln',of:'mill',cond:'night',tag:'Sprint',name:'Millbrook Saturday Night',short:'Millbrook Sprint',laps:18,wear:0.95,contact:1.45,
+   vtxt:'Saturday night sprint: 18 laps on one tank with no pit stop, draws on both straights, a cool track and short tempers.'}),
+  Object.assign({},harbor,{id:'harborl',of:'harbor',tag:'Long',name:'Harbor Point 400',short:'Harbor 400',laps:20,
+   vtxt:'The long one: 20 laps and two pit stops on worn asphalt. Tires decide it.'}),
+  Object.assign(base('ridge'),{id:'ridgew',of:'ridge',cond:'rain',tag:'Wet',name:'Ridgeback in the Wet',short:'Ridgeback Wet',laps:9,lapTime:48,wear:0.5,handlingW:2.0,contact:1.25,passDiff:1.12,draft:0.006,draftRange:0.45,draftBias:-0.3,aiWreckK:1.3,
+   vtxt:'Rain race: wet tires, no tow in the spray, risky moves slide off. Handling counts double.'}),
+  Object.assign({},copper,{id:'copperr',of:'copper',rev:1,tag:'Reverse',name:'Copper Canyon Reverse',short:'Copper Reverse',path:rev(copper.path),beatAt:[3,7,9],
+   vtxt:'Run backwards: the long straight ends in the chicane, and the hairpin comes off a short straight.'}));
+ for(const t of TRACKS)if(t.path&&!t.kart&&!t.late){t._pg=undefined;t.S=TG(t).S;}
+ for(const t of TRACKS)if(t.vtxt)t.blurb=t.vtxt+' '+TRK(t.of).blurb;}
+Object.assign(BAL.lapBeats,{harbor:{pts:2,draw:2},iron:{pts:1,draw:2},copper:{pts:3,draw:2},talonn:{pts:2,draw:3},carvern:{pts:2,draw:2},milln:{pts:2,draw:2},harborl:{pts:2,draw:2},ridgew:{pts:3,draw:2},copperr:{pts:3,draw:2}});
+Object.assign(PIT.fuelRange,{harbor:10,iron:14,copper:6,talonn:6,carvern:10,milln:18,harborl:8,ridgew:7,copperr:6});
+Object.assign(TRACK_MIN,{harbor:{car:2},iron:{defend:2},copper:{pass:2},talonn:{draft:3},carvern:{pass:2},milln:{defend:2},harborl:{car:3},ridgew:{defend:2},copperr:{pass:2}});
+Object.assign(QL.sweep,{harbor:1.4,iron:1.5,copper:1.5});
+
+/* ---------- track kinds and their rules ---------- */
+const KIND_N={ss:'Superspeedway',int:'Intermediate',short:'Short track',road:'Road course'};
+function trackKind(t){if(!t||t.kart||t.late)return null;return t.path?'road':t.draftBias>=0.8?'ss':t.contact>=1.2?'short':'int';}
+const rulesOn=t=>!!(BAL.stockRules&&trackKind(t));
+const ruleId=cd=>cd.kin||cd.id;
+function rulesOdds(cd,c,R){const t=race&&race.track;if(!rulesOn(t))return;const f=cd.fam,id=ruleId(cd),s=c.seg||{};
+ switch(trackKind(t)){
+  case 'ss':if(f==='draft'&&c.behind&&c.gapB<t.draftRange)R.a(6,'Pushed by the pack','rules');if(f==='pass')R.a(-10,'Single file: pass with the draft','rules');break;
+  case 'int':if((f==='pass'||f==='draft')&&c.ahead&&c.gapA<0.5){if(c.tires>=c.ahead.tires+10)R.a(6,'Fresher tires through his dirty air','rules');else R.a(-10,'Dirty air','rules');}
+   if(id==='save_tires'||id==='hot_laps'||id==='high_line')R.a(8,'Long green runs','rules');
+   if(id==='clear_air'&&(t.of||t.id)!=='carver')R.a(6,'Intermediate','rules');break;
+  case 'short':if(id==='bump_run')R.a(10,'Short track rules','rules');if(id==='block')R.a(8,'Hard to pass here','rules');if(id==='dive_bomb')R.a(-12,"He's protecting the bottom",'rules');
+   if(f==='draft')R.a(-8,'No draft to speak of','rules');{const u=tuneOf();if(u&&u.hand>0&&(f==='pass'||f==='risk'))R.a(-4*u.hand,'Loose off flat corners','rules');}break;
+  case 'road':if(f==='draft'&&!(s.straight&&s.long))R.a(-14,'The tow only counts on the long straight','rules');if(f==='pass'&&s.approach)R.a(8,'Braking zone','rules');
+   if(id==='bump_run'&&s.kind!=='hairpin')R.a(-8,'Too fast to move him here','rules');if(id==='block')R.a(-6,'Two lines into every braking zone','rules');break;}
+ if(t.cond==='night'){if(f==='pass')R.a(4,'Cool track grips','rules');if(id==='push_limit'||id==='hot_laps')R.a(6,'Cool track: push','rules');if(id==='save_tires')R.a(-8,'Tires last at night anyway','rules');}
+ else if(t.cond==='rain'){if(f==='draft')R.a(-10,'Spray: no tow','rules');if(f==='risk'||id==='dive_bomb'||id==='push_limit'||id==='hot_laps')R.a(-10,'Standing water','rules');
+  if(id==='save_tires')R.a(-8,'Rain tires barely wear','rules');if(id==='block')R.a(6,"He can't see past you in the spray",'rules');if(id==='evade')R.a(8,'Cars spinning ahead','rules');}}
+{const _d=driverOdds;driverOdds=function(cd,c,R){_d.apply(this,arguments);rulesOdds(cd,c,R);};}
+// short tracks: Bump and Run works from a second back (C# StockCards bump_run Can)
+{const cd=CARDS.bump_run,_can=cd.can;cd.can=c=>c.ahead&&c.gapA>0.7&&c.gapA<=1.0&&rulesOn(race&&race.track)&&trackKind(race.track)==='short'?0:_can(c);}
+// pace: tires fall off harder on an intermediate (every car), and downforce is speed on a road course (your setup)
+const RULES_PACE={intFalloff:0.06,roadAero:0.002};
+{const _pm=paceMult;paceMult=function(car){let m=_pm.apply(this,arguments);const t=race.track;if(!rulesOn(t))return m;const k=trackKind(t);
+  if(k==='int')m*=1-(1-car.tires/100)*RULES_PACE.intFalloff;
+  if(k==='road'&&car.isMe){const u=tuneOf();if(u&&u.aero)m*=1-RULES_PACE.roadAero*u.aero;}return m;};}
+// the garage, deck builder and race tip say what the rules do
+const KIND_TXT={ss:'Superspeedway rules: the pack runs single file. Drafting cards read +6 with a car pushing you; passing cards read −10. Low drag is fast here.',
+ int:'Intermediate rules: clean air and tire fall-off. Passing or drafting a car right ahead is dirty air (−10) unless your tires are 10 fresher (+6). Save the Tires, Hot Laps and the High Line read +8; worn tires cost more speed.',
+ short:'Short track rules: beating and banging. Bump and Run reads +10 and works from further back, Block +8; Dive Bomb −12 (he protects the bottom), drafting −8, and a loose setup costs passing cards 4 a notch.',
+ road:'Road course rules: braking zones. Passing cards read +8 into any corner; drafting reads −14 off the long straight, Bump and Run −8 outside a hairpin, Block −6. Downforce is fast here.'};
+const COND_TXT={night:'Night: the cool track grips. Passing cards +4, Push to the Limit and Hot Laps +6; Save the Tires −8 (tires last anyway).',
+ rain:'Rain: drafting −10 in the spray, risky moves −10 (Dive Bomb, Push to the Limit, Hot Laps, Send It), Save the Tires −8, Block +6, Evade +8. Handling counts double.'};
+function rulesText(t){const k=BAL.stockRules&&trackKind(t);if(!k)return '';return KIND_TXT[k]+(COND_TXT[t.cond]?' '+COND_TXT[t.cond]:'');}
+function cardFit(t,cd){const k=BAL.stockRules&&trackKind(t);if(!k)return 0;const f=cd.fam,id=ruleId(cd);let v=0;
+ if(k==='ss')v=f==='draft'?0.8:f==='pass'?-0.8:0;
+ else if(k==='int')v=(id==='save_tires'||id==='hot_laps'||id==='high_line')?0.8:(f==='draft'||id==='dive_bomb'||id==='bump_run')?-0.5:0;
+ else if(k==='short')v=(id==='bump_run'||id==='block')?0.8:(id==='dive_bomb'||f==='draft')?-0.8:0;
+ else v=(id==='dive_bomb'||id==='crossover')?0.8:f==='draft'?-1:(id==='bump_run'||id==='block')?-0.6:0;
+ if(t.cond==='night')v+=f==='pass'?0.3:(id==='push_limit'||id==='hot_laps')?0.5:id==='save_tires'?-0.6:0;
+ if(t.cond==='rain')v+=f==='draft'?-0.8:(f==='risk'||id==='dive_bomb'||id==='push_limit'||id==='hot_laps')?-0.8:id==='save_tires'?-0.6:id==='block'?0.5:id==='evade'?0.6:0;
+ return v;}
+function setupFit(t,u){const k=BAL.stockRules&&trackKind(t);if(!k||!u)return 0;let v=k==='road'?0.2*-(u.aero||0):k==='short'&&u.hand>0?-0.2*u.hand:0;if(t.cond==='rain'&&u.hand>0)v-=0.2*u.hand;return v;}
+{const _cs=cardScore;cardScore=function(id,t,u){return _cs.apply(this,arguments)+(t&&CARDS[id]?cardFit(t,CARDS[id]):0);};}
+// the garage's tune chip (same body as tuneFit, plus the setup fit of the rules)
+tuneFit=function(t,u){u=u||G.tune;const sp=(tunePace(t,u)-1)*100;let fit=sp;if(u.focus==='draft')fit+=0.4*t.draftBias;if(u.focus==='bumper')fit+=0.3*(t.contact-1.1)*2;if(u.focus==='longrun')fit+=0.4*(t.wear-0.8);
+ fit+=setupFit(t,u);return fit>0.15?['good','Good fit here']:fit<-0.15?['bad','Poor fit here']:['ok','Fine here'];};
+function rulesPanel(t){const x=rulesText(t);return x?`<p class="trk-rules" style="font-size:13px;margin:4px 0 0;color:#c9d3e6">${ic('shape')} ${esc(x)}</p>`:'';}
+{const _sg=showGarage;showGarage=function(){_sg.apply(this,arguments);const t=G&&TRACKS[arcTi(G.raceIdx)],el=document.getElementById('garage');if(!t||!el||el.querySelector('.trk-rules'))return;
+  const h=[...el.querySelectorAll('h2')].find(h=>h.textContent===t.name);const p=h&&h.nextElementSibling;if(p)p.insertAdjacentHTML('afterend',rulesPanel(t));};}
+{const _db=showDeckBuilder;showDeckBuilder=function(){_db.apply(this,arguments);const t=G&&TRACKS[arcTi(G.raceIdx)],el=document.getElementById('deckb');if(!t||!el||el.querySelector('.trk-rules'))return;
+  const h=[...el.querySelectorAll('h2')].find(h=>/^Race deck for/.test(h.textContent));const s=h&&h.nextElementSibling;if(s)s.insertAdjacentHTML('afterend',rulesPanel(t));};}
+
+/* ---------- three rotating stock calendars ---------- */
+const STOCK_CALS=[
+ ['talon','carver','mill','ridge','harbor','iron','talonn','copper','milln','carvern'],
+ ['talonn','harbor','iron','ridgew','carvern','milln','talon','copperr','mill','harborl'],
+ ['talon','carvern','milln','copper','harborl','mill','talonn','ridgew','iron','carver']];
+const OLD_MIXED=SCHED.mixed.ids.slice();
+function stockSeason(g){g=g||G;return g?(g.past||[]).filter(p=>(p.series||'stock')==='stock').length+1:1;}
+function stockCal(g){g=g||((screen==='title'||!G)?null:G);if(!g)return STOCK_CALS[0];
+ const fresh=()=>STOCK_CALS[(stockSeason(g)-1)%STOCK_CALS.length].slice();
+ if(g.sched!=='mixed')return fresh(); // only a stock season keeps its calendar
+ // a save from before Q193 that is part-way through a season keeps the old calendar for the rest of it
+ if(!g.cal)g.cal=(g.results&&g.results.length)?OLD_MIXED.slice():fresh();
+ return g.cal;}
+Object.defineProperty(SCHED.mixed,'ids',{get(){return stockCal();},set(v){},configurable:true});
+SCHED.mixed.n='Stock car series';
+// a new season, or a new series, draws its calendar afresh
+{const _sw=seasonWrap;seasonWrap=function(){const out=_sw.apply(this,arguments);if(G){G.cal=null;saveSeason();}return out;};}
+{const _nc=newCareer;newCareer=function(){_nc.apply(this,arguments);if(G)G.cal=null;};}
+// seasonRaces/arcTi read SCHED[g.sched] with g possibly not the live G (the save preview): give stockCal that career
+{const _sr=seasonRaces;seasonRaces=function(g){g=g||G;if(g&&g.sched==='mixed'){const ids=stockCal(g);return ids.map((id,i)=>({i,t:TRACKS.find(x=>x.id===id),ev:evName(i,g)||'Race '+(i+1)}));}return _sr.apply(this,arguments);};}
+// the calendar shows the variant's tag next to the track
+{const _ch=calendarHTML;calendarHTML=function(){let h=_ch.apply(this,arguments);for(const t of TRACKS)if(t.tag){const a=`${esc(t.short)} <span class="muted" style="font-size:12px">${esc(t.type)}</span>`;h=h.split(a).join(a+` <span class="tier t-strong" style="font-size:11px">${t.tag}</span>`);}return h;};}
+
+/* ---------- night and rain on the track view ---------- */
+const COND_FX={night:{mul:'#3c4a78',glow:'rgba(255,236,190,.10)'},rain:{mul:'#8d96a6'}};
+{const _r=render;render=function(dt){_r.apply(this,arguments);const t=race&&race.track,fx=t&&COND_FX[t.cond];if(!fx||window.__gfdHeadless)return;
+  g.save();g.globalCompositeOperation='multiply';g.fillStyle=fx.mul;g.fillRect(0,0,W,H);g.restore();
+  if(t.cond==='night'){g.save();g.globalCompositeOperation='screen';const gr=g.createRadialGradient(W/2,H*0.42,0,W/2,H*0.42,Math.max(W,H)*0.6);gr.addColorStop(0,fx.glow);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,W,H);g.restore();}
+  if(t.cond==='rain'){const k=race.t||0;g.save();g.strokeStyle='rgba(210,220,235,.28)';g.lineWidth=1;g.beginPath();
+   for(let i=0;i<140;i++){const x=((i*97.3+k*60)%(W+80))-40,y=((i*57.1+k*900)%(H+40))-20;g.moveTo(x,y);g.lineTo(x-6,y+16);}g.stroke();g.restore();}};}
+
+window.__gfdTracks={STOCK_CALS,stockCal,stockSeason,trackKind,rulesOn,rulesOdds,rulesText,cardFit,setupFit,RULES_PACE,KIND_TXT,COND_TXT,ruleId};
+</script>
+<script id="pool-js">
+/* ================= Board Q197: the bigger card pool in the browser (ports Unity board Q169, PR #44) =================
+   Stock car and late model cards 25 -> 72 (47 new), kart cards 13 -> 26 (13 new), 11 + 3 rares. Line for line from
+   Cards/PoolCards.cs and Cards/KartPoolCards.cs. The personas' starting decks are unchanged (the parity baseline is not
+   touched); the new cards come from reward picks like any other card.
+   - kin: the older card a new one counts as for the track rules, conditions, shapes and the deck builder's track fit.
+   - narrow: only useful in a short window (restarts, cautions, the last laps); the deck builder scores it 1 lower.
+   - Signature cards (9 rares): when one lands it sets your stance for the rest of the race. One signature card a race,
+     never fails (a neutral sets the stance at half strength). STANCES below; the hooks are in this block.
+   Note (same as the C# card): sprint() is "30 laps or fewer", which every stock track is, so the sprint bonus is always on. */
+const sprint=c=>c.track.laps<=30;
+const left=c=>c.track.laps-c.car.dist;
+const buffN=(v,src)=>buff(v,null,src);
+const POOL_CARDS={
+ ride_bumper:{n:"Ride His Bumper",fam:'draft',rar:'common',cost:{},kin:'tuck_in',txt:"Sit right on his bumper: +2.5% speed for 15 s. He gets nervous: -0.2 s for him.",real:"Filling his mirror so he has to think about you instead of the car ahead.",can:c=>c.ahead == null ? 'No car ahead' : c.gapA > 0.8 ? "Get closer first" : null,read(c,R){ R.b(58); if (c.gapA < 0.3) R.a(14, "On his bumper"); else if (c.gapA < 0.6) R.a(4, "Close"); else R.a(-10, "A bit far back"); R.a(Math.round(c.track.draftBias * 10), c.track.type); if (c.ahead != null && c.ahead.trait == 'rookie') R.a(6, "Rookie ahead"); },fx:{cs:c=>{ pace(c.car, 1.03, 18); slow(c.ahead, 0.35); mom(1); },s:c=>{ pace(c.car, 1.025, 15); slow(c.ahead, 0.2); },n:c=>pace(c.car, 1.01, 8),f:c=>slow(c.car, 0.3)}},
+ fuel_draft:{n:"Coast in the Draft",fam:'draft',rar:'common',cost:{},kin:'tuck_in',txt:"Let the car ahead pull you along: +1.5% speed and tire wear -25% for 25 s.",real:"Riding in the draft to save the car while you wait for the run.",can:c=>c.ahead == null ? 'No car ahead' : c.gapA > c.track.draftRange * 1.5 ? "Out of the draft" : null,read(c,R){ R.b(64); const d= c.track.draftRange; if (c.gapA < d * 0.6) R.a(10, "Tucked in"); else if (c.gapA > d) R.a(-12, "Edge of the draft"); R.a(Math.round(c.track.draftBias * 8), c.track.type); if (c.behind != null && c.gapB < 0.4) R.a(-8, "Pressure behind"); },fx:{cs:c=>{ pace(c.car, 1.02, 30); wearFx(c.car, 0.65, 30); mom(1); },s:c=>{ pace(c.car, 1.015, 25); wearFx(c.car, 0.75, 25); },n:c=>wearFx(c.car, 0.85, 15),f:c=>slow(c.car, 0.25)}},
+ run_down:{n:"Run Him Down",fam:'draft',rar:'common',cost:{},kin:'tuck_in',txt:"Close a gap of 0.6 to 3 s: +4% speed for 8 s.",real:"Hitting your marks lap after lap to catch the car ahead.",can:c=>c.ahead == null ? 'No car ahead' : c.gapA < 0.6 ? "Already on him" : c.gapA > 3 ? "Too far to catch" : null,read(c,R){ R.b(60); if (c.tires > 70) R.a(8, "Fresh tires"); else if (c.tires < 45) R.a(-12, "Worn tires"); if (c.car.damage > 20) R.a(-8, "Damaged car"); if (sprint(c)) R.a(6, "Sprint race"); },fx:{cs:c=>{ pace(c.car, 1.05, 9); mom(1); },s:c=>pace(c.car, 1.04, 8),n:c=>pace(c.car, 1.02, 6),f:c=>slow(c.car, 0.2)}},
+ pull_alongside:{n:"Pull Alongside",fam:'draft',rar:'uncommon',cost:{},kin:'side_draft',txt:"Use the run to pull alongside at the end of the straight and clear him into the corner.",real:"Pulling out of the draft with enough run to get your nose to his door.",can:c=>c.ahead == null ? 'No car ahead' : c.gapA > 0.9 ? "Get in the draft first" : null,read(c,R){ R.b(48); if (c.gapA < 0.35) R.a(12, "Big run"); else if (c.gapA > 0.6) R.a(-8, "Small run"); if (c.seg.approach) R.a(14, "End of the straight"); else if (c.seg.turn) R.a(-16, "In the corner"); R.a(Math.round(c.track.draftBias * 12), c.track.type); },fx:{cs:c=>{ overtake(c.car, 1); mom(2); },s:c=>{ overtake(c.car, 1); mom(1); },n:c=>pace(c.car, 1.015, 5),f:c=>slow(c.car, 0.4),cf:c=>wreck(c.car, c.ahead, "pulls out right into his quarter panel")}},
+ lead_draft:{n:"Lead the Draft",fam:'draft',rar:'uncommon',cost:{},kin:'clear_air',txt:"Up front with a line behind you: +2.5% speed for 20 s and cars behind barely get by for 10 s.",real:"Picking the lane the pack follows, so the push comes to you.",can:c=>c.behind == null || c.gapB > c.track.draftRange ? "Needs a car in your draft" : c.pos > 5 ? "Top 5 only" : null,read(c,R){ R.b(58); if (c.pos == 1) R.a(10, "Leading"); R.a(Math.round(c.track.draftBias * 12), c.track.type); if (c.gapB < 0.3) R.a(6, "Pushed from behind"); },fx:{cs:c=>{ pace(c.car, 1.03, 24); blockFor(c.car, 14); mom(1); },s:c=>{ pace(c.car, 1.025, 20); blockFor(c.car, 10); },n:c=>pace(c.car, 1.01, 10),f:c=>{ if (c.behind != null) overtake(c.behind, 1); }}},
+ late_apex:{n:"Late Apex",fam:'pass',rar:'common',cost:{tire:4},kin:'crossover',txt:"Square off the corner and beat him off it. Pass the car ahead.",real:"Turning in late so you can get on the throttle first.",can:c=>c.ahead == null ? 'No car ahead' : c.gapA > 1 ? "Too far back" : null,read(c,R){ R.b(48); if (c.gapA < 0.4) R.a(10, "Right on him"); else if (c.gapA > 0.7) R.a(-10, "Not close yet"); if (c.seg.turn) R.a(14, "Through the corner"); else if (c.seg.approach) R.a(4, "Corner entry"); else R.a(-14, "On the straight"); if (c.tires > 70) R.a(6, "Fresh tires"); },fx:{cs:c=>{ overtake(c.car, 1); mom(2); },s:c=>{ overtake(c.car, 1); mom(1); },n:c=>{ },f:c=>slow(c.car, 0.5)}},
+ go_around:{n:"Go Around Him",fam:'pass',rar:'common',cost:{tire:3},kin:'high_line',txt:"Take the long way round the outside. Pass the car ahead.",real:"Carrying more speed on the outside line than he can on the bottom.",can:c=>c.ahead == null ? 'No car ahead' : c.gapA > 1 ? "Too far back" : null,read(c,R){ R.b(46); if (c.seg.turn) R.a(12, "Mid-corner"); else if (c.seg.straight) R.a(-10, "No corner to go round"); if (c.ahead != null && c.tires > c.ahead.tires + 8) R.a(10, "Better tires than him"); if (c.gapA < 0.4) R.a(6, "Alongside"); },fx:{cs:c=>{ overtake(c.car, 1); pace(c.car, 1.02, 8); mom(1); },s:c=>overtake(c.car, 1),n:c=>pace(c.car, 1.01, 6),f:c=>slow(c.car, 0.5)}},
+ fake_switch:{n:"Fake and Switch",fam:'pass',rar:'common',cost:{},noHeat:1,txt:"Show him one lane, take the other. He loses 0.3 s and your next passing card gets +12.",real:"A look to the inside that makes the driver ahead protect the wrong lane.",can:c=>c.ahead == null ? 'No car ahead' : c.gapA > 1.2 ? "Too far back" : null,read(c,R){ R.b(60); if (c.gapA < 0.5) R.a(8, "In his mirrors"); if (c.ahead == null) return; if (c.ahead.trait == 'veteran') R.a(-10, "He has seen it before"); if (c.ahead.trait == 'rookie') R.a(8, "Rookie bites"); },fx:{cs:c=>{ slow(c.ahead, 0.5); buff(16,'pass', "Fake and Switch"); },s:c=>{ slow(c.ahead, 0.3); buff(12,'pass', "Fake and Switch"); },n:c=>buff(5,'pass', "Fake and Switch"),f:c=>slow(c.car, 0.2)}},
+ rub_racing:{n:"Rubbin' Is Racin'",fam:'pass',rar:'common',cost:{tire:3},kin:'bump_run',txt:"Lean on his door. He loses 0.5 s and you gain +2% speed for 6 s. Critical: you clear him.",real:"Door to door contact that nobody calls dirty.",can:c=>c.ahead == null ? 'No car ahead' : c.gapA > 0.6 ? "Get alongside first" : null,read(c,R){ R.b(52); if (c.gapA < 0.25) R.a(10, "Door to door"); if (c.track.contact > 1.2) R.a(12, "Short track"); if (c.track.draftBias > 0.8) R.a(-16, "Too fast here"); if (c.ahead != null && c.ahead.trait == 'wall') R.a(-8, "He leans back"); },fx:{cs:c=>{ overtake(c.car, 1); slow(c.ahead, 0.6); mom(1); },s:c=>{ slow(c.ahead, 0.5); pace(c.car, 1.02, 6); mom(1); },n:c=>slow(c.ahead, 0.15),f:c=>{ slow(c.car, 0.4); dmg(c.car, 5); },cf:c=>wreck(c.car, c.ahead, "hooks him in the right rear")}},
+ corner_exit:{n:"Drive Off the Corner",fam:'pass',rar:'common',cost:{},kin:'high_line',txt:"Better drive off the corner: pass him down the next straight. Never wrecks.",real:"Getting to the throttle a beat earlier than the car ahead.",can:c=>c.ahead == null ? 'No car ahead' : c.gapA > 0.9 ? "Too far back" : null,read(c,R){ R.b(44); if (c.seg.turn) R.a(12, "Corner exit"); else if (c.seg.approach) R.a(-8, "Corner entry"); if (c.ahead != null && c.tires > c.ahead.tires + 10) R.a(10, "Better tires than him"); if (c.gapA < 0.4) R.a(6, "Right on him"); R.a(Math.round((c.car.stats.handling - 5) * 1.5), "Handling"); },fx:{cs:c=>{ overtake(c.car, 1); mom(1); },s:c=>overtake(c.car, 1),n:c=>pace(c.car, 1.01, 5),f:c=>slow(c.car, 0.3)}},
+ slide_job:{n:"Slide Job",fam:'pass',rar:'uncommon',cost:{tire:6},kin:'bump_run',txt:"Drive in under him and slide up across his nose. Pass him; he loses 0.6 s.",real:"The dirt-track move: dive low, slide up in front, close the door.",can:c=>c.ahead == null ? 'No car ahead' : c.gapA > 1 ? "Too far back" : null,read(c,R){ R.b(46); if (c.seg.approach) R.a(12, "Corner entry"); else if (c.seg.straight) R.a(-12, "Nowhere to slide"); if (c.track.contact > 1.2) R.a(10, "Short track"); if (c.gapA < 0.4) R.a(8, "Right on him"); if (c.tires < 45) R.a(-10, "Worn tires"); },fx:{cs:c=>{ overtake(c.car, 1); slow(c.ahead, 1); mom(2); },s:c=>{ overtake(c.car, 1); slow(c.ahead, 0.6); mom(1); },n:c=>{ },f:c=>{ slow(c.car, 0.7); dmg(c.car, 6); },cf:c=>wreck(c.car, c.ahead, "slides up into his nose and they both go")}},
+ three_wide:{n:"Three Wide",fam:'pass',rar:'rare',cost:{tire:6},kin:'dive_bomb',txt:"Make it three wide and come out ahead of both. Pass 2 cars, or 3 on a critical.",real:"Splitting two cars that are racing each other.",can:c=>c.ahead == null ? 'No car ahead' : c.gapA > 0.8 ? "Too far back" : c.pos <= 2 ? "Needs two cars ahead" : null,read(c,R){ R.b(46); const a2= c.ahead != null ? aheadOf(c.ahead) : null; if (a2 != null && gapSec(a2, c.ahead) < 0.4) R.a(12, "They're racing each other"); else R.a(-10, "Spread out ahead"); if (c.seg.approach || c.seg.turn) R.a(8, "Corner"); else R.a(-8, "On the straight"); if (c.tires > 70) R.a(6, "Fresh tires"); },fx:{cs:c=>{ overtake(c.car, 3); mom(2); },s:c=>{ overtake(c.car, 2); mom(1); },n:c=>overtake(c.car, 1),f:c=>{ slow(c.car, 0.8); dmg(c.car, 6); },cf:c=>wreck(c.car, c.ahead, "runs out of room three wide", true)}},
+ cover_bottom:{n:"Cover the Bottom",fam:'defend',rar:'common',cost:{},kin:'block',txt:"Take the inside line into the corner. Cars behind barely get by you for 15 s. Never wrecks.",real:"Protecting the bottom lane so he has to go the long way.",can:c=>c.behind == null ? "No one behind" : c.gapB > 1.5 ? "No one close behind" : null,read(c,R){ R.b(56); if (c.gapB < 0.4) R.a(10, "He's on you"); else if (c.gapB > 0.9) R.a(-8, "Early"); if (c.seg.approach) R.a(10, "Corner entry"); else if (c.seg.straight) R.a(-4, "On the straight"); },fx:{cs:c=>{ blockFor(c.car, 22); mom(1); },s:c=>blockFor(c.car, 15),n:c=>blockFor(c.car, 6),f:c=>slow(c.car, 0.3)}},
+ kill_run:{n:"Kill His Run",fam:'defend',rar:'common',cost:{},kin:'block',txt:"Pull up in front of his nose to take his air. The car behind loses 0.5 s.",real:"Moving up to take the air off the nose of a car with a run.",can:c=>c.behind == null ? "No one behind" : c.gapB > 1 ? "No one close behind" : null,read(c,R){ R.b(56); if (c.gapB < 0.4) R.a(10, "He's got a run"); if (!c.seg.turn) R.a(8, "On the straight"); else R.a(-6, "Mid-corner"); R.a(Math.round(c.track.draftBias * 6), c.track.type); },fx:{cs:c=>{ slow(c.behind, 0.8); mom(1); },s:c=>slow(c.behind, 0.5),n:c=>slow(c.behind, 0.2),f:c=>slow(c.car, 0.3),cf:c=>wreck(c.car, c.behind, "moves up just as he pulls out")}},
+ hold_lane:{n:"Hold Your Lane",fam:'defend',rar:'common',cost:{},kin:'block',txt:"Close racing: run your line and don't give an inch. Cars behind barely get by you for 10 s and +1% speed.",real:"Staying predictable in a close fight so he has to make the move work.",can:c=>race.sideBy != null || (c.behind != null && c.gapB < 0.6) ? null : "Only in close racing",read(c,R){ R.b(64); if (race.sideBy != null) R.a(6, "Side by side"); if (c.seg.turn) R.a(4, "You have the line"); if (c.behind != null && c.tires < c.behind.tires - 10) R.a(-8, "His tires are fresher"); },fx:{cs:c=>{ blockFor(c.car, 14); pace(c.car, 1.015, 10); mom(1); },s:c=>{ blockFor(c.car, 10); pace(c.car, 1.01, 10); },n:c=>blockFor(c.car, 4),f:c=>slow(c.car, 0.25)}},
+ drive_mirror:{n:"Drive the Mirror",fam:'defend',rar:'uncommon',cost:{},kin:'block',txt:"Watch him and cover every look: cars behind barely get by you for 20 s, but -1% speed.",real:"Racing the car behind instead of the car ahead.",can:c=>c.behind == null ? "No one behind" : c.gapB > 1.2 ? "No one close behind" : null,read(c,R){ R.b(56); if (c.gapB < 0.5) R.a(8, "He's on you"); if (left(c) < 5) R.a(8, "Closing laps"); },fx:{cs:c=>{ blockFor(c.car, 25); mom(1); },s:c=>{ blockFor(c.car, 20); pace(c.car, 0.99, 20); },n:c=>{ blockFor(c.car, 10); pace(c.car, 0.99, 10); },f:c=>{ if (c.behind != null) overtake(c.behind, 1); }}},
+ own_race:{n:"Run Your Own Race",fam:'defend',rar:'common',cost:{},kin:'clear_air',txt:"Ignore the cars around you: +1.5% speed and tire wear -15% for 20 s. Never fails.",real:"Hitting your marks and letting the race come to you.",read(c,R){ R.b(62); if (c.behind != null && c.gapB < 0.4) R.a(-8, "Pressure behind"); if (c.ahead == null || c.gapA > 1.5) R.a(6, "Clean air"); },fx:{cs:c=>{ pace(c.car, 1.02, 24); wearFx(c.car, 0.8, 24); mom(1); },s:c=>{ pace(c.car, 1.015, 20); wearFx(c.car, 0.85, 20); },n:c=>pace(c.car, 1.005, 10)}},
+ manage_gap:{n:"Manage the Gap",fam:'defend',rar:'common',cost:{},kin:'clear_air',txt:"Keep the car behind out of reach: +2% speed for 20 s. Needs a car 0.5 to 3 s behind.",real:"Watching the board and answering every lap he gains.",can:c=>c.behind == null ? "No one behind" : c.gapB < 0.5 ? "He's already on you" : c.gapB > 3 ? "Nobody near" : null,read(c,R){ R.b(62); if (c.tires > 60) R.a(6, "Tires are good"); if (c.pos <= 3) R.a(6, "Running up front"); },fx:{cs:c=>{ pace(c.car, 1.03, 22); mom(1); },s:c=>pace(c.car, 1.02, 20),n:c=>pace(c.car, 1.01, 10),f:c=>slow(c.car, 0.2)}},
+ pinch_exit:{n:"Pinch Him on Exit",fam:'defend',rar:'uncommon',cost:{tire:2},kin:'block',txt:"Run him out of room off the corner. The car behind loses 0.8 s and backs off for 10 s.",real:"Drifting up off the corner so he has to lift.",can:c=>c.behind == null ? "No one behind" : c.gapB > 0.8 ? "No one close behind" : null,read(c,R){ R.b(50); if (c.seg.turn) R.a(12, "Corner exit"); else R.a(-10, "No corner"); if (c.gapB < 0.3) R.a(8, "He's alongside"); if (c.behind != null && c.behind.trait == 'wall') R.a(-8, "He won't lift"); },fx:{cs:c=>{ slow(c.behind, 1.2); blockFor(c.car, 14); mom(1); },s:c=>{ slow(c.behind, 0.8); blockFor(c.car, 10); },n:c=>slow(c.behind, 0.2),f:c=>{ slow(c.car, 0.4); dmg(c.car, 4); },cf:c=>wreck(c.car, c.behind, "pinches him into the wall and gets turned")}},
+ feather:{n:"Feather the Throttle",fam:'car',rar:'common',cost:{},kin:'save_tires',txt:"Gentle on the gas off the corners: tire wear -40% for 25 s, -0.5% speed.",real:"Rolling into the throttle so the rear tires don't spin.",read(c,R){ R.b(64); if (c.tires > 70) R.a(10, "Early in the run"); else if (c.tires < 40) R.a(-16, "Too late"); if (c.behind != null && c.gapB < 0.4) R.a(-10, "Pressure behind"); },fx:{cs:c=>{ wearFx(c.car, 0.5, 30); mom(1); },s:c=>{ wearFx(c.car, 0.6, 25); pace(c.car, 0.995, 25); },n:c=>{ wearFx(c.car, 0.8, 15); pace(c.car, 0.995, 15); },f:c=>pace(c.car, 0.98, 8)}},
+ pedal_down:{n:"Pedal Down",fam:'car',rar:'common',cost:{tire:5},kin:'push_limit',txt:"Flat out: +3% speed for 15 s. Reads better in a sprint race.",real:"No saving anything: every lap at ten tenths.",read(c,R){ R.b(58); if (c.tires > 70) R.a(8, "Fresh tires"); else if (c.tires < 45) R.a(-16, "Worn tires"); if (sprint(c)) R.a(10, "Sprint race"); if (c.car.damage > 20) R.a(-8, "Damaged car"); },fx:{cs:c=>{ pace(c.car, 1.04, 16); mom(1); },s:c=>pace(c.car, 1.03, 15),n:c=>pace(c.car, 1.015, 8),f:c=>{ slow(c.car, 0.4); dmg(c.car, 4); }}},
+ quali_trim:{n:"Qualifying Trim",fam:'car',rar:'rare',cost:{tire:10},kin:'hot_laps',txt:"Everything taped up and trimmed out: +5% speed for 15 s, draw a card, and in a sprint race you go by a car less than 1 s ahead.",real:"The car on the edge, the way it ran in qualifying.",read(c,R){ R.b(48); if (c.tires > 75) R.a(12, "Fresh tires"); else if (c.tires < 45) R.a(-20, "Worn tires"); if (sprint(c)) R.a(14, "Sprint race"); if (c.car.damage > 15) R.a(-12, "Damaged car"); },fx:{cs:c=>{ pace(c.car, 1.06, 16); draw(1); mom(1); if (sprint(c) && c.ahead != null && c.gapA < 1) overtake(c.car, 1); },s:c=>{ pace(c.car, 1.05, 15); draw(1); if (sprint(c) && c.ahead != null && c.gapA < 1) overtake(c.car, 1); },n:c=>pace(c.car, 1.025, 8),f:c=>{ slow(c.car, 0.5); dmg(c.car, 8); },cf:c=>wreck(c.car, null, "gets loose on the edge and backs it in")}},
+ brake_bias:{n:"Brake Bias Adjust",fam:'car',rar:'common',cost:{},txt:"Dial the brakes forward: your next Passing card +10 and +1% speed for 10 s. Never fails.",real:"A turn of the bias knob in the cockpit before the braking zone.",read(c,R){ R.b(66); if (dzOf(c.car).nose > 10) R.a(-8, "Nose damage"); if (c.track.contact > 1.2 || !!c.track.path) R.a(6, "Heavy braking here"); },fx:{cs:c=>{ buff(14,'pass', "Brake Bias"); pace(c.car, 1.015, 10); mom(1); },s:c=>{ buff(10,'pass', "Brake Bias"); pace(c.car, 1.01, 10); },n:c=>buff(5,'pass', "Brake Bias")}},
+ cool_brakes:{n:"Cool the Car Down",fam:'car',rar:'common',cost:{},txt:"Ease off a lap to cool the brakes and engine: fixes 6 damage (10 on a critical), -1% speed for 10 s. Never fails.",real:"Getting out of the draft and into clean air to bring the temps down.",read(c,R){ R.b(64); if (c.car.damage > 10) R.a(8, "Car is hurting"); if (c.behind != null && c.gapB < 0.4) R.a(-10, "Pressure behind"); },fx:{cs:c=>{ dzFix(c.car,10,'nose'); mom(1); },s:c=>{ dzFix(c.car,6,'nose'); pace(c.car, 0.99, 10); },n:c=>{ dzFix(c.car,3,'nose'); pace(c.car, 0.99, 10); }}},
+ smooth_inputs:{n:"Smooth Inputs",fam:'car',rar:'uncommon',cost:{},kin:'save_tires',txt:"Quiet hands and feet: tire wear -30% for 40 s and +25% Focus.",real:"The smooth driver who is quicker than he looks.",read(c,R){ R.b(64); R.a(Math.round((c.car.stats.consistency - 5) * 2), "Consistency"); if (c.behind != null && c.gapB < 0.4) R.a(-8, "Pressure behind"); },fx:{cs:c=>{ wearFx(c.car, 0.6, 45); race.focusMeter = Math.min(1, race.focusMeter + 0.35); mom(1); },s:c=>{ wearFx(c.car, 0.7, 40); race.focusMeter = Math.min(1, race.focusMeter + 0.25); },n:c=>wearFx(c.car, 0.85, 20),f:c=>pace(c.car, 0.985, 8)}},
+ clean_lap:{n:"Clean Lap",fam:'car',rar:'common',cost:{},txt:"One tidy lap: +2% speed for 12 s, no tire cost. Reads better in a sprint race.",real:"Hitting every mark on one lap without abusing the tires.",read(c,R){ R.b(62); if (c.car.damage > 20) R.a(-8, "Damaged car"); if (sprint(c)) R.a(8, "Sprint race"); if (c.behind != null && c.gapB < 0.3) R.a(-6, "Pressure behind"); },fx:{cs:c=>{ pace(c.car, 1.025, 14); mom(1); },s:c=>{ pace(c.car, 1.02, 12); mom(1); },n:c=>pace(c.car, 1.01, 8),f:c=>slow(c.car, 0.2)}},
+ track_bar:{n:"Track Bar Adjustment",fam:'car',rar:'uncommon',cost:{},txt:"Free the car up from the cockpit: fixes 6 damage and +1.5% speed for 20 s.",real:"Moving the track bar to fix a tight or loose car on the fly.",read(c,R){ R.b(60); if (c.car.damage > 10) R.a(6, "Car is off"); R.a(Math.round((G.stats.crewChief - 5) * 1.5), "Crew chief skill"); },fx:{cs:c=>{ dzFix(c.car,8,'side'); pace(c.car, 1.02, 24); mom(1); },s:c=>{ dzFix(c.car,6,'side'); pace(c.car, 1.015, 20); },n:c=>dzFix(c.car,3,'side'),f:c=>pace(c.car, 0.985, 10)}},
+ clear_high:{n:"Clear High",fam:'crew',rar:'common',cost:{},txt:"The spotter calls it: draw a card and your next card gets +6. Never fails.",real:"\"Clear high, clear high\" from the spotter's stand.",read(c,R){ R.b(70); R.a((G.stats.spotter - 5) * 2, "Spotter skill"); },fx:{cs:c=>{ draw(1); buffN(10, "Clear High"); mom(1); },s:c=>{ draw(1); buffN(6, "Clear High"); },n:c=>draw(1)}},
+ chief_plan:{n:"Chief's Plan",fam:'crew',rar:'common',cost:{},txt:"The crew chief lays out the next run: +1 Momentum and +15% Focus. Never fails.",real:"A plan on the radio that makes the next 20 laps make sense.",read(c,R){ R.b(68); R.a((G.stats.crewChief - 5) * 2, "Crew chief skill"); },fx:{cs:c=>{ mom(2); race.focusMeter = Math.min(1, race.focusMeter + 0.25); },s:c=>{ mom(1); race.focusMeter = Math.min(1, race.focusMeter + 0.15); },n:c=>race.focusMeter = Math.min(1, race.focusMeter + 0.1)}},
+ radio_check:{n:"Radio Check",fam:'crew',rar:'common',cost:{},txt:"The crew talks you down: Heat -2 and draw a card. Never fails.",real:"\"Breathe. It's a long race.\"",read(c,R){ R.b(70); if (race.heat >= 3) R.a(6, "You need it"); },fx:{cs:c=>{ race.heat = Math.max(0, race.heat - 3); draw(1); mom(1); },s:c=>{ race.heat = Math.max(0, race.heat - 2); draw(1); },n:c=>race.heat = Math.max(0, race.heat - 1)}},
+ second_wind:{n:"Second Wind",fam:'crew',rar:'rare',cost:{},txt:"Everything slows down: full Focus, draw 2 cards and +1 Momentum. Never fails.",real:"The moment late in a race when the driver locks in.",read(c,R){ R.b(64); if (c.car.dist / c.track.laps >= 0.5) R.a(8, "Second half"); if (race.focusMeter < 0.3) R.a(6, "Running on empty"); },fx:{cs:c=>{ race.focusMeter = 1; draw(2); mom(2); },s:c=>{ race.focusMeter = 1; draw(2); mom(1); },n:c=>{ race.focusMeter = Math.min(1, race.focusMeter + 0.4); draw(1); }}},
+ outside_restart:{n:"Fire Off the Outside",fam:'restart',rar:'common',cost:{},kin:'restart_jump',narrow:1,txt:"Drive it hard into turn one on the outside. Gain a spot, or 2 on a critical. Restarts only. Never wrecks.",real:"Using the momentum of the outside lane on a restart.",can:c=>race.window ? null : "Restarts only",read(c,R){ R.b(60); if (race.restartBuff != 0) R.a(race.restartBuff, "Chose the right lane"); if (c.pos <= 3) R.a(-6, "Front row"); },fx:{cs:c=>{ overtake(c.car, 2); mom(1); },s:c=>{ overtake(c.car, 1); mom(1); },n:c=>{ },f:c=>slow(c.car, 0.4)}},
+ push_restart:{n:"Push on the Restart",fam:'restart',rar:'common',cost:{},kin:'restart_jump',narrow:1,txt:"Push the car ahead through the restart zone: +5% speed for 6 s. Restarts only.",real:"Getting to the bumper of the car ahead as the green waves.",can:c=>!race.window ? "Restarts only" : c.ahead == null ? 'No car ahead' : null,read(c,R){ R.b(60); if (race.restartBuff != 0) R.a(race.restartBuff, "Chose the right lane"); R.a(Math.round(c.track.draftBias * 8), c.track.type); },fx:{cs:c=>{ pace(c.car, 1.06, 7); mom(2); },s:c=>{ pace(c.car, 1.05, 6); mom(1); },n:c=>pace(c.car, 1.02, 4),f:c=>slow(c.car, 0.4),cf:c=>wreck(c.car, c.ahead, "pushes him sideways on the restart")}},
+ warm_tires:{n:"Warm the Tires",fam:'pit',rar:'common',cost:{},narrow:1,txt:"Weave behind the pace car: your restart cards get +12 at the next restart. Caution only. Never fails.",real:"Scrubbing heat into the tires under yellow.",can:c=>race.phase==='caution' ? null : "Caution only",read(c,R){R.b(70);},fx:{cs:c=>race.restartBuff = Math.max(race.restartBuff, 16),s:c=>race.restartBuff = Math.max(race.restartBuff, 12),n:c=>race.restartBuff = Math.max(race.restartBuff, 6)}},
+ two_tires:{n:"Two Tires",fam:'pit',rar:'uncommon',cost:{},narrow:1,txt:"Right sides only: a quicker stop that beats the cars taking four. Success: gain a spot at the green (2 on a critical). Caution only, before your pit call locks.",real:"Trading left-side tire grip for track position.",can:c=>race.phase==='caution' && race.caution != null && !race.caution.done ? null : "Caution only, before your pit call locks",read(c,R){ R.b(58); if (c.tires > 45) R.a(8, "Lefts can go"); const lf= left(c); if (c.car.burn && c.car.fuel / c.car.burn >= lf) R.a(6, "Fuel to the end"); if (c.pos > 15) R.a(-8, "Deep in the field"); },fx:{cs:c=>{ race.caution.mine = 'two'; race.startGain = Math.max(race.startGain, 2); race.restartBuff = Math.max(race.restartBuff, 10); },s:c=>{ race.caution.mine = 'two'; race.startGain = Math.max(race.startGain, 1); },n:c=>race.caution.mine = 'two',f:c=>{ race.caution.mine = 'two'; race.startGain = -1; }}},
+ crew_huddle:{n:"Crew Huddle",fam:'pit',rar:'common',cost:{},narrow:1,txt:"The crew gets the tape and the hammer ready: fixes 8 damage and your stop is 1 s faster if you pit. Caution only. Never fails.",real:"The over-the-wall crew planning a repair before the car arrives.",can:c=>race.phase==='caution' ? null : "Caution only",read(c,R){ R.b(64); R.a((G.stats.crewChief - 5) * 2, "Crew chief skill"); if (c.car.damage > 10) R.a(6, "Car is hurting"); },fx:{cs:c=>{ dzFix(c.car,12,'side'); race.pitBonus = Math.max(race.pitBonus, 1.5); },s:c=>{ dzFix(c.car,8,'side'); race.pitBonus = Math.max(race.pitBonus, 1); },n:c=>dzFix(c.car,4,'side')}},
+ last_lap_lunge:{n:"Last Lap Lunge",fam:'risk',rar:'rare',cost:{tire:6},kin:'send_it',narrow:1,txt:"Everything you have left. Pass 2 cars, or 3 on a critical. The last 2 laps only.",real:"The move you only make when there is no next lap.",can:c=>left(c) > 2 ? "The last 2 laps only" : c.ahead == null ? 'No car ahead' : c.gapA > 1.2 ? "Too far back" : null,read(c,R){ R.b(50); if (left(c) <= 1) R.a(8, "White flag"); if (c.gapA < 0.4) R.a(8, "Right on him"); if (c.seg.approach) R.a(8, "Corner entry"); },fx:{cs:c=>{ overtake(c.car, 3); mom(2); },s:c=>{ overtake(c.car, 2); mom(1); },n:c=>overtake(c.car, 1),f:c=>{ slow(c.car, 0.8); dmg(c.car, 8); },cf:c=>wreck(c.car, c.ahead, "lunges and it all goes wrong on the last lap")}},
+ banzai:{n:"Banzai Lap",fam:'risk',rar:'uncommon',cost:{tire:12},kin:'push_limit',txt:"One lap over the limit: +7% speed for 8 s. Reads better in a sprint race.",real:"Driving in deeper than the car wants to go, every corner of one lap.",read(c,R){ R.b(46); if (c.tires > 70) R.a(10, "Fresh tires"); else if (c.tires < 45) R.a(-18, "Worn tires"); if (sprint(c)) R.a(10, "Sprint race"); if (c.car.damage > 20) R.a(-10, "Damaged car"); },fx:{cs:c=>{ pace(c.car, 1.08, 9); mom(2); },s:c=>{ pace(c.car, 1.07, 8); mom(1); },n:c=>pace(c.car, 1.03, 5),f:c=>{ slow(c.car, 0.6); dmg(c.car, 8); },cf:c=>wreck(c.car, null, "overdrives the corner and hits the wall")}},
+ wild_line:{n:"Wild Line",fam:'risk',rar:'common',cost:{tire:8},txt:"A line nobody else is running. Pass the car ahead, or 2 on a critical.",real:"Trying the lane that is either brilliant or a disaster.",can:c=>c.ahead == null ? 'No car ahead' : c.gapA > 1.2 ? "Too far back" : null,read(c,R){ R.b(46); if (c.gapA < 0.5) R.a(8, "Close"); if (c.seg.turn) R.a(8, "Mid-corner"); if (c.tires > 70) R.a(6, "Fresh tires"); },fx:{cs:c=>{ overtake(c.car, 2); mom(2); },s:c=>{ overtake(c.car, 1); mom(1); },n:c=>{ },f:c=>{ slow(c.car, 0.8); dmg(c.car, 5); },cf:c=>wreck(c.car, null, "finds out why nobody runs that line")}},
+ apron_dive:{n:"Use the Apron",fam:'risk',rar:'uncommon',cost:{tire:8},kin:'dive_bomb',txt:"Drop all four tires below the line and pass him. Critical: 2 cars.",real:"Using every inch of the track, and some that isn't.",can:c=>c.ahead == null ? 'No car ahead' : c.gapA > 1 ? "Too far back" : null,read(c,R){ R.b(48); if (c.seg.approach) R.a(12, "Corner entry"); else if (c.seg.straight) R.a(-10, "Too early"); if (c.gapA < 0.4) R.a(8, "Right on him"); if (!!c.track.path) R.a(-10, "No apron here"); },fx:{cs:c=>{ overtake(c.car, 2); mom(2); },s:c=>{ overtake(c.car, 1); mom(1); },n:c=>{ },f:c=>{ slow(c.car, 0.9); dmg(c.car, 6); },cf:c=>wreck(c.car, c.ahead, "loses it on the apron and slides up into him")}},
+ k_pair:{kart:1,n:"Pair Up",fam:'draft',rar:'common',cost:{},next:['k_pullout','k_latebrake','k_cutback'],txt:"Nose to tail with the kart ahead: you both get +3% speed for 10 s and you take a Tow pip.",real:"Two karts working together to break away from the pack.",can:c=>c.ahead == null ? 'No car ahead' : c.gapA > 0.8 ? "Get closer first" : null,read(c,R){ R.b(58); if (c.gapA < 0.3) R.a(10, "On his bumper"); if (c.seg.straight) R.a(8, "On the straight"); else if (c.seg.turn) R.a(-10, "Mid-corner"); if (c.ahead != null && c.ahead.trait == 'rookie') R.a(-6, "He won't work with you"); },fx:{cs:c=>{ pace(c.car, 1.035, 12); pace(c.ahead, 1.03, 10); kTow(2); mom(1); },s:c=>{ pace(c.car, 1.03, 10); pace(c.ahead, 1.03, 10); kTow(1); },n:c=>pace(c.car, 1.01, 6),f:c=>slow(c.car, 0.3)}},
+ k_cutback:{kart:1,n:"Cutback",fam:'pass',rar:'common',cost:{tire:3},next:['k_cover','k_tow','k_squeeze'],txt:"Run in deep behind him and cut back under on the exit. Pass the kart ahead.",real:"Giving up the entry to win the exit.",can:c=>c.ahead == null ? 'No car ahead' : c.gapA > 0.9 ? "Too far back" : null,read(c,R){ R.b(50); if (c.seg.turn) R.a(12, "Corner exit"); else if (c.seg.straight) R.a(-12, "No corner to cut back"); if (c.seg.kind == 'hairpin') R.a(6, "Tight hairpin"); if (c.gapA < 0.4) R.a(6, "Right on him"); },fx:{cs:c=>{ overtake(c.car, 1); mom(2); },s:c=>{ overtake(c.car, 1); mom(1); },n:c=>{ },f:c=>slow(c.car, 0.5)}},
+ k_dummy:{kart:1,n:"Dummy Move",fam:'pass',rar:'uncommon',cost:{},next:['k_outside','k_switch','k_cutback'],noHeat:1,txt:"Two looks down the inside. He covers for 6 s and loses 0.4 s.",real:"A double feint that leaves the kart ahead sitting on the inside.",can:c=>c.ahead == null ? 'No car ahead' : c.gapA > 1 ? "Too far back" : null,read(c,R){ R.b(54); if (c.seg.approach) R.a(10, "Braking zone"); if (c.gapA < 0.4) R.a(6, "In his mirrors"); if (c.ahead != null && c.ahead.trait == 'veteran') R.a(-12, "He has seen it before"); },fx:{cs:c=>{ c.ahead.kCover = race.t + 7; slow(c.ahead, 0.6); },s:c=>{ c.ahead.kCover = race.t + 6; slow(c.ahead, 0.4); },n:c=>c.ahead.kCover = race.t + 3,f:c=>slow(c.car, 0.3)}},
+ k_squeeze:{kart:1,n:"Squeeze Him",fam:'defend',rar:'common',cost:{},next:['k_smooth','k_tow','k_kerb'],txt:"Leave him half a kart width. Karts behind barely get by you for 12 s and he loses 0.3 s.",real:"Running the attacker toward the grass on the exit.",can:c=>c.behind == null ? "No one behind" : c.gapB > 0.8 ? "No one close behind" : null,read(c,R){ R.b(56); if (c.gapB < 0.3) R.a(10, "Alongside"); if (c.seg.turn) R.a(6, "Corner exit"); },fx:{cs:c=>{ blockFor(c.car, 16); slow(c.behind, 0.5); mom(1); },s:c=>{ blockFor(c.car, 12); slow(c.behind, 0.3); },n:c=>blockFor(c.car, 5),f:c=>{ slow(c.car, 0.3); kFair(1); }}},
+ k_door_shut:{kart:1,n:"Close the Door",fam:'defend',rar:'common',cost:{},next:['k_smooth','k_cutback'],txt:"Pick your line early into the braking zone. Karts behind barely get by you for 15 s. Never wrecks.",real:"Defending before the move starts instead of after.",can:c=>c.behind == null ? "No one behind" : c.gapB > 1.2 ? "No one close behind" : null,read(c,R){ R.b(56); if (c.seg.approach) R.a(10, "Braking zone"); if (c.gapB < 0.4) R.a(6, "He's on you"); else if (c.gapB > 0.9) R.a(-6, "Early"); },fx:{cs:c=>{ blockFor(c.car, 20); mom(1); },s:c=>blockFor(c.car, 15),n:c=>blockFor(c.car, 5),f:c=>slow(c.car, 0.3)}},
+ k_tires_in:{kart:1,n:"Bring the Tires In",fam:'car',rar:'common',cost:{},next:['k_limit','k_tow','k_kerb'],kin:'save_tires',txt:"Easy for a lap so the tires come in: tire wear -40% for 20 s and +1% speed.",real:"Not sliding the kart while the tires build heat.",read(c,R){ R.b(62); if (c.tires > 70) R.a(8, "Early in the run"); if (c.behind != null && c.gapB < 0.35) R.a(-10, "Pressure behind"); },fx:{cs:c=>{ wearFx(c.car, 0.5, 24); pace(c.car, 1.015, 20); mom(1); },s:c=>{ wearFx(c.car, 0.6, 20); pace(c.car, 1.01, 20); },n:c=>wearFx(c.car, 0.8, 10),f:c=>pace(c.car, 0.985, 6)}},
+ k_kerb:{kart:1,n:"Use the Kerb",fam:'car',rar:'common',cost:{tire:4},next:['k_owninside','k_outside','k_cutback'],kin:'push_limit',txt:"Clip the kerbs to straighten the corner: +3.5% speed for 8 s.",real:"Riding the rumble strips for a straighter line.",read(c,R){ R.b(56); if (c.seg.turn) R.a(10, "In the corner"); else if (c.seg.straight) R.a(-10, "No kerb here"); if (c.seg.kind == 'esses') R.a(8, "Straight-line the esses"); if (c.car.damage > 20) R.a(-8, "Bent kart"); },fx:{cs:c=>{ pace(c.car, 1.045, 9); mom(1); },s:c=>pace(c.car, 1.035, 8),n:c=>pace(c.car, 1.015, 5),f:c=>{ slow(c.car, 0.4); dmg(c.car, 4); },cf:c=>wreck(c.car, null, "launches off the kerb and flips")}},
+ k_wrench:{kart:1,n:"Dad's Wrench",fam:'crew',rar:'uncommon',cost:{},next:['k_tow','k_board','k_show'],txt:"The family crew fixes it at the fence: fixes 8 damage, pulls your fairing back one push, draw a card. Never fails.",real:"A wrench and a zip tie at the end of pit lane.",read(c,R){ R.b(68); if (c.car.damage > 10 || race.fair > 0) R.a(6, "Kart needs it"); },fx:{cs:c=>{ dzFix(c.car,12,'nose'); if (race.fair > 0 && !race.fairOut) race.fair--; draw(1); mom(1); },s:c=>{ dzFix(c.car,8,'nose'); if (race.fair > 0 && !race.fairOut) race.fair--; draw(1); },n:c=>dzFix(c.car,4,'nose')}},
+ k_breath:{kart:1,n:"Deep Breath",fam:'crew',rar:'common',cost:{},next:['k_show','k_cover','k_latebrake','k_dummy'],txt:"Reset under the helmet: +25% Focus and your next card gets +10. Never fails.",real:"One slow breath down the back straight.",read(c,R){ R.b(70); if (race.heat >= 2) R.a(6, "Heat's up"); },fx:{cs:c=>{ race.focusMeter = Math.min(1, race.focusMeter + 0.35); buffN(14, "Deep Breath"); mom(1); },s:c=>{ race.focusMeter = Math.min(1, race.focusMeter + 0.25); buffN(10, "Deep Breath"); },n:c=>race.focusMeter = Math.min(1, race.focusMeter + 0.1)}},
+ k_kamikaze:{kart:1,n:"Kamikaze Dive",fam:'risk',rar:'uncommon',cost:{tire:8},next:['k_cover','k_door_shut'],kin:'dive_bomb',txt:"From way back, all four wheels locked. Pass 1, or 2 on a critical.",real:"The dive from three kart lengths back that only works once a season.",can:c=>c.ahead == null ? 'No car ahead' : c.gapA > 1.6 ? "Too far back even for this" : null,read(c,R){ R.b(42); if (c.seg.approach && c.seg.kind == 'hairpin') R.a(14, "Hairpin braking zone"); else if (c.seg.approach) R.a(6, "Braking zone"); else R.a(-12, "Nowhere to brake"); if (covering(c.ahead)) R.a(-12, "He covered the inside"); if (c.tires < 45) R.a(-10, "Worn tires"); },fx:{cs:c=>{ overtake(c.car, 2); mom(2); },s:c=>{ overtake(c.car, 1); mom(1); },n:c=>{ },f:c=>{ slow(c.car, 0.8); dmg(c.car, 6); kFair(1); },cf:c=>wreck(c.car, c.ahead, "locks up and collects him")}},
+ k_last_corner:{kart:1,n:"Last Corner Lunge",fam:'risk',rar:'rare',cost:{tire:5},next:['k_cover','k_door_shut'],kin:'send_it',narrow:1,txt:"The final lap only: lunge down the inside. Pass 1, or 2 on a critical, and it spends no Tow.",real:"The move every kart race is decided by.",can:c=>c.track.laps - c.car.dist > 1 ? "The last lap only" : c.ahead == null ? 'No car ahead' : c.gapA > 1.2 ? "Too far back" : null,read(c,R){ R.b(54); if (c.seg.approach) R.a(12, "Braking zone"); if (c.gapA < 0.4) R.a(8, "Right on him"); R.a(4 * (race.tow||0), `Tow ×${race.tow||0}`); },fx:{cs:c=>{ overtake(c.car, 2); mom(2); },s:c=>{ overtake(c.car, 1); mom(1); },n:c=>{ },f:c=>{ slow(c.car, 0.6); dmg(c.car, 5); },cf:c=>wreck(c.car, c.ahead, "lunges and both karts end up in the grass")}},};
+const POOL_TOSS={ride_bumper:{k:'chain'},fuel_draft:{k:'cool'},run_down:{k:'buff',fam:'pass'},pull_alongside:{k:'charge'},lead_draft:{k:'focus',v:0.25},late_apex:{k:'chain'},go_around:{k:'setup'},fake_switch:{k:'buff',fam:'pass'},rub_racing:{k:'cool'},corner_exit:{k:'chain'},slide_job:{k:'cool'},three_wide:{k:'draw'},cover_bottom:{k:'chain'},kill_run:{k:'cool'},hold_lane:{k:'focus',v:0.25},drive_mirror:{k:'setup'},own_race:{k:'focus',v:0.25},manage_gap:{k:'charge'},pinch_exit:{k:'cool'},feather:{k:'cool'},pedal_down:{k:'chain'},quali_trim:{k:'draw'},brake_bias:{k:'setup'},cool_brakes:{k:'cool'},smooth_inputs:{k:'focus',v:0.3},clean_lap:{k:'chain'},track_bar:{k:'setup'},clear_high:{k:'draw'},chief_plan:{k:'charge'},radio_check:{k:'cool'},second_wind:{k:'draw'},outside_restart:{k:'charge'},push_restart:{k:'setup'},warm_tires:{k:'charge'},two_tires:{k:'charge'},crew_huddle:{k:'charge'},last_lap_lunge:{k:'draw'},banzai:{k:'cool'},wild_line:{k:'chain'},apron_dive:{k:'buff',fam:'pass'},k_pair:{k:'chain'},k_cutback:{k:'chain'},k_dummy:{k:'buff',fam:'pass'},k_squeeze:{k:'cool'},k_door_shut:{k:'chain'},k_tires_in:{k:'cool'},k_kerb:{k:'setup'},k_wrench:{k:'draw'},k_breath:{k:'focus',v:0.3},k_kamikaze:{k:'cool'},k_last_corner:{k:'draw'}};
+const POOL_DZ={ride_bumper:'nose',fuel_draft:'nose',run_down:'nose',pull_alongside:'side',lead_draft:'tail',late_apex:'side',go_around:'side',fake_switch:'side',rub_racing:'side',corner_exit:'side',slide_job:'nose',three_wide:'side',cover_bottom:'tail',kill_run:'tail',hold_lane:'side',drive_mirror:'tail',own_race:'tail',manage_gap:'tail',pinch_exit:'tail',feather:'side',pedal_down:'side',quali_trim:'side',brake_bias:'side',cool_brakes:'side',smooth_inputs:'side',clean_lap:'side',track_bar:'side',clear_high:'nose',chief_plan:'nose',radio_check:'nose',second_wind:'nose',outside_restart:'nose',push_restart:'nose',warm_tires:'side',two_tires:'side',crew_huddle:'side',last_lap_lunge:'side',banzai:'side',wild_line:'side',apron_dive:'side'};
+const STANCES={
+ freight_train:{n:'Freight Train',fams:['draft'],bonus:8,momOn:['draft']},
+ chrome_horn:{n:'Chrome Horn',fams:['pass'],bonus:6,heatMul:0.5,momOn:['pass']},
+ iron_wall:{n:'Iron Wall',fams:['defend'],bonus:10,momOn:['defend']},
+ long_run_setup:{n:'Long Run Setup',fams:['car'],bonus:6,tireMul:0.5,wear:0.8},
+ cool_head:{n:'Cool Head',fams:['crew'],bonus:8,heatMul:0.4,momOn:['crew']},
+ restart_ace:{n:'Restart Ace',fams:['restart','pit'],bonus:12,momOn:['restart']},
+ all_in:{n:'All In',fams:['risk'],bonus:12,other:-3,momOn:['risk']},
+ k_train_boss:{n:'Train Boss',fams:['draft'],bonus:8,towOnDraft:1},
+ k_smooth_op:{n:'Smooth Operator',fams:['car'],bonus:8,tireMul:0.5,wear:0.8,momOn:['car']}};
+function sigCard(id,n,fam,text,real,b,extra,more){return Object.assign({n,fam,rar:'rare',cost:{},stance:STANCES[id],
+  txt:text+' One signature card a race.',real,can:()=>race.stanceCard?'One signature card a race':0,
+  read(c,R){R.b(b);if(extra)extra(c,R);},
+  fx:{cs:c=>{setStance(id,1);mom(2);},s:c=>{setStance(id,1);mom(1);},n:c=>setStance(id,0.5)}},more||{});}
+Object.assign(POOL_CARDS,{
+ freight_train:sigCard('freight_train','Freight Train','draft','Signature. Stance for the rest of the race: Drafting cards +8, and each landed Drafting card gives +1 Momentum.',
+  "A driver who lives in the draft and knows every pack's next move.",82,(c,R)=>R.a(Math.round(c.track.draftBias*10),c.track.type)),
+ chrome_horn:sigCard('chrome_horn','Chrome Horn','pass','Signature. Stance for the rest of the race: Passing cards +6, Heat costs you half as much, and each landed Passing card gives +1 Momentum.',
+  'The driver everyone knows will move them, so they leave the door open.',80,(c,R)=>{if(c.track.contact>1.2)R.a(6,'Short track');}),
+ iron_wall:sigCard('iron_wall','Iron Wall','defend','Signature. Stance for the rest of the race: Defending cards +10, and each landed Defending card gives +1 Momentum.',
+  'The driver who is never easy to pass, and everybody knows it.',82,(c,R)=>{if(c.pos<=5)R.a(6,'Running up front');}),
+ long_run_setup:sigCard('long_run_setup','Long Run Setup','car','Signature. Stance for the rest of the race: tire wear -20%, a missed card costs half the tires, and Car cards +6.',
+  'A car built to be fastest at the end of a run, not the start.',82,(c,R)=>{if(c.track.wear>1)R.a(6,'Tires wear here');if(sprint(c))R.a(-10,'Sprint race');}),
+ cool_head:sigCard('cool_head','Cool Head','crew','Signature. Stance for the rest of the race: Heat costs 60% less, Crew cards +8, and each landed Crew card gives +1 Momentum. Landing it also clears 2 Heat.',
+  'The driver who never takes the bait.',84,(c,R)=>{if(race.heat>=2)R.a(6,"Heat's up");}),
+ restart_ace:sigCard('restart_ace','Restart Ace','restart','Signature. Stance for the rest of the race: Restart and Caution cards +12, and each landed Restart card gives +1 Momentum. Play it any time.',
+  'The driver who is worth two spots every time the green flag waves.',84,null,{narrow:1}),
+ all_in:sigCard('all_in','All In','risk','Signature. Stance for the rest of the race: High risk cards +12 and each one that lands gives +1 Momentum, but every other card -3.',
+  'The driver who would rather wreck than run fifth.',78),
+ k_train_boss:sigCard('k_train_boss','Train Boss','draft','Signature. Stance for the rest of the race: Drafting cards +8, and each landed Drafting card gives an extra Tow pip.',
+  'The kid every train forms behind.',82,(c,R)=>{if(kTrain(c.car)>1)R.a(6,'In a train');},{kart:1,next:['k_tow','k_pair','k_pullout']}),
+ k_smooth_op:sigCard('k_smooth_op','Smooth Operator','car','Signature. Stance for the rest of the race: tire wear -20%, a missed card costs half the tires, Car cards +8, and each landed Car card gives +1 Momentum.',
+  'The driver whose tires look new at the end of the final.',82,null,{kart:1,next:['k_smooth','k_tires_in','k_outside']})});
+{const ch=POOL_CARDS.cool_head.fx,cs=ch.cs,s=ch.s;ch.cs=c=>{cs(c);race.heat=Math.max(0,race.heat-2);};ch.s=c=>{s(c);race.heat=Math.max(0,race.heat-2);};}
+for(const id of ['freight_train','chrome_horn','iron_wall','long_run_setup','cool_head','restart_ace','all_in','k_train_boss','k_smooth_op'])POOL_TOSS[id]={k:'draw'};
+for(const k in POOL_CARDS){const d=POOL_CARDS[k];d.id=k;if(d.kart)d.kart=1;d.wreck=!!d.fx.cf;d.noFail=!d.fx.f&&!d.fx.cf;d.toss=POOL_TOSS[k];CARDS[k]=d;TOSS[k]=POOL_TOSS[k];}
+Object.assign(CARD_DZ,POOL_DZ);
+// promotion out of karts turns the new kart cards into their stock cousins (C# CardBook.KartToStock)
+Object.assign(K2S,{k_pair:'ride_bumper',k_cutback:'late_apex',k_dummy:'fake_switch',k_squeeze:'pinch_exit',k_door_shut:'cover_bottom',k_tires_in:'feather',k_kerb:'pedal_down',
+ k_wrench:'cool_brakes',k_breath:'chief_plan',k_kamikaze:'apron_dive',k_train_boss:'freight_train',k_smooth_op:'long_run_setup',k_last_corner:'last_lap_lunge'});
+
+/* ---------- stances ---------- */
+function setStance(id,lvl){const r=race,st=STANCES[id];if(!r||!st||lvl<=0)return;r.stance=st;r.stanceLvl=lvl;r.stanceCard=id;
+ const car=meCar();car.effects=car.effects.filter(e=>!e.stance);if(st.wear&&st.wear!==1)car.effects.push({type:'wear',mult:1-(1-st.wear)*lvl,until:1e12,stance:1});
+ r.stats.stance=id;commentate(`${st.n}${lvl<1?' (half strength)':''}: that's how you're racing the rest of this one.`);
+ if(typeof document!=='undefined'&&!window.__gfdHeadless){toast(`Stance: ${st.n}${lvl<1?' (half)':''}`,stanceLine(st,lvl),'#6b3fd1');renderStance();}}
+function stanceLine(st,lvl){const k=x=>Math.round(x*lvl),o=[];o.push(`${st.fams.map(f=>FAM[f].n).join(' & ')} cards +${k(st.bonus)}`);if(st.other)o.push(`other cards ${k(st.other)}`);
+ if(st.heatMul)o.push(`Heat costs ${Math.round((1-st.heatMul)*lvl*100)}% less`);if(st.tireMul)o.push('missed cards cost half the tires');if(st.wear)o.push(`tire wear −${Math.round((1-st.wear)*lvl*100)}%`);
+ if(st.momOn&&lvl>=1)o.push(`+1 Momentum per landed ${st.momOn.map(f=>FAM[f].n).join('/')} card`);if(st.towOnDraft&&lvl>=1)o.push('an extra Tow pip per landed Drafting card');return o.join(' · ');}
+function stanceOdds(cd,R){const r=race,st=r&&r.stance;if(!st||cd.stance)return;const lv=r.stanceLvl||1;
+ const v=st.fams.includes(cd.fam)?Math.round(st.bonus*lv):st.other?Math.round(st.other*lv):0;if(v)R.a(v,st.n,'stance');
+ // Heat's penalty shrinks with Chrome Horn and Cool Head (computeOdds already took the full Heat × 3 off)
+ if(st.heatMul&&r.heat&&(cd.fam==='pass'||cd.fam==='risk')){const full=r.heat*3,now=Math.round(r.heat*3*(1-(1-st.heatMul)*lv));if(full-now)R.a(full-now,`${st.n} · Heat`,'heat');}}
+{const _d=driverOdds;driverOdds=function(cd,c,R){_d.apply(this,arguments);stanceOdds(cd,R);};}
+// the shape and track rules read the card's kin
+{const _so=shapeOdds;shapeOdds=function(cd,c,R){return _so.call(this,cd.kin?Object.assign({},cd,{id:cd.kin}):cd,c,R);};}
+// a missed card costs less tire with Long Run Setup / Smooth Operator; a landed card of the stance's families gives Momentum (or a Tow pip)
+{const _ra=resolveAttempt;resolveAttempt=function(){const r=race,a=r&&r.attempt;if(!a)return _ra.apply(this,arguments);const cd=CARDS[a.id],st=r.stance,lv=r.stanceLvl||1;
+  const n0=r.log.length,keep=cd.cost;if(st&&st.tireMul&&cd.cost.tire)cd.cost=Object.assign({},keep,{tire:cd.cost.tire*(1-(1-st.tireMul)*lv)});
+  try{_ra.apply(this,arguments);}finally{cd.cost=keep;}
+  const L=r.log.length>n0?r.log[r.log.length-1]:null;
+  if(st&&!cd.stance&&L&&(L.tier==='s'||L.tier==='cs')&&lv>=1){if(st.momOn&&st.momOn.includes(cd.fam))mom(1);if(st.towOnDraft&&cd.fam==='draft'&&r.track.kart)kTow(1);}};}
+// the deck builder rates narrow cards one point lower (C# DeckRules.Score)
+{const _cs=cardScore;cardScore=function(id,t,u){return _cs.apply(this,arguments)-(CARDS[id]&&CARDS[id].narrow?1:0);};}
+// the HUD shows the stance under the Heat meter
+function renderStance(){if(typeof document==='undefined'||window.__gfdHeadless)return;let el=document.getElementById('stance');const r=race;
+ if(!r||!r.stance){if(el)el.hidden=true;return;}
+ if(!el){el=document.createElement('div');el.id='stance';el.style.cssText='position:fixed;left:12px;top:64px;z-index:6;background:#2a1a55;border:1px solid #6b3fd1;color:#efe8ff;border-radius:6px;padding:4px 9px;font:600 12px/1.3 var(--body,sans-serif);max-width:300px;pointer-events:none';document.body.appendChild(el);
+  const ht=document.getElementById('heat')||document.querySelector('.heat');if(ht&&ht.parentNode){el.style.position='static';ht.parentNode.insertBefore(el,ht.nextSibling);}}
+ el.hidden=screen!=='race';el.innerHTML=`<b>STANCE · ${esc(r.stance.n)}${r.stanceLvl<1?' (half)':''}</b><br><span style="opacity:.85">${esc(stanceLine(r.stance,r.stanceLvl))}</span>`;}
+{const _sr=startRace;startRace=function(){const out=_sr.apply(this,arguments);try{renderStance();}catch(e){}return out;};}
+{const _ss=showScreen;showScreen=function(id){const out=_ss.apply(this,arguments);try{const el=document.getElementById('stance');if(el&&id!=='race')el.hidden=true;}catch(e){}return out;};}
+window.__gfdPool={POOL_CARDS,STANCES,setStance,stanceOdds,sprint,left};
+</script>
+<script id="events-js">
+/* ===== Board Q201: the Unity/C# off-track events, stories and random schedule, ported (OffTrack.cs, OffTrackMore.cs,
+   OffTrackStories.cs, Stories.cs, Career.Driver.cs RollEvent/StoryStep). 3 events -> 35: 9 from roadmap step 38, 11 more
+   (some for one series only), and 4 three-part stories. The fixed OFF_SCHED is replaced by a random plan per season:
+   karts 3-5 events, late models 4-6, stock cars 5-7; the contract talk takes the slot nearest mid-season and the
+   sponsor dinner a random earlier one; a due story part takes the next open slot; the rest draw from the events that
+   fit the last race, weighted, at most once a season (the press can repeat), and an event you've had k times in your
+   career weighs 1/(1+k)^4 as much. Off-track money is written at stock car pay and scales with the series (MoneyFx). */
+const ML=(v,src)=>({v,src});
+const HOME_TRACK='Dutch Creek Speedway';
+const evRival=ev=>(ev.ctx.rival&&ev.ctx.rival!=='the 14'?ev.ctx.rival:'The 14');
+const evTrust=()=>(G.sponsor&&G.sponsor.trust)||0;
+function evMate(){const m=me&&G.cars?G.cars.find(c=>c.team===me().team&&!c.isMe):null;return m?m.name:null;}
+function evNextTrack(){const S=seasonRaces(),n=S[Math.min(G.results.length,S.length-1)];return n&&n.t?n.t.name:'next week\'s track';}
+const EV_MORE={
+ crew:{n:"Crew meeting",go:"Hold the meeting",
+  who:ev=>(TEAMS[me().team].name + " · the race shop"),
+  blurb:"A rough race. The crew wants to hear from the driver before they start on next week's car.",
+  walk:{n:"Let the crew chief handle it",fx:{respect:-2}},cost:{respect:-1},fumble:{respect:-3},fumbleTxt:"The tire changer walks out mid-sentence. −3 Respect.",
+  sit:(o,ev)=>{
+                    const s= {L:[],dcl:[],adv:[],dis:[]};
+                    if (G.drv.respect >= 60) s.L.push(ML(1, `Garage respect ${G.drv.respect}`));
+                    if (ev.ctx.dnf && o.skill==='media') s.dis.push("They just spent all night fixing your wreck");
+                    return s;
+                },
+  w:x=>(x.dnf || x.fin >= x.exp + 3 ? 3 : 0),
+  rounds:[ev=>({q:ev.ctx.dnf ? "The car is in pieces in the bay. Nobody is talking." : `P${ev.ctx.fin}, expected P${ev.ctx.exp}. The crew wants to know what happened.`,opts:[{id:"blame",n:"Take the blame",say:"\"That's on me, not the car. You gave me enough.\"",skill:'crew',dc:11,tone:{x:-1,y:-1},win:{respect:5,mom:1},lose:{respect:-1},hit:"Shoulders drop. They go back to work for you.",miss:"It sounds like a speech you've given before."},{id:"data",n:"Walk them through the data",say:"Put the lap traces on the big screen, corner by corner.",skill:'read',dc:12,tone:{x:0,y:-1},win:{respect:3,mom:1},lose:{respect:-1},hit:"Everyone sees the same problem. Easy fix.",miss:"You lose them at the shock graphs."},{id:"night",n:"Stay all night with them",say:"Grab a wrench. Nobody goes home alone.",skill:'endure',dc:12,tone:{x:-1,y:0},win:{respect:4},lose:{},hit:"At 3 a.m. the car is fixed and you're one of them.",miss:"You fall asleep on the tool chest."},{id:"fire",n:"Fire them up",say:"\"Next week we make 'em pay. Who's with me?\"",skill:'media',dc:14,tone:{x:1,y:1},win:{mom:2,respect:2},lose:{respect:-4},hit:"The shop roars. They'll run through a wall.",miss:"Silence. Somebody coughs.",cost:{respect:-3}}]})]},
+ hearing:{n:"Officials' hearing",go:"Go to the hauler",
+  who:ev=>("Series officials · the red hauler"),
+  blurb:"The officials want to talk about the contact in your last race. A bad answer costs a fine.",
+  walk:{n:"Accept the fine",fx:{money:-1000}},cost:{money:-500},fumble:{money:-1500,respect:-2},fumbleTxt:"They add a fine for attitude. −$1,500, −2 Respect.",
+  sit:(o,ev)=>{
+                    const s= {L:[],dcl:[],adv:[],dis:[]};
+                    if (G.drv.respect >= 60) s.L.push(ML(1, `Garage respect ${G.drv.respect}`));
+                    if (ev.ctx.dmg >= 60) s.dcl.push(ML(1, `Heavy damage (${ev.ctx.dmg}%): it looked bad on TV`));
+                    return s;
+                },
+  w:x=>(x.dnf || x.dmg >= 40 ? 3 : 0),
+  rounds:[ev=>({q:`\"The tape shows contact at ${ev.ctx.track}. Explain yourself.\"`,opts:[{id:"rule",n:"Quote the rulebook",say:"\"Section 10.4: incidental contact. Page 61.\"",skill:'contract',dc:13,tone:{x:0,y:-1},win:{respect:2},lose:{money:-1000},hit:"They check. You're right. Case closed.",miss:"You quote last year's rulebook."},{id:"calm",n:"Walk them through it",say:"Calm, lap by lap, with your spotter's notes.",skill:'cool',dc:12,tone:{x:-1,y:-1},win:{respect:2},lose:{money:-1000,respect:-1},hit:"Racing deal. No fine.",miss:"Your voice rises on the replay. Fined."},{id:"sorry",n:"Apologize to the other team",say:"\"I'll go see their crew chief myself.\"",skill:'peace',dc:11,tone:{x:-1,y:0},win:{respect:3},lose:{money:-1000},hit:"The other team speaks up for you.",miss:"They don't buy it either.",cost:{money:-500}},{id:"track",n:"Blame the track",say:"\"That patch in turn 3 has been loose all year.\"",skill:'deflect',dc:14,tone:{x:1,y:0},win:{fans:3},lose:{money:-1500,respect:-2},hit:"They send a crew to look at turn 3.",miss:"Fined, and now it's a headline."}]})]},
+ fanday:{n:"Fan day",go:"Head to the fan zone",
+  who:ev=>("The fan zone · autograph line"),
+  blurb:"The line wraps around the souvenir trailers. Two hours until the gates close.",
+  walk:{n:"Skip it",fx:{fans:-3}},cost:{fans:-2},fumble:{fans:-4},fumbleTxt:"A clip of you yawning at a kid goes around. −4 Fans.",
+  sit:(o,ev)=>{
+                    const s= {L:[],dcl:[],adv:[],dis:[]};
+                    if (ev.ctx.top3) s.adv.push(`Fresh off P${ev.ctx.fin}: they came to see you`);
+                    if (ev.ctx.dnf) s.dis.push("DNF: half the line went home");
+                    if (G.drv.fans >= 60 && o.skill==='fans') s.L.push(ML(1, `Fans ${G.drv.fans}: they know your name`));
+                    return s;
+                },
+  w:x=>(x.top3 || x.big ? 2 : 1),
+  rounds:[ev=>({q:"Two hundred people, one Sharpie, and a sponsor booth that wants you too.",opts:[{id:"every",n:"Sign for every last fan",say:"Nobody leaves without a hat.",skill:'endure',dc:13,tone:{x:-1,y:1},win:{fans:8},lose:{fans:-1},hit:"The last kid in line gets the pen too.",miss:"Security cuts the line at half."},{id:"stage",n:"Grab the mic on stage",say:"\"Who wants to see a burnout?\"",skill:'media',dc:13,tone:{x:1,y:1},win:{fans:6,hype:1},lose:{fans:-2},hit:"The whole fan zone chants your number.",miss:"The mic cuts out. Awkward silence.",cost:{respect:-2}},{id:"kids",n:"Run a kids' pit-stop race",say:"Four tires, plastic wrenches, a stopwatch.",skill:'fans',dc:11,tone:{x:-1,y:1},win:{fans:5,respect:1},lose:{},hit:"The local news runs it at six.",miss:"A dad argues with the stopwatch."},{id:"booth",n:"Work the sponsor's booth",say:"Hand out samples and say their name a lot.",skill:'pitch',dc:12,tone:{x:0,y:-1},win:{trust:1,fans:2},lose:{trust:-1},hit:"The VP sees the crowd at their booth.",miss:"You get the slogan wrong twice."}]})]},
+ podcast:{n:"Podcast interview",go:"Sit down at the mic",
+  who:ev=>("The Backstretch Pod · two hours, live"),
+  blurb:"Two questions, live, no edits. The biggest show in the sport.",
+  walk:{n:"Cancel the booking",fx:{fans:-2}},cost:{respect:-2},fumble:{fans:-3,trust:-1},fumbleTxt:"You say the quiet part out loud. Your sponsor calls. −3 Fans, trust −1.",
+  sit:(o,ev)=>{
+                    const s= {L:[],dcl:[],adv:[],dis:[]};
+                    if (G.drv.fans >= 60) s.L.push(ML(1, `Fans ${G.drv.fans}: the host is one of them`));
+                    if (ev.advFor===ev.ri) s.adv.push("The host is on your side now");
+                    return s;
+                },
+  w:x=>(1),
+  rounds:[ev=>({q:"\"So how did a kid like you end up driving?\"",opts:[{id:"story",n:"Tell the real story",say:"The truck, the trailer, the first win.",skill:'media',dc:12,tone:{x:-1,y:1},win:{fans:5,adv:1},lose:{fans:-1},hit:"The host is hooked. Advantage on the next question.",miss:"It runs long. The host checks the clock."},{id:"joke",n:"Keep it light",say:"\"Honestly? I lost a bet.\"",skill:'deflect',dc:11,tone:{x:1,y:1},win:{fans:3},lose:{},hit:"It's the clip they post.",miss:"Nobody laughs."},{id:"nerd",n:"Talk setups for an hour",say:"Spring rates. Track bar. Cross weight.",skill:'read',dc:12,tone:{x:0,y:-1},win:{respect:4},lose:{fans:-2},hit:"The garage listens. Crew chiefs text you.",miss:"Half the audience leaves."}]}),ev=>({q:"\"Last one. Who's the most overrated driver in the garage?\"",opts:[{id:"names",n:"Name names",say:`\"${evRival(ev)}. Easy.\"`,skill:'media',dc:15,tone:{x:1,y:1},win:{fans:8,hype:1},lose:{respect:-5,trust:-1},hit:"It's the headline on every site by morning.",miss:"It sounds bitter, and it's everywhere.",cost:{respect:-4}},{id:"dodge",n:"Dodge it",say:"\"Ask me after the season.\"",skill:'deflect',dc:12,tone:{x:1,y:-1},win:{respect:2},lose:{fans:-2},hit:"Smooth. The garage appreciates it.",miss:"\"Boring answer\" says the chat."},{id:"praise",n:"Praise a veteran instead",say:"\"Nobody's overrated. Hank Doyle taught me half of what I know.\"",skill:'peace',dc:11,tone:{x:-1,y:-1},win:{respect:4},lose:{fans:-1},hit:"Hank calls you the next day.",miss:"It sounds like you're dodging."}]})]},
+ rgarage:{n:"Rival in the garage",go:"Hear him out",
+  who:ev=>(evRival(ev) + " · your rival last race"),
+  blurb:"Your rival finished ahead of you and walks over to your hauler.",
+  walk:{n:"Walk away",fx:{}},cost:{respect:-1},fumble:{respect:-3,fans:-2},fumbleTxt:"It turns into a shoving match on camera. −3 Respect, −2 Fans.",
+  sit:(o,ev)=>{
+                    const s= {L:[],dcl:[],adv:[],dis:[]};
+                    if (G.drv.respect >= 60 && (o.skill==='peace' || o.skill==='cool')) s.L.push(ML(1, `Garage respect ${G.drv.respect}`));
+                    if (ev.ctx.dnf && o.skill==='peace') s.dis.push("DNF: you're still angry");
+                    if (ev.ctx.big) s.adv.push(`P${ev.ctx.fin} from P${ev.ctx.start}: he noticed`);
+                    return s;
+                },
+  w:x=>(x.rival!==null && !x.beatRival ? 2 : 0),
+  rounds:[ev=>({q:`${evRival(ev)} leans on your hauler. \"You got something to say about Sunday?\"`,opts:[{id:"hand",n:"Offer a handshake",say:"\"Good race. Next one's mine.\"",skill:'peace',dc:12,tone:{x:-1,y:-1},win:{respect:4},lose:{respect:-1},hit:"He shakes it. The garage saw.",miss:"He leaves you hanging."},{id:"racing",n:"Say it's racing",say:"\"Rubbin's racin'. See you next week.\"",skill:'cool',dc:11,tone:{x:0,y:-1},win:{respect:2,mom:1},lose:{},hit:"He nods and leaves. You feel looser already.",miss:"He keeps talking. You stop listening."},{id:"coming",n:"Tell him you're coming",say:"\"Check your mirror next week.\"",skill:'media',dc:14,tone:{x:1,y:1},win:{fans:6,mom:1},lose:{respect:-3,fans:-1},hit:"The cameras catch all of it. Fans love it.",miss:"He laughs. So does everyone else.",cost:{respect:-3}},{id:"ask",n:"Ask what he saw",say:"\"Where was I losing you?\"",skill:'read',dc:13,tone:{x:1,y:-1},win:{mom:2},lose:{},hit:"He tells you more than he means to.",miss:"He tells you nothing useful."}]})]},
+ data:{n:"Data night",go:"Pull up the data",
+  who:ev=>("Your engineer · the sim room"),
+  blurb:"The engineer has three hours of data from last week and next week's track on the simulator.",
+  walk:{n:"Go home and sleep",fx:{}},cost:{respect:-1},fumble:{respect:-2},fumbleTxt:"You fall asleep on the keyboard and wipe the setup file. −2 Respect.",
+  sit:(o,ev)=>{
+                    const s= {L:[],dcl:[],adv:[],dis:[]};
+                    if (G.stats.engineer >= 6) s.L.push(ML(1, `Engineer level ${G.stats.engineer}`));
+                    return s;
+                },
+  w:x=>(1),
+  rounds:[ev=>({q:`Next up: ${evNextTrack()}. Where do you start?`,opts:[{id:"laps",n:"Run a hundred sim laps",say:"Same corner, over and over, until it's boring.",skill:'endure',dc:12,tone:{x:0,y:-1},win:{mom:1},lose:{},hit:"You'll know every bump by the green flag.",miss:"Lap 60 and you're just driving in circles."},{id:"leaders",n:"Study what the leaders do",say:"Overlay your lap on the winner's.",skill:'read',dc:13,tone:{x:1,y:-1},win:{mom:2},lose:{},hit:"There it is: they lift a car length later.",miss:"Too many traces. Nothing stands out."},{id:"chief",n:"Bring the crew chief in",say:"\"Let's build this one together.\"",skill:'crew',dc:12,tone:{x:-1,y:-1},win:{mom:1,respect:2},lose:{respect:-1},hit:"The plan has everyone's fingerprints on it.",miss:"You argue about tire pressures till midnight."}]})]},
+ gala:{n:"Charity gala",go:"Put on the suit",
+  who:ev=>("Children's hospital gala · black tie"),
+  blurb:"A room full of sponsors, owners and cameras. They'd love a few words before the auction.",
+  walk:{n:"Send a signed helmet",fx:{fans:-1}},cost:{money:-500},fumble:{fans:-3,trust:-1},fumbleTxt:"You drop the auction trophy on stage. −3 Fans, sponsor trust −1.",
+  sit:(o,ev)=>{
+                    const s= {L:[],dcl:[],adv:[],dis:[]};
+                    if (evTrust() >= 2 && o.skill==='pitch') s.adv.push("Sponsor trust +2: your sponsor bids first");
+                    if (G.drv.respect >= 60 && o.skill==='peace') s.L.push(ML(1, `Garage respect ${G.drv.respect}`));
+                    return s;
+                },
+  w:x=>(1),
+  rounds:[ev=>({q:"\"Would you say a few words before the auction?\"",opts:[{id:"speech",n:"Give a heartfelt speech",say:"About the kid in the hospital bed who sent you a drawing.",skill:'media',dc:13,tone:{x:-1,y:1},win:{fans:5,trust:1},lose:{fans:-1},hit:"Not a dry eye in the room.",miss:"You lose your place in the notes."},{id:"auction",n:"Auction off a ride-along",say:"\"Three laps at speed. Who's brave?\"",skill:'pitch',dc:12,tone:{x:1,y:1},win:{trust:2},lose:{trust:-1},hit:"Your sponsor wins the bid and loves the press.",miss:"The bidding stalls at $50."},{id:"tables",n:"Work every table",say:"Every sponsor, every owner, every handshake.",skill:'endure',dc:12,tone:{x:-1,y:-1},win:{trust:1,respect:2},lose:{},hit:"The owners remember your name.",miss:"You run out of small talk by table six."},{id:"owner",n:"Sit with a rival team's owner",say:"\"Mind if I join you?\"",skill:'peace',dc:13,tone:{x:-1,y:-1},win:{respect:5},lose:{respect:-1},hit:"By dessert he's talking about next year.",miss:"He talks to his phone all night."}]})]},
+ shoot:{n:"Commercial shoot",go:"Go to set",
+  who:ev=>(!!G.sponsor ? sponsorOf(G.sponsor.id).n + " · ad agency" : "Your sponsor's ad agency"),
+  blurb:"Your sponsor is shooting a TV spot, and you're the star.",
+  walk:{n:"Ask to reschedule",fx:{trust:-1}},cost:{fans:-1},fumble:{trust:-1,per:-200},fumbleTxt:"Take 47. The director walks off. −$200 per race.",
+  sit:(o,ev)=>{
+                    const s= {L:[],dcl:[],adv:[],dis:[]};
+                    if (evTrust() >= 2) s.adv.push("Sponsor trust +2: they wrote it for you");
+                    if (evTrust() <= -2) s.dis.push("Sponsor trust −2: the agency wanted someone else");
+                    return s;
+                },
+  w:x=>(!!G.sponsor ? 1 : 0),
+  rounds:[ev=>({q:"\"Okay, read the line: 'Nothing gets me to victory lane like...'\"",opts:[{id:"line",n:"Nail the line",say:"Big smile, one take.",skill:'media',dc:13,tone:{x:1,y:1},win:{per:300},lose:{trust:-1},hit:"They want you for the whole campaign.",miss:"Eleven takes. They'll fix it in post."},{id:"improv",n:"Improvise something better",say:"\"...a cold one and a fast car.\"",skill:'deflect',dc:14,tone:{x:1,y:1},win:{per:400,fans:3},lose:{trust:-1},hit:"The agency rewrites the spot around it.",miss:"Legal says no. Back to the script."},{id:"takes",n:"Ask for twenty takes",say:"Get it exactly right, however long it takes.",skill:'endure',dc:11,tone:{x:-1,y:-1},win:{trust:1},lose:{},hit:"The crew stays late and doesn't mind.",miss:"The light goes, and so does the director."}]})]},
+ storm:{n:"Social media storm",go:"Open the app",
+  who:ev=>("Your phone · 4,000 notifications"),
+  blurb:"Something you did is all over the internet. Your sponsor is watching how you handle it.",
+  walk:{n:"Log off for a week",fx:{fans:-3}},cost:{fans:-2},fumble:{fans:-5,trust:-1},fumbleTxt:"You reply at 2 a.m. It's worse. −5 Fans, sponsor trust −1.",
+  sit:(o,ev)=>{
+                    const s= {L:[],dcl:[],adv:[],dis:[]};
+                    if (G.drv.fans >= 60 && o.skill==='fans') s.L.push(ML(1, `Fans ${G.drv.fans}: they jump in for you`));
+                    if (ev.ctx.dnf && o.skill==='cool') s.dis.push("The wreck clip is still on loop");
+                    return s;
+                },
+  w:x=>(x.dnf ? 2 : 1),
+  rounds:[ev=>({q:ev.ctx.dnf ? "A clip of your wreck has a million views, and the comments blame you." : "Somebody dug up an old video of you calling the series boring.",opts:[{id:"sorry",n:"Post an honest apology",say:"Short, no excuses.",skill:'cool',dc:12,tone:{x:-1,y:-1},win:{fans:4,trust:1},lose:{fans:-2},hit:"It's over by lunch. People respect it.",miss:"\"Fake\" trends for an hour."},{id:"meme",n:"Make it a meme",say:"Post the clip yourself with a better caption.",skill:'deflect',dc:13,tone:{x:1,y:1},win:{fans:7},lose:{fans:-3},hit:"The internet is on your side now.",miss:"It reads as not caring.",cost:{trust:-1}},{id:"live",n:"Go live with the fans",say:"Answer every question for an hour.",skill:'fans',dc:12,tone:{x:-1,y:1},win:{fans:5},lose:{fans:-2},hit:"Ten thousand people watch. Most leave happy.",miss:"The trolls show up first."},{id:"lawyer",n:"Let the team's PR write it",say:"A careful statement, run past legal.",skill:'contract',dc:11,tone:{x:0,y:-1},win:{trust:1},lose:{fans:-2},hit:"Boring, safe, and your sponsor loves it.",miss:"It sounds like a robot wrote it."}]})]},
+ parents:{n:"Paddock parents",go:"Walk over",
+  who:ev=>("A kart dad · the pit tent"),
+  blurb:"A dad says you chopped his kid in turn 1. Half the paddock is listening.",
+  walk:{n:"Pack up and leave",fx:{respect:-2}},cost:{respect:-1},fumble:{fans:-3,respect:-2},fumbleTxt:"Your own family has to step in. −3 Fans, −2 Respect.",
+  sit:(o,ev)=>{ const s= {L:[],dcl:[],adv:[],dis:[]}; if (ev.ctx.dmg >= 40 && o.skill==='deflect') s.dis.push(`His kid's kart is bent (${ev.ctx.dmg}% damage on yours too)`); return s; },
+  w:x=>(x.dnf || x.dmg >= 20 ? 2 : 0.8),
+  only:['kart'],
+  rounds:[ev=>({q:"\"You put my boy in the tires! You call that racing?\"",opts:[{id:"calm",n:"Talk him down",say:"\"Sir, let's look at it together when you've cooled off.\"",skill:'cool',dc:12,tone:{x:-1,y:-1},win:{respect:4},lose:{respect:-2,fans:-1},hit:"He nods. The paddock goes back to work.",miss:"He gets louder. So do you."},{id:"kid",n:"Talk to the kid instead",say:"Crouch down and ask the kid what they saw.",skill:'peace',dc:11,tone:{x:-1,y:1},win:{fans:4,respect:2},lose:{respect:-1},hit:"The kid grins and asks for an autograph.",miss:"The kid hides behind his dad."},{id:"video",n:"Show him the onboard",say:"Pull up the camera from your kart, frame by frame.",skill:'read',dc:13,tone:{x:0,y:-1},win:{respect:5},lose:{respect:-2},hit:"The tape says racing deal. He walks off quiet.",miss:"The tape doesn't help you.",cost:{fans:-1}},{id:"ground",n:"Stand your ground",say:"\"Tell him to hold his line next time.\"",skill:'deflect',dc:14,tone:{x:1,y:1},win:{fans:3,mom:1},lose:{respect:-3,fans:-2},hit:"Nobody pushes you around this paddock now.",miss:"Now you're the bad guy of the kart park."}]})]},
+ tech:{n:"Post-race tech",go:"Go to the tech line",
+  who:ev=>("Series officials · the tech line"),
+  blurb:"Your car is a hair too low at the rear in post-race inspection. They want an answer before they decide on a penalty.",
+  walk:{n:"Take the penalty",fx:{money:-1500}},cost:{money:-500},fumble:{money:-2000,respect:-2},fumbleTxt:"They add a fine for the attitude. −$2,000, −2 Respect.",
+  sit:(o,ev)=>{ const s= {L:[],dcl:[],adv:[],dis:[]}; if (ev.ctx.top3) s.dcl.push(ML(1, `P${ev.ctx.fin}: the whole garage is watching this one`)); if (G.drv.respect >= 60) s.L.push(ML(1, `Garage respect ${G.drv.respect}`)); return s; },
+  w:x=>(x.top3 ? 1.5 : 0.6),
+  only:['late','stock'],
+  rounds:[ev=>({q:"\"Rear's an eighth of an inch low. Talk.\"",opts:[{id:"spring",n:"Blame a broken spring",say:"Hand them the cracked spring from the hauler.",skill:'contract',dc:12,tone:{x:0,y:-1},win:{respect:1},lose:{money:-1500},hit:"Parts failure. No penalty.",miss:"They've seen that spring before."},{id:"chief",n:"Let your crew chief explain",say:"Step back and let the chief do the talking.",skill:'crew',dc:11,tone:{x:-1,y:-1},win:{respect:2},lose:{money:-1000},hit:"The chief knows the tech guys by name.",miss:"The chief gets fined too."},{id:"tape",n:"Ask to see their tape measure",say:"\"Funny, ours says it's legal.\"",skill:'deflect',dc:14,tone:{x:1,y:0},win:{fans:2,respect:1},lose:{money:-2000,respect:-2},hit:"They re-measure. It passes.",miss:"They re-measure. It's lower."},{id:"warn",n:"Own it and ask for a warning",say:"\"Our mistake. It won't happen again.\"",skill:'peace',dc:10,tone:{x:-1,y:-1},win:{respect:3},lose:{money:-1000},hit:"A warning, this once.",miss:"The rulebook says fine, so: fine."}]})]},
+ promoter:{n:"Midweek show",go:"Call the promoter back",
+  who:ev=>("A bullring promoter · on the phone"),
+  blurb:"The promoter at a Saturday-night short track wants you to headline his Tuesday show.",
+  walk:{n:"Turn it down",fx:{fans:-1}},cost:{respect:-1},fumble:{money:-800,respect:-2},fumbleTxt:"You wreck his show car in hot laps. −$800, −2 Respect.",
+  sit:(o,ev)=>{ const s= {L:[],dcl:[],adv:[],dis:[]}; if (G.drv.fans >= 60) s.adv.push(`Fans ${G.drv.fans}: he needs your name on the poster`); return s; },
+  w:x=>(1),
+  only:['late'],
+  rounds:[ev=>({q:"\"Tuesday night. Your name on the poster. What's it take?\"",opts:[{id:"fee",n:"Ask for appearance money",say:"\"Two grand and the pit passes for my crew.\"",skill:'negotiate',dc:13,tone:{x:1,y:-1},win:{money:2000},lose:{respect:-1},hit:"He pays. Easy money.",miss:"He finds somebody cheaper."},{id:"free",n:"Do it for the fans",say:"\"Just give me a table for autographs.\"",skill:'fans',dc:11,tone:{x:-1,y:1},win:{fans:6},lose:{fans:-1},hit:"The line goes past the concession stand.",miss:"It rains. Twelve people show up."},{id:"feature",n:"Race his feature too",say:"Bring the car and race for the purse.",skill:'endure',dc:13,tone:{x:0,y:1},win:{money:1200,respect:3,mom:1},lose:{respect:-1},hit:"You win the feature and the locals love you.",miss:"The locals put you in the fence.",cost:{money:-500}}]})]},
+ teammate:{n:"Teammate tension",go:"Talk to your teammate",
+  who:ev=>((evMate() ?? "Your teammate") + " · your teammate"),
+  blurb:"Your teammate thinks the shop is giving you the better cars.",
+  walk:{n:"Let the owner sort it out",fx:{respect:-2}},cost:{respect:-1},fumble:{respect:-3},fumbleTxt:"It ends in shoving in the shop. −3 Respect.",
+  sit:(o,ev)=>{ const s= {L:[],dcl:[],adv:[],dis:[]}; if (G.drv.respect >= 60 && o.skill==='crew') s.L.push(ML(1, `Garage respect ${G.drv.respect}`)); return s; },
+  w:x=>(!!evMate() ? 0.8 : 0),
+  rounds:[ev=>({q:"\"Funny how your car is always the one that's dialed in.\"",opts:[{id:"share",n:"Share your setup notes",say:"\"Take my notes. Everything I've got.\"",skill:'crew',dc:11,tone:{x:-1,y:-1},win:{respect:4,mom:1},lose:{respect:-1},hit:"The shop works as one team again.",miss:"He thinks you held something back."},{id:"data",n:"Compare the data together",say:"Two laptops, one table, every corner.",skill:'read',dc:12,tone:{x:0,y:-1},win:{respect:3,mom:1},lose:{respect:-1},hit:"He finds what he was missing and thanks you.",miss:"Two hours of arguing over a graph."},{id:"faster",n:"\"Maybe I'm just faster.\"",say:"Shrug and walk off.",skill:'deflect',dc:14,tone:{x:1,y:1},win:{fans:4,hype:1},lose:{respect:-4},hit:"The quote gets out. Fans love a feud.",miss:"The whole shop takes his side."},{id:"owner",n:"Take it to the owner",say:"\"Let's get the car numbers on paper.\"",skill:'contract',dc:13,tone:{x:0,y:-1},win:{respect:2,money:1000},lose:{respect:-2},hit:"The owner adds a parts budget for both cars.",miss:"The owner hates being dragged in."}]})]},
+ contest:{n:"Contest winner",go:"Meet the winner",
+  who:ev=>((!!G.sponsor ? sponsorOf(G.sponsor.id).n : "Your sponsor") + " sweepstakes winner"),
+  blurb:"A fan won three laps in a two-seater with you. Their whole family came, and so did a camera.",
+  walk:{n:"Let the pace car driver take them",fx:{fans:-2,trust:-1}},cost:{fans:-1},fumble:{fans:-3,trust:-1},fumbleTxt:"They climb out green. The video goes everywhere. −3 Fans, sponsor trust −1.",
+  sit:(o,ev)=>{ const s= {L:[],dcl:[],adv:[],dis:[]}; if (evTrust() >= 2 && o.skill==='fans') s.adv.push("Sponsor trust +2: they picked a fan of yours"); return s; },
+  w:x=>(!!G.sponsor ? 1 : 0.5),
+  rounds:[ev=>({q:"\"I've waited my whole life for this!\"",opts:[{id:"easy",n:"Talk them through it",say:"Easy laps, explaining every line.",skill:'fans',dc:11,tone:{x:-1,y:1},win:{fans:4,trust:1},lose:{fans:-1},hit:"They cry on camera. Good tears.",miss:"They wanted fast, not a tour."},{id:"flat",n:"Run it flat out",say:"Three laps at race speed.",skill:'endure',dc:14,tone:{x:1,y:1},win:{fans:7,hype:1},lose:{fans:-2,trust:-1},hit:"They scream the whole way and love it.",miss:"Too close to the wall for a fan's first ride.",cost:{trust:-1}},{id:"family",n:"Sign everything for the family",say:"Hats, shirts, a cast, and Grandma's purse.",skill:'peace',dc:12,tone:{x:-1,y:1},win:{fans:5},lose:{fans:-1},hit:"The family photo makes the sponsor's page.",miss:"You run out of time before Grandma."}]})]},
+ radio:{n:"Morning radio",go:"Pick up the phone",
+  who:ev=>("Hometown morning show · live on air"),
+  blurb:"The morning DJs back home want you live on the phone at 6 a.m.",
+  walk:{n:"Sleep in",fx:{fans:-2}},cost:{fans:-1},fumble:{fans:-4,trust:-1},fumbleTxt:"You say a word you can't say on the radio. −4 Fans, sponsor trust −1.",
+  sit:(o,ev)=>{ const s= {L:[],dcl:[],adv:[],dis:[]}; if (ev.ctx.top3) s.adv.push(`P${ev.ctx.fin}: the whole town heard about it`); if (ev.ctx.dnf && o.skill==='media') s.dis.push("They open with the crash replay"); return s; },
+  w:x=>(x.top3 ? 1.5 : 1),
+  rounds:[ev=>({q:"\"Tell the folks back home: are you gonna win this thing?\"",opts:[{id:"yes",n:"\"Count on it.\"",say:"Promise the town a trophy.",skill:'media',dc:13,tone:{x:1,y:1},win:{fans:6,hype:1},lose:{fans:-3,respect:-1},hit:"The whole town is on board.",miss:"The DJs laugh. Not with you.",cost:{respect:-1}},{id:"humble",n:"\"We'll give it everything.\"",say:"Keep it modest.",skill:'cool',dc:10,tone:{x:-1,y:-1},win:{fans:3,respect:1},lose:{fans:-1},hit:"Just the hometown kid they remember.",miss:"Dead air. The DJs move on."},{id:"plug",n:"Plug the sponsor",say:"Work the sponsor into every answer.",skill:'pitch',dc:12,tone:{x:0,y:1},win:{trust:1,fans:2},lose:{fans:-2},hit:"The sponsor sends a thank-you note.",miss:"Sounds like an ad. Callers say so."},{id:"school",n:"Shout out your old school",say:"Name every teacher who gave you detention.",skill:'fans',dc:12,tone:{x:-1,y:1},win:{fans:6},lose:{fans:-1},hit:"The school puts it on the sign out front.",miss:"One of those teachers calls in."}]})]},
+ idea:{n:"The engineer's wild idea",go:"Hear the idea",
+  who:ev=>("Your race engineer · the shop at midnight"),
+  blurb:"Your engineer wants to try something the rulebook never thought of.",
+  walk:{n:"Stick with the old setup",fx:{}},cost:{respect:-1},fumble:{money:-1500},fumbleTxt:"It breaks on the dyno. −$1,500 in parts.",
+  sit:(o,ev)=>{ const s= {L:[],dcl:[],adv:[],dis:[]}; if (ev.ctx.fin > ev.ctx.exp && o.skill==='read') s.adv.push(`P${ev.ctx.fin} vs expected P${ev.ctx.exp}: you know exactly what the car lacked`); return s; },
+  w:x=>(x.fin > x.exp ? 1.2 : 0.7),
+  rounds:[ev=>({q:"\"Hear me out. What if we ran the right rear way softer than anybody?\"",opts:[{id:"test",n:"Try it in practice",say:"Bolt it on for first practice and see.",skill:'read',dc:13,tone:{x:0,y:-1},win:{mom:2},lose:{money:-800},hit:"It works. You'll start next week with a jump.",miss:"Ten laps in, the tire is gone."},{id:"sim",n:"Run it on the simulator first",say:"Two hundred laps in the sim before anything changes.",skill:'endure',dc:11,tone:{x:-1,y:-1},win:{mom:1,respect:2},lose:{},hit:"Slower to prove, but it's real.",miss:"The sim says no."},{id:"send",n:"Put it on the car, full send",say:"\"If it's good, let's race it.\"",skill:'crew',dc:14,tone:{x:1,y:0},win:{mom:2,respect:3},lose:{respect:-2,money:-800},hit:"The shop loves a driver who trusts them.",miss:"It costs you a set of parts and some faith."}]})]},
+ legend:{n:"Breakfast with a legend",go:"Go to the diner",
+  who:ev=>("A retired champion · the truck-stop diner"),
+  blurb:"A retired champion buys you breakfast and offers one piece of advice, if you ask the right way.",
+  walk:{n:"Sleep through it",fx:{respect:-1}},cost:{respect:-1},fumble:{respect:-2,fans:-2},fumbleTxt:"You spill coffee on his championship ring, and the story gets out. −2 Respect, −2 Fans.",
+  sit:(o,ev)=>{ const s= {L:[],dcl:[],adv:[],dis:[]}; if (G.drv.respect >= 60) s.adv.push(`Garage respect ${G.drv.respect}: he's heard good things`); return s; },
+  w:x=>(G.series==='kart' ? 0.5 : 0.9),
+  rounds:[ev=>({q:"\"Kid, what do you want to know?\"",opts:[{id:"lines",n:"Ask about the lines at the next track",say:"\"Where do I pass there?\"",skill:'read',dc:12,tone:{x:-1,y:-1},win:{mom:2},lose:{},hit:"He draws it on a napkin. You keep the napkin.",miss:"He tells a story about 1987 instead."},{id:"money",n:"Ask how he handled the money",say:"\"Who do I trust with the contracts?\"",skill:'contract',dc:12,tone:{x:-1,y:-1},win:{respect:2,money:1000},lose:{},hit:"He points you to a parts deal worth having.",miss:"His advice is thirty years old."},{id:"fame",n:"Ask how he handled the fame",say:"\"How did you stay yourself?\"",skill:'cool',dc:11,tone:{x:-1,y:-1},win:{respect:2,fans:2,hype:1},lose:{},hit:"He gets quiet, then tells you the truth.",miss:"He changes the subject."},{id:"photo",n:"Get a photo for your socials",say:"\"One picture, champ?\"",skill:'fans',dc:11,tone:{x:0,y:1},win:{fans:6},lose:{fans:-1,respect:-1},hit:"The photo does numbers.",miss:"He wanted breakfast, not a photo shoot."}]})]},
+ stream:{n:"Sim racing stream",go:"Join the stream",
+  who:ev=>("A streamer's channel · 30,000 watching"),
+  blurb:"A big streamer challenges you to a race on the sim. The chat is merciless.",
+  walk:{n:"Say you're busy",fx:{fans:-2}},cost:{fans:-1},fumble:{fans:-4},fumbleTxt:"You rage-quit on stream. It's clipped forever. −4 Fans.",
+  sit:(o,ev)=>{ const s= {L:[],dcl:[],adv:[],dis:[]}; if (G.drv.bg==="sim" && o.skill==='endure') s.adv.push("Sim Racer: you've done this a thousand times"); return s; },
+  w:x=>(0.9),
+  rounds:[ev=>({q:"\"Ten laps on my rig. Loser does whatever chat says.\"",opts:[{id:"win",n:"Race to win",say:"Headset on. No talking.",skill:'endure',dc:13,tone:{x:1,y:1},win:{fans:7,hype:1},lose:{fans:-3},hit:"You win by a car length and chat loses its mind.",miss:"A teenager beats you. Chat makes you sing."},{id:"banter",n:"Play it for laughs",say:"Narrate your own crashes.",skill:'deflect',dc:12,tone:{x:-1,y:1},win:{fans:6},lose:{fans:-2},hit:"Best stream of the month.",miss:"The jokes don't land in chat."},{id:"teach",n:"Teach chat real racecraft",say:"\"Watch where I brake. Now watch where he brakes.\"",skill:'read',dc:12,tone:{x:0,y:-1},win:{fans:4,respect:2},lose:{fans:-2},hit:"Chat calls it a masterclass.",miss:"Chat calls it a lecture."}]})]},
+ merch:{n:"Merch design meeting",go:"Look at the designs",
+  who:ev=>("The souvenir company · design meeting"),
+  blurb:"The merch company wants your input on this year's shirts. Get it right and the money keeps coming.",
+  walk:{n:"Let them pick",fx:{fans:-1}},cost:{money:-300},fumble:{fans:-3,money:-1000},fumbleTxt:"Your name is spelled wrong on 2,000 shirts. −3 Fans, −$1,000.",
+  sit:(o,ev)=>{ const s= {L:[],dcl:[],adv:[],dis:[]}; if (G.drv.fans >= 60) s.L.push(ML(1, `Fans ${G.drv.fans}: anything with your name sells`)); return s; },
+  w:x=>(1),
+  rounds:[ev=>({q:"\"Bold, classic or funny?\"",opts:[{id:"bold",n:"Go bold",say:"Flames, chrome, your face huge.",skill:'pitch',dc:13,tone:{x:1,y:1},win:{money:2500,fans:3},lose:{money:-500},hit:"Sold out by Saturday.",miss:"Nobody wants your face that big."},{id:"classic",n:"Classic number and car",say:"Your number, your car, clean lines.",skill:'read',dc:11,tone:{x:0,y:-1},win:{money:1500},lose:{},hit:"Steady sellers, every track.",miss:"It looks like last year's."},{id:"funny",n:"Put your catchphrase on it",say:"The thing you said on the radio, in big letters.",skill:'fans',dc:12,tone:{x:0,y:1},win:{money:2000,fans:4},lose:{fans:-2},hit:"Everybody in the stands is wearing it.",miss:"It's funnier out loud."}]})]},
+ raindelay:{n:"Rain delay",go:"Head to the stands",
+  who:ev=>("The grandstands · a three-hour rain delay"),
+  blurb:"The next race is rained out for hours, and the fans are still sitting in the stands.",
+  walk:{n:"Wait it out in the motorhome",fx:{fans:-2}},cost:{fans:-1},fumble:{fans:-3,respect:-1},fumbleTxt:"You slip on the wet stage on live TV. −3 Fans, −1 Respect.",
+  sit:(o,ev)=>{ const s= {L:[],dcl:[],adv:[],dis:[]}; if (o.skill==='endure') s.L.push(ML(-1, "Soaked and cold after three hours")); return s; },
+  w:x=>(0.9),
+  rounds:[ev=>({q:"\"Thirty thousand fans, wet and bored. The track announcer hands you a mic.\"",opts:[{id:"mic",n:"Host the delay",say:"Take the mic and run the show.",skill:'media',dc:13,tone:{x:1,y:1},win:{fans:8},lose:{fans:-2},hit:"They'll remember the delay more than the race.",miss:"The mic cuts out. Twice."},{id:"fence",n:"Walk the fence signing",say:"Every row, every soggy program.",skill:'endure',dc:11,tone:{x:-1,y:1},win:{fans:5,respect:1},lose:{fans:-1},hit:"You sign until your hand cramps.",miss:"Security moves you on."},{id:"lounge",n:"Talk shop in the drivers' lounge",say:"Coffee and gossip with the other drivers.",skill:'read',dc:12,tone:{x:-1,y:-1},win:{respect:4},lose:{},hit:"You learn who's moving teams next year.",miss:"Nobody wants to talk to the new guy.",cost:{respect:-1}}]})]},
+ factory1:{n:"A factory scout",go:"Shake his hand",
+  who:ev=>("A car maker's scout · at your hauler"),
+  blurb:"A scout from one of the car makers has been watching your laps. It could be the start of something (story, part 1 of 3).",
+  walk:{n:"Brush him off",fx:{}},cost:{respect:-1},fumble:{respect:-2},fumbleTxt:"You call his company by a rival brand's name. −2 Respect.",
+  w:x=>(x.top3 || x.big ? 2 : 0.6),
+  only:['late','stock'],
+  story:'factory',part:0,
+  rounds:[ev=>({q:"\"We've been watching. Why should the factory care about you?\"",opts:[{id:"laps",n:"Talk about your laps",say:"Lap times, tire falloff, where you gain.",skill:'read',dc:12,tone:{x:0,y:-1},win:{respect:2},lose:{},hit:"He writes it all down.",miss:"He's heard it from every driver."},{id:"brand",n:"Talk about the brand",say:"\"My granddad drove one of yours.\"",skill:'pitch',dc:13,tone:{x:0,y:1},win:{fans:2,trust:1},lose:{},hit:"He likes a driver who sells cars.",miss:"He can tell you looked it up."},{id:"hungry",n:"\"Because I'm hungrier.\"",say:"Look him in the eye.",skill:'media',dc:13,tone:{x:1,y:1},win:{hype:1,fans:2},lose:{respect:-1},hit:"He smiles. \"We'll call you.\"",miss:"He's heard that line before."}]})]},
+ factory2:{n:"Factory tech center",go:"Drive to the tech center",
+  who:ev=>("The car maker's tech center · simulator day"),
+  blurb:"The factory brought you in to drive their simulator and meet their engineers. They are taking notes (story, part 2 of 3).",
+  walk:{n:"Cancel the visit",fx:{respect:-2}},cost:{respect:-1},fumble:{respect:-2},fumbleTxt:"You crash their million-dollar simulator. Twice. −2 Respect.",
+  story:'factory',part:1,
+  rounds:[ev=>({q:stGood(ev) ? "\"The scout says you're the real thing. Show us.\"" : "\"The scout wasn't sure about you. Convince the engineers.\"",opts:[{id:"pace",n:"Go for raw pace",say:"Qualifying laps, every one on the limit.",skill:'endure',dc:13,tone:{x:1,y:0},win:{mom:1,respect:2},lose:{respect:-1},hit:"Top of their board.",miss:"You keep spinning the sim car."},{id:"feedback",n:"Give detailed feedback",say:"Corner by corner, what the car does.",skill:'read',dc:12,tone:{x:0,y:-1},win:{respect:3},lose:{},hit:"The engineers fight over who gets your notes.",miss:"They nod politely."}]}),ev=>({q:"\"Last thing. Marketing wants a word.\"",opts:[{id:"shoot",n:"Do the photo shoot",say:"Fire suit, their logo, big smile.",skill:'media',dc:12,tone:{x:0,y:1},win:{fans:3},lose:{},hit:"They want you in the catalogue.",miss:"You blink in every shot."},{id:"quiet",n:"Keep it about racing",say:"\"I'm here to drive.\"",skill:'cool',dc:11,tone:{x:-1,y:-1},win:{respect:2},lose:{},hit:"The racing director likes that.",miss:"Marketing doesn't."}]})]},
+ factory3:{n:"The factory offer",go:"Hear the offer",
+  who:ev=>("The car maker's racing director"),
+  blurb:"The factory wants you in its development program. How you handle this sets the terms (story, part 3 of 3).",
+  walk:{n:"Turn it down",fx:{}},cost:{respect:-1},fumble:{respect:-3},fumbleTxt:"You insult their last champion by name. −3 Respect.",
+  story:'factory',part:2,
+  rounds:[ev=>({q:stGood(ev) ? "\"We want you in the program. What do you need?\"" : "\"We have one spot left. Tell us why it's yours.\"",opts:[{id:"parts",n:"Ask for factory parts",say:`\"A factory ${(lowCar()==="power" ? "engine" : "chassis")} in my car.\"`,skill:'negotiate',dc:14,tone:{x:1,y:-1},win:{clause:lowCar()},lose:{},hit:"Written in: factory parts on your car.",miss:"\"Parts go to our own teams.\""},{id:"cash",n:"Ask for a development bonus",say:"\"Pay me to test for you.\"",skill:'negotiate',dc:13,tone:{x:1,y:-1},win:{money:5000},lose:{},hit:"A check for the development work.",miss:"\"We don't pay for potential.\""},{id:"loyal",n:"\"Just put me in your car.\"",say:"No demands. You're in.",skill:'peace',dc:11,tone:{x:-1,y:-1},win:{money:2500,respect:3},lose:{},hit:"They respect it and pay you anyway.",miss:"They take you at your word."}]})]},
+ doc1:{n:"A documentary crew",go:"Meet the producer",
+  who:ev=>("A streaming documentary crew"),
+  blurb:"A film crew wants to follow your season, cameras everywhere. It could make you famous or make you look bad (story, part 1 of 3).",
+  walk:{n:"Say no",fx:{}},cost:{fans:-1},fumble:{fans:-2,trust:-1},fumbleTxt:"You sign without reading. The producer owns your face now. −2 Fans, sponsor trust −1.",
+  w:x=>(1.2),
+  story:'doc',part:0,
+  rounds:[ev=>({q:"\"Total access. Hauler, shop, home. Deal?\"",opts:[{id:"terms",n:"Read the contract closely",say:"Every page, with a pen.",skill:'contract',dc:12,tone:{x:0,y:-1},win:{trust:1,respect:1},lose:{},hit:"Your sponsor gets final say on logos.",miss:"You miss the clause about the shower scenes."},{id:"all",n:"\"Film everything.\"",say:"Cameras welcome, day and night.",skill:'media',dc:12,tone:{x:1,y:1},win:{fans:4},lose:{fans:-1},hit:"The producer can't believe their luck.",miss:"They film you eating cereal for an hour."},{id:"limits",n:"Set limits",say:"\"No cameras in the shop. The crew didn't sign up for this.\"",skill:'crew',dc:11,tone:{x:-1,y:-1},win:{respect:3},lose:{respect:-1},hit:"The crew notices you looked out for them.",miss:"The producer goes around you."}]})]},
+ doc2:{n:"A bad day on camera",go:"Let them in",
+  who:ev=>("The documentary crew · in the hauler"),
+  blurb:"The cameras catch you right after a race. This scene will make the trailer (story, part 2 of 3).",
+  walk:{n:"Throw them out",fx:{fans:-3}},cost:{fans:-1},fumble:{fans:-4,respect:-2},fumbleTxt:"You kick a camera. Guess which clip is the trailer. −4 Fans, −2 Respect.",
+  sit:(o,ev)=>{ const s= {L:[],dcl:[],adv:[],dis:[]}; if (ev.ctx.dnf && o.skill==='media') s.dis.push("DNF: you're in no mood for speeches"); return s; },
+  story:'doc',part:1,
+  rounds:[ev=>({q:ev.ctx.dnf || ev.ctx.fin > ev.ctx.exp ? "The race went badly and a lens is a foot from your face." : "\"The director wants a real moment. Give us something.\"",opts:[{id:"honest",n:"Say how it really feels",say:"No filter.",skill:'cool',dc:12,tone:{x:-1,y:-1},win:{fans:4,respect:2},lose:{fans:-2},hit:"The most honest scene in the film.",miss:"It comes out as whining."},{id:"crew",n:"Show them the crew at work",say:"Turn the camera on the people fixing the car.",skill:'crew',dc:11,tone:{x:-1,y:-1},win:{respect:3,fans:2},lose:{},hit:"The crew become the stars of the episode.",miss:"They film the back of your head."},{id:"speech",n:"Give them a speech",say:"Stand on the toolbox and go.",skill:'media',dc:13,tone:{x:1,y:1},win:{fans:6},lose:{fans:-2,respect:-1},hit:"That's the trailer, and it's great.",miss:"That's the trailer, and it's not great."}]})]},
+ doc3:{n:"Premiere night",go:"Walk the carpet",
+  who:ev=>("The documentary premiere · red carpet"),
+  blurb:"The documentary is out. The premiere is full of cameras and the reviews come in tonight (story, part 3 of 3).",
+  walk:{n:"Skip the premiere",fx:{fans:-2}},cost:{fans:-1},fumble:{fans:-4},fumbleTxt:"You fall asleep in your own documentary, on camera. −4 Fans.",
+  story:'doc',part:2,
+  rounds:[ev=>({q:stGood(ev) ? "\"Critics love it. They're calling you the star of the show.\"" : "\"The reviews are mixed, and the producer kept your worst moment in.\"",opts:[{id:"carpet",n:"Work the red carpet",say:"Every camera, every question.",skill:'media',dc:13,tone:{x:1,y:1},win:{fans:10,hype:1},lose:{fans:-2},hit:"You're everywhere the next morning.",miss:"One bad answer is all anyone quotes."},{id:"team",n:"Bring the crew on stage",say:"\"This film is about them.\"",skill:'crew',dc:11,tone:{x:-1,y:-1},win:{respect:5,fans:4,mom:1},lose:{respect:-1},hit:"The crew get a standing ovation.",miss:"Half the crew didn't come."},{id:"qa",n:"Answer the Q&A straight",say:"Take every question, even the bad ones.",skill:'cool',dc:12,tone:{x:-1,y:-1},win:{fans:6,trust:1},lose:{fans:-2},hit:"Calm and real. Your sponsor loves it.",miss:"The worst question gets to you."}]})]},
+ home1:{n:"The home track is closing",go:"Call the old regulars",
+  who:ev=>(HOME_TRACK + " · where you started"),
+  blurb:"The little track where you learned to race has been sold to a developer. The old regulars want your help (story, part 1 of 3).",
+  walk:{n:"Say you're too busy",fx:{fans:-2,respect:-1}},cost:{money:-500},fumble:{fans:-3},fumbleTxt:"You promise a fundraiser and forget the date. −3 Fans.",
+  w:x=>(G.series==='stock' ? 0.8 : 1.5),
+  story:'home',part:0,
+  rounds:[ev=>({q:"\"They're turning it into a warehouse unless somebody makes noise.\"",opts:[{id:"post",n:"Rally your fans online",say:"Post the old photos. Ask everyone to sign.",skill:'fans',dc:12,tone:{x:0,y:1},win:{fans:4},lose:{fans:-1},hit:"Ten thousand signatures by morning.",miss:"The post gets buried."},{id:"chip",n:"Chip in and ask others to match",say:"Put in $1,000 and call every driver you know.",skill:'pitch',dc:12,tone:{x:-1,y:1},win:{money:-1000,respect:4,fans:3},lose:{money:-1000,fans:1},hit:"The fund doubles overnight.",miss:"Your thousand is most of the fund."},{id:"regulars",n:"Organize the old regulars",say:"A meeting in the grandstand, everybody with a job.",skill:'crew',dc:11,tone:{x:-1,y:-1},win:{respect:3},lose:{},hit:"The old guys are fired up.",miss:"Everyone argues about the 1994 finish."}]})]},
+ home2:{n:"County council meeting",go:"Take the mic",
+  who:ev=>("County council · public comment"),
+  blurb:`The council votes on rezoning ${HOME_TRACK} tonight. You get three minutes at the mic (story, part 2 of 3).`,
+  walk:{n:"Send a letter instead",fx:{respect:-1}},cost:{fans:-1},fumble:{fans:-2,respect:-2},fumbleTxt:"You call the council chair by the wrong name. Twice. −2 Fans, −2 Respect.",
+  story:'home',part:1,
+  rounds:[ev=>({q:stGood(ev) ? "\"The room is packed with your fans. Three minutes. Go.\"" : "\"The room is half empty and the developer's lawyer just spoke.\"",opts:[{id:"history",n:"Tell the track's history",say:"Seventy years of Saturday nights.",skill:'media',dc:13,tone:{x:-1,y:1},win:{fans:4},lose:{},hit:"Two council members wipe their eyes.",miss:"You run out of time in 1962."},{id:"jobs",n:"Talk jobs and tourism money",say:"Bring the numbers: hotels, diners, gas stations.",skill:'contract',dc:13,tone:{x:0,y:-1},win:{respect:3},lose:{},hit:"The chair asks for a copy of your numbers.",miss:"The developer's lawyer has better ones."},{id:"kids",n:"Bring the kids from the kart league",say:"Thirty kids in helmets, front row.",skill:'fans',dc:12,tone:{x:-1,y:1},win:{fans:5},lose:{fans:-1},hit:"Nobody can vote against thirty kids in helmets.",miss:"The kids get bored and leave."}]})]},
+ home3:{n:"Dutch Creek's big night",go:"Drive home",
+  who:ev=>(HOME_TRACK + " · every seat full"),
+  blurb:"Every seat is full at Dutch Creek. The whole town is watching you (story, part 3 of 3).",
+  walk:{n:"Stay away",fx:{fans:-3}},cost:{fans:-1},fumble:{fans:-3,respect:-2},fumbleTxt:"You spin the pace car in front of the whole town. −3 Fans, −2 Respect.",
+  story:'home',part:2,
+  rounds:[ev=>({q:stGood(ev) ? "The council saved the track. It's reopening night and they want you to cut the ribbon." : "The developer gave the track one last season. Tonight could still change his mind.",opts:[{id:"speech",n:"Give the speech",say:"What this place gave you.",skill:'media',dc:12,tone:{x:-1,y:1},win:{fans:6,respect:3,hype:1},lose:{fans:-1},hit:"The whole town stands up.",miss:"The PA squeals through the best part."},{id:"laps",n:"Run hot laps for the crowd",say:"Your car, their track, flat out.",skill:'endure',dc:12,tone:{x:1,y:1},win:{fans:7,mom:2},lose:{fans:-2},hit:"They'll talk about those laps for years.",miss:"You clip the wall in turn 2."},{id:"kids",n:"Sign for every kid there",say:"Until the lights go off.",skill:'fans',dc:11,tone:{x:-1,y:1},win:{fans:8},lose:{fans:-1},hit:"A thousand kids go home with your name.",miss:"The line is too long to finish."}]})]},
+ feud1:{n:"Words in the parking lot",go:"Walk over",
+  who:ev=>(stFoe(ev) + " · the drivers' lot"),
+  blurb:"Your rival is waiting by your truck after the race. A couple of phones are already out (story, part 1 of 3).",
+  walk:{n:"Get in the truck and leave",fx:{fans:-1}},cost:{respect:-1},fumble:{fans:-2,respect:-3},fumbleTxt:"Somebody throws a punch. It might have been you. −2 Fans, −3 Respect.",
+  w:x=>(x.rival===null ? 0 : !x.beatRival || x.dmg >= 30 ? 2 : 0.6),
+  story:'feud',part:0,
+  rounds:[ev=>({q:`${stFoe(ev)}: \"You and me aren't done.\"`,opts:[{id:"cool",n:"Keep it cool",say:"\"See you on track.\"",skill:'cool',dc:12,tone:{x:-1,y:-1},win:{respect:3},lose:{respect:-1},hit:"You don't take the bait. The garage notices.",miss:"Your voice cracks. The phones catch it."},{id:"fire",n:"Give it right back",say:"\"Then stop crying about it.\"",skill:'deflect',dc:13,tone:{x:1,y:1},win:{fans:5,hype:1},lose:{respect:-3,fans:-1},hit:"The clip is everywhere and the fans love it.",miss:"You come off as the bully."},{id:"talk",n:"Talk it out, just you two",say:"Walk away from the phones.",skill:'peace',dc:13,tone:{x:-1,y:-1},win:{respect:4},lose:{},hit:"Not friends, but it's a start.",miss:"He records it anyway."}]})]},
+ feud2:{n:"The drivers' meeting",go:"Take your seat",
+  who:ev=>("Series officials · drivers' meeting"),
+  blurb:"The officials bring up your feud in front of every driver in the series (story, part 2 of 3).",
+  walk:{n:"Sit in the back and say nothing",fx:{respect:-2}},cost:{respect:-1},fumble:{respect:-3,money:-1000},fumbleTxt:"The officials fine you both, you the most. −3 Respect, −$1,000.",
+  story:'feud',part:1,
+  rounds:[ev=>({q:stGood(ev) ? `\"${stFoe(ev)} says the feud is over. Is it?\"` : `\"${stFoe(ev)} says you're a danger on track. Your answer?\"`,opts:[{id:"hand",n:"Offer a handshake in front of everyone",say:"Walk across the room.",skill:'peace',dc:12,tone:{x:-1,y:-1},win:{respect:4},lose:{respect:-1},hit:"The whole room claps.",miss:"He leaves you hanging."},{id:"tape",n:"Quote the tape and the rulebook",say:"\"Lap 112, look at the tape.\"",skill:'contract',dc:13,tone:{x:0,y:-1},win:{respect:3},lose:{money:-1000},hit:"The officials agree with you.",miss:"The officials fine you for arguing."},{id:"warn",n:"Warn him on the record",say:"\"Next time I won't lift.\"",skill:'media',dc:14,tone:{x:1,y:1},win:{fans:6,mom:1},lose:{respect:-3},hit:"Every reporter writes it down.",miss:"Every official writes it down too.",cost:{money:-500}}]})]},
+ feud3:{n:"Settling it",go:"Face him",
+  who:ev=>(stFoe(ev) + " · the banquet"),
+  blurb:"The feud has been the story all year. Tonight you settle it, one way or another (story, part 3 of 3).",
+  walk:{n:"Let it fizzle out",fx:{}},cost:{respect:-1},fumble:{respect:-2,fans:-2},fumbleTxt:"It ends in a food fight. The banquet asks you not to come back. −2 Respect, −2 Fans.",
+  story:'feud',part:2,
+  rounds:[ev=>({q:stGood(ev) ? `${stFoe(ev)} walks over with two drinks.` : `${stFoe(ev)} is telling everyone you'll never beat him again.`,opts:[{id:"bury",n:"Bury the hatchet",say:"Take the drink. Shake on it.",skill:'peace',dc:11,tone:{x:-1,y:-1},win:{respect:6,mom:1},lose:{},hit:"The feud ends here. The garage respects you both.",miss:"He shakes, but it isn't over."},{id:"payback",n:"Promise payback on track",say:"\"Next week. Turn 3. You'll see me.\"",skill:'media',dc:13,tone:{x:1,y:1},win:{fans:8,hype:1,mom:2},lose:{fans:-2,respect:-2},hit:"The fans can't wait for next week.",miss:"It sounds like a threat, because it is."},{id:"joke",n:"Laugh it off in your speech",say:"Roast him from the stage.",skill:'deflect',dc:12,tone:{x:0,y:1},win:{fans:6,respect:2},lose:{fans:-1},hit:"Even he laughs.",miss:"Nobody laughs. He smirks."}]})]}
+};
+const STORIES={
+ factory:{n:'The factory call',parts:['factory1','factory2','factory3'],blurb:'A car maker\'s scout, a day at their tech center, and their offer.'},
+ doc:{n:'The documentary',parts:['doc1','doc2','doc3'],blurb:'A film crew follows your season, from the pitch to the premiere.'},
+ home:{n:'Save the home track',parts:['home1','home2','home3'],blurb:`${HOME_TRACK}, where you learned to race, is closing. Unless you help.`},
+ feud:{n:'Bad blood',parts:['feud1','feud2','feud3'],blurb:'A rival\'s grudge, from the parking lot to the banquet.',who:x=>x.rival}
+};
+const STORY_GAP=[2,3],EV_REPEAT_POW=4,EV_COUNT={kart:[3,5],late:[4,6],stock:[5,7]};
+const storyOf=ev=>{const E=ev&&EVENTS[ev.id];return E&&E.story?(G.stories||[]).find(s=>s.id===E.story)||null:null;};
+const stScore=st=>st?st.scores.reduce((a,b)=>a+b,0):0;
+const stGood=ev=>stScore(storyOf(ev))>=0;
+const stFoe=ev=>{const st=storyOf(ev);return st&&st.who||'The 14';};
+const storyPts=t=>t==='crit'?2:t==='succ'?1:t==='mixed'?0:t==='fail'?-1:-2;
+function storySoFar(st){const k=stScore(st),S=STORIES[st.id],sg=(k>0?'+':'−')+Math.abs(k);
+ return k>0?ML(1,`${S.n}: it's gone your way so far (${sg})`):k<0?ML(-1,`${S.n}: it's gone badly so far (${sg})`):null;}
+function storyStatus(st){const S=STORIES[st.id],P=S.parts.length,k=stScore(st),how=k>0?'going your way':k<0?'going badly':'even so far';
+ if(st.walked)return `You walked away after part ${st.part+1} of ${P}.`;
+ if(st.done)return `Finished, ${P} of ${P} parts, ${how} (score ${k>=0?'+':'−'}${Math.abs(k)}).`;
+ const n=Math.max(0,st.due-careerN());return `Part ${st.part+1} of ${P} ${n===0?'comes at the next off-track night':`comes in ${n} race${n>1?'s':''} or more`}, ${how}.`;}
+// races run in the career (a story part is due a number of races after the last one, into next season if it must)
+const careerN=()=>(G.evBase||0)+G.results.length;
+// the three slice events get the C# weights: press 1.5 and can repeat, dinner needs a sponsor, contract only on its slot
+EVENTS.press.w=()=>1.5;EVENTS.press.repeats=true;EVENTS.dinner.w=()=>G.sponsor?1:0;
+for(const id in EV_MORE){const E=EV_MORE[id];EVENTS[id]=E;
+ // the garage's event panel calls blurb(ev)
+ if(typeof E.blurb==='string'){const b=E.blurb;E.blurb=()=>b;}
+ // a later story part adds +1 or −1 to every check, from how the story has gone so far
+ if(E.story&&E.part>0){const s0=E.sit;E.sit=(o,ev)=>{const s=s0?s0(o,ev):{L:[],dcl:[],adv:[],dis:[]};const st=storyOf(ev),l=st&&storySoFar(st);if(l)(s.L=s.L||[]).push(Object.assign({k:'story'},l));return s;};}}
+// off-track money at this series' pay (kart 0.15 / late 0.3 of stock's 0.4), rounded to $50
+const evMoneyK=()=>(ECON[(G&&G.series)||'stock']||ECON.stock)/ECON.stock;
+const r50=v=>Math.round(v/50)*50;
+function moneyFx(fx){if(!fx)return fx;const k=evMoneyK();if(k===1)return fx;const o=Object.assign({},fx);for(const key of ['money','per','bonus'])if(o[key])o[key]=r50(o[key]*k);return o;}
+{const _t=tierFx;tierFx=function(){return moneyFx(_t.apply(this,arguments));};}
+for(const id in EVENTS){const W=EVENTS[id].walk,raw=W.fx;Object.defineProperty(W,'fx',{get:()=>moneyFx(raw),configurable:true});}
+
+/* ---- the season's plan ---- */
+function evPlan(){const len=seasonRaces().length,s=G.series||'stock',key=`${G.season||1}|${s}|${len}`;
+ if(G.offPlan&&G.offPlan.key===key)return G.offPlan;
+ const [lo,hi]=EV_COUNT[s]||EV_COUNT.stock,n=Math.min(len-1,randi(lo,hi));
+ const at=shuffle([...Array(Math.max(0,len-1)).keys()].map(i=>i+1)).slice(0,n).sort((a,b)=>a-b),ids=at.map(()=>null);
+ if(at.length){const mid=len/2;let ci=0;at.forEach((a,i)=>{if(Math.abs(a-mid)<Math.abs(at[ci]-mid))ci=i;});ids[ci]='contract';
+  let early=at.map((_,i)=>i).filter(i=>i<ci);if(!early.length)early=at.map((_,i)=>i).filter(i=>i!==ci);if(early.length)ids[pick(early)]='dinner';}
+ G.offPlan={key,slots:at.map((a,i)=>({after:a,id:ids[i]})),held:[]};return G.offPlan;}
+function evPick(x,held,openers){const seen=G.evSeen||{},had=(G.stories||[]).map(s=>s.id),s=G.series||'stock';
+ const pool=Object.keys(EVENTS).map(id=>[id,EVENTS[id]]).filter(([id,E])=>E.w&&(E.repeats||!held.includes(id))&&(!E.only||E.only.includes(s))&&(!E.story||(openers&&E.part===0&&!had.includes(E.story))))
+  .map(([id,E])=>[id,E.w(x)/Math.pow(1+(seen[id]||0),EV_REPEAT_POW)]).filter(p=>p[1]>0);
+ const tot=pool.reduce((a,p)=>a+p[1],0);if(tot<=0)return null;let r=Math.random()*tot;for(const p of pool){if((r-=p[1])<0)return p[0];}return pool[pool.length-1][0];}
+// what the reward page says comes next ('' when nothing does)
+function offTrackPeek(){if(!G||!G.drv)return '';if(offFixed()){const id=OFF_SCHED[G.results.length];return id?EVENTS[id].n:'';}const sl=evPlan().slots.find(s=>s.after===G.results.length);if(!sl)return '';
+ if(sl.id&&!(sl.id==='dinner'&&!G.sponsor))return EVENTS[sl.id].n;const due=(G.stories||[]).find(s=>!s.done&&s.due<=careerN());return due?EVENTS[STORIES[due.id].parts[due.part]].n:'an off-track night';}
+{const _m=makeEvent;makeEvent=function(id){const ev=_m.apply(this,arguments),res=G.results[G.results.length-1];
+ ev.ctx.beatRival=!!(res&&res.beatRival);ev.ctx.hasRival=!!(res&&res.rival);return ev;};}
+// window.__gfdOffFixed (set by the older smoke tests): the slice's fixed OFF_SCHED, so they meet the press after race 1
+const offFixed=()=>typeof window!=='undefined'&&!!window.__gfdOffFixed;
+offTrackNext=function(){ensureDrv();G.stories=G.stories||[];if(offFixed()){const id=OFF_SCHED[G.results.length];return !id||(id==='dinner'&&!G.sponsor)?null:makeEvent(id);}G.evSeen=G.evSeen||{};const P=evPlan(),sl=P.slots.find(s=>s.after===G.results.length);if(!sl)return null;
+ let id=sl.id==='dinner'&&!G.sponsor?null:sl.id;const due=id?null:G.stories.find(s=>!s.done&&s.due<=careerN());if(due)id=STORIES[due.id].parts[due.part];
+ if(!id){const res=G.results[G.results.length-1],x=makeEvent('press').ctx;x.rival=res&&res.rival||null;id=evPick(x,P.held,!G.stories.some(s=>!s.done));}
+ if(!id)return null;const ev=makeEvent(id);P.held.push(id);G.evSeen[id]=(G.evSeen[id]||0)+1;
+ const E=EVENTS[id];if(E.story&&E.part===0&&!G.stories.some(s=>s.id===E.story)){const S=STORIES[E.story];G.stories.push({id:E.story,season:G.season||1,due:careerN(),part:0,scores:[],done:false,walked:false,who:S.who?S.who(Object.assign({},ev.ctx,{rival:ev.ctx.hasRival?ev.ctx.rival:null})):null});}
+ return ev;};
+// a story part ends: walking away ends the story, otherwise its score is kept and the next part is due 2-3 races later
+function storyStep(ev){const st=storyOf(ev),E=EVENTS[ev.id];if(!st||st.done||E.part!==st.part)return;
+ if(ev.walked){st.done=st.walked=true;return;}
+ st.scores.push(ev.hist.filter(h=>!h.auto).reduce((a,h)=>a+storyPts(h.tier),0));st.part++;
+ if(st.part>=STORIES[st.id].parts.length){st.done=true;return;}st.due=careerN()+randi(STORY_GAP[0],STORY_GAP[1]);}
+{const _n=evNext;evNext=function(){const ev=G.event;const was=ev&&ev.done;const out=_n.apply(this,arguments);if(ev&&ev.done&&!was){storyStep(ev);saveSeason();}return out;};}
+{const _w=evWalk;evWalk=function(){const ev=G.event;const was=ev&&ev.done;const out=_w.apply(this,arguments);if(ev&&ev.done&&!was){storyStep(ev);saveSeason();}return out;};}
+{const _sw=seasonWrap;seasonWrap=function(){if(G)G.evBase=(G.evBase||0)+G.results.length;return _sw.apply(this,arguments);};}
+// the event screen: the event's blurb above the first question, and the story's name and part
+{const _r=renderEvent;renderEvent=function(){_r.apply(this,arguments);const ev=G.event;if(!ev)return;const E=EVENTS[ev.id],q=$('#event .evq');if(!q)return;
+ const st=storyOf(ev),S=E.story&&STORIES[E.story];if(!S)return;
+ q.insertAdjacentHTML('beforebegin',`<div class="row" style="gap:8px">${S?`<span class="chip" style="color:var(--amber)">Story · ${esc(S.n)} · part ${E.part+1} of ${S.parts.length}</span>${st&&E.part>0?`<span class="muted" style="font-size:13px">${esc(storySoFar(st)?storySoFar(st).src:`${S.n}: even so far`)}</span>`:''}`:''}</div>`);};}
+// the driver sheet lists your stories
+{const _d=driverTabHTML;driverTabHTML=function(){const h=_d.apply(this,arguments),L=(G&&G.stories)||[];if(!L.length)return h;
+ return h+`<div class="panel grid" style="gap:6px"><b>Stories</b>${L.map(st=>`<div><b>${esc(STORIES[st.id].n)}</b>${st.who?` <span class="muted">· ${esc(st.who)}</span>`:''}<div class="muted" style="font-size:13px">${esc(storyStatus(st))}</div></div>`).join('')}</div>`;};}
+Object.assign(window.__gfd,{offTrackNext,makeEvent,evNext,evWalk,tierFx});
+window.__gfdEvents={EV_MORE,STORIES,evPlan,evPick,offTrackPeek,storyOf,storyStep,storyStatus,careerN,moneyFx,evMoneyK};
+</script>
+<script id="playoffs-js">
+/* ===== Board Q205: the Unity/C# stock car playoff, ported (Career/Playoffs.cs). Stock car seasons only. After the cut
+   (three races from the end) the top 8 in points, race winners first, make the Chase on playoff points: 100, +2 per seed
+   below 8th, +5 per regular season win. The next two races are the round of 8 (points as usual, a win locks you in);
+   then the top 4 (winners first) are the Championship 4, and the best of them in the last race is the champion,
+   whatever the points said. The standings put the playoff on top, so your season rank is your playoff place.
+   Title purse at stock car pay x ECON: champion 40,000, the Championship 4 12,000, the Chase 5,000. */
+const PO={on:1,chase:8,final:4,races:3,base:100,seed:2,win:5,purse:{champ:40000,final:12000,chase:5000}};
+const ordN=n=>n+(n%100>=11&&n%100<=13?'th':n%10===1?'st':n%10===2?'nd':n%10===3?'rd':'th');
+const hasPO=g=>{g=g||G;return !!(PO.on&&g&&(g.series||'stock')==='stock'&&seasonLen(g)>PO.races+2);};
+const poNow=g=>{g=g||G;return g&&g.po&&g.po.season===(g.season||1)?g.po:null;};
+const poPts=(p,id)=>p.ppts[id]||0,poSeed=(p,id)=>p.chase.indexOf(id)+1;
+const poOf=(p,id)=>p.champ===id?'champ':p.final&&p.final.includes(id)?'final':p.chase.includes(id)?'chase':'out';
+const PO_N={champ:'Champion',final:'Championship 4',chase:'Chase',out:'Out'};
+// the Chase in playoff order: the Championship 4 first, then locked-in winners, then playoff points, ties to the better seed
+function poOrder(p){const o=p.final?[...p.final]:[];const rest=p.chase.filter(id=>!o.includes(id));
+ rest.sort((a,b)=>{const la=p.locked.includes(a),lb=p.locked.includes(b);if(la!==lb)return la?-1:1;return poPts(p,b)-poPts(p,a)||poSeed(p,a)-poSeed(p,b);});return [...o,...rest];}
+const carName=id=>{const c=G.cars[id];return !c?'?':c.isMe?'you':c.name;};
+const namesOf=ids=>{const n=ids.map(carName);return n.length<=1?n.join(''):n.slice(0,-1).join(', ')+' and '+n[n.length-1];};
+// standings: the playoff on top once it is set (the C# PlayoffOrder)
+{const _st=standings;standings=function(g){const rows=_st.apply(this,arguments),p=poNow(g||G);if(!p)return rows;
+ const ord=poOrder(p),top=ord.map(id=>rows.find(r=>r.c.id===id)).filter(Boolean),rest=rows.filter(r=>!ord.includes(r.c.id));
+ const out=[...top,...rest];out.forEach(r=>{r.po=poOf(p,r.c.id);r.ppts=poPts(p,r.c.id);});return out;};}
+// after each race's points: the cut, the round of 8 and the finale
+function scorePlayoff(res,fo){if(!hasPO())return;const len=seasonLen(),cut=len-PO.races,done=G.results.length+(G.results.includes(res)?0:1),mi=me().id;
+ if(done===cut){const st=standings(),wins=st.filter(r=>r.wins>0).slice(0,PO.chase).map(r=>r.c.id);for(const r of st){if(wins.length>=PO.chase)break;if(!wins.includes(r.c.id))wins.push(r.c.id);}
+  const chase=st.map(r=>r.c.id).filter(id=>wins.includes(id)),p={season:G.season||1,chase,ppts:{},locked:[],final:null,champ:-1};
+  chase.forEach((id,i)=>{p.ppts[id]=PO.base+PO.seed*(PO.chase-(i+1))+PO.win*st.find(r=>r.c.id===id).wins;});G.po=p;
+  const seed=poSeed(p,mi),mine=st.find(r=>r.c.isMe);
+  res.po=seed>0?`In the Chase as the ${ordN(seed)} seed with ${poPts(p,mi)} playoff points. Two races to make the Championship 4: a win locks you in.`
+   :`Missed the Chase: P${st.indexOf(mine)+1} in points, ${st[PO.chase-1].pts-mine.pts} short of 8th. You race on for 9th.`;
+  res.rank=myRank();return;}
+ const p=poNow();if(!p||done<=cut)return;
+ if(done<len){fo.forEach((c,i)=>{if(p.chase.includes(c.id))p.ppts[c.id]=poPts(p,c.id)+PTS(i);});
+  if(fo.length&&p.chase.includes(fo[0].id)&&!p.locked.includes(fo[0].id))p.locked.push(fo[0].id);
+  const inChase=p.chase.includes(mi);
+  if(done===len-1){p.final=poOrder(p).slice(0,PO.final);
+   res.po=!inChase?'The Championship 4 is set. You race on for 9th.':p.final.includes(mi)?`You're in the Championship 4. Beat ${namesOf(p.final.filter(id=>id!==mi))} to the line in the last race and the title is yours.`
+    :`Eliminated: ${ordN(poOrder(p).indexOf(mi)+1)} of 8 on playoff points. You race on for 5th.`;}
+  else if(inChase){const ord=poOrder(p),at=ord.indexOf(mi),line=poPts(p,ord[PO.final-1]),nx=poPts(p,ord[PO.final]);
+   res.po=p.locked.includes(mi)?'You won it: locked into the Championship 4.':at<PO.final?`${ordN(at+1)} of 8 on playoff points, ${poPts(p,mi)-nx} above the cut with one race to go.`
+    :`${ordN(at+1)} of 8 on playoff points, ${line-poPts(p,mi)} below the cut with one race to go. A win locks you in.`;}
+  res.rank=myRank();return;}
+ if(!p.final)return;const fin=fo.map(c=>c.id).filter(id=>p.final.includes(id));p.final.forEach(id=>{if(!fin.includes(id))fin.push(id);});p.final=fin;p.champ=fin[0];
+ res.po=p.champ===mi?'Champion! You beat the rest of the Championship 4 to the line.':p.final.includes(mi)?`${carName(p.champ)} beat you to the title. You finish ${ordN(p.final.indexOf(mi)+1)} of the Championship 4.`:`${carName(p.champ)} is the champion.`;
+ res.rank=myRank();}
+{const _sr=scoreRace;scoreRace=function(res,fo){const out=_sr.apply(this,arguments);scorePlayoff(res,fo);return out;};}
+// the garage line: where you stand against the cut, the round of 8 or the finale
+function playoffLine(){if(!hasPO())return null;const len=seasonLen(),cut=len-PO.races,mi=me().id,p=poNow(),ri=G.results.length;
+ if(!p){const left=cut-ri;if(!ri)return `Races 1 to ${cut} are the regular season. Then the top ${PO.chase} in points (race winners first) make the Chase, two races cut it to the Championship 4, and the best of them in race ${len} is the champion.`;
+  const st=standings(),at=st.findIndex(r=>r.c.isMe),e8=st[PO.chase-1].pts,n9=st[PO.chase].pts,my=st[at].pts,won=st[at].wins>0&&st.filter(r=>r.wins>0).length<=PO.chase;
+  return `The Chase: P${at+1} in points, ${won?'a win has you in':at<PO.chase?`${my-n9} above the cut`:`${e8-my} below the cut`}, ${left} race${left>1?'s':''} to the cut (top ${PO.chase}, winners first).`;}
+ if(p.champ>=0)return p.champ===mi?'Champion!':`${carName(p.champ)} won the title.`;
+ if(!p.final){if(!p.chase.includes(mi))return 'Out of the Chase: racing for 9th.';const ord=poOrder(p),at=ord.indexOf(mi);if(p.locked.includes(mi))return 'Round of 8: locked into the Championship 4 with your win.';
+  const line=poPts(p,ord[PO.final-1]),nx=poPts(p,ord[PO.final]),left=len-1-ri;
+  return `Round of 8: ${ordN(at+1)} on playoff points, ${at<PO.final?`${poPts(p,mi)-nx} above`:`${line-poPts(p,mi)} below`} the cut, ${left} race${left>1?'s':''} to go. Top ${PO.final} or a win make the Championship 4.`;}
+ return p.final.includes(mi)?`Championship 4 finale: beat ${namesOf(p.final.filter(id=>id!==mi))} to the line and the title is yours. Points don't count.`
+  :`Championship 4 finale: ${p.final.map(carName).join(', ')} race for the title. You race for ${p.chase.includes(mi)?'5th':'9th'}.`;}
+// the standings table gets a playoff column once the Chase is set
+{const _t=standingsTable;standingsTable=function(n){const p=poNow();if(!p)return _t.apply(this,arguments);
+ const st=standings();let rows=st.slice(0,n);const mi=st.findIndex(s=>s.c.isMe);if(mi>=n)rows=[...rows,st[mi]];
+ const tag={champ:['Champion','var(--amber)'],final:['Ch. 4','var(--amber)'],chase:['Chase','var(--green)'],out:['','']};
+ return `<div class="tw"><table class="standings"><thead><tr><th>Pos</th><th>Driver</th><th>Playoff</th><th>Wins</th><th>Pts</th></tr></thead><tbody>${rows.map(s=>{const pos=st.indexOf(s)+1,c=s.c,t=tag[s.po]||tag.out,lk=p.locked.includes(c.id)&&!p.final;
+  return `<tr style="${c.isMe?'background:rgba(47,179,106,.2)':''}${pos===PO.chase+1&&!p.final||pos===PO.final+1&&p.final?';border-top:2px dashed var(--amber)':''}"><td class="num">${pos}</td><td><i class="famdot" style="background:${TEAMS[c.team].c}"></i>${esc(c.isMe?c.name+' (you)':c.name)}</td><td><b style="color:${t[1]}">${t[0]}${lk?' · locked':''}</b></td><td class="num">${s.wins}</td><td class="num"><b>${s.po!=='out'?s.ppts:s.pts}</b>${s.po!=='out'?' <span class="muted" style="font-size:11px">playoff</span>':''}</td></tr>`;}).join('')}</tbody></table></div>`;};}
+// garage and reward page: the playoff line under "Points standings"
+function poNote(root,txt){if(!txt||!root)return;const h=[...root.querySelectorAll('h3')].find(x=>x.textContent==='Points standings');if(!h||root.querySelector('.po-line'))return;
+ h.closest('.panel').querySelector('h3').insertAdjacentHTML('afterend',`<p class="po-line" style="margin:0;color:var(--amber);font-size:14px">${esc(txt)}</p>`);}
+{const _g=showGarage;showGarage=function(){const out=_g.apply(this,arguments);try{if(G&&!G.event||evClear())poNote($('#garage'),playoffLine());}catch(e){}return out;};}
+{const _r=showReward;showReward=function(){const out=_r.apply(this,arguments);try{const res=G.reward&&G.reward.res;poNote($('#reward'),res&&res.po||playoffLine());}catch(e){}return out;};}
+// season end: the title purse
+{const _sw=seasonWrap;seasonWrap=function(rk){const p=poNow();let add=0,st=null;
+ if(p){st=poOf(p,me().id);add=r100((st==='champ'?PO.purse.champ:st==='final'?PO.purse.final:st==='chase'?PO.purse.chase:0)*(ECON.stock||0.4));G.money+=add;}
+ const out=_sw.apply(this,arguments);if(p&&out){out.po=st;out.purse=add;if(add)G.notice=`${G.notice} Title purse: ${money(add)} (${PO_N[st]}).`;else if(st)G.notice=`${G.notice} Out of the Chase.`;}
+ if(G)G.po=null;return out;};}
+// the race HUD's title box in the finale: where the Championship 4 run right now
+function renderTitleBox(){let el=$('#titlebox');const p=race&&!PRACT&&G&&poNow(),on=p&&p.final&&p.champ<0&&G.results.length===seasonLen()-1;
+ if(!on){if(el)el.hidden=true;return;}
+ if(!el){$('#race').insertAdjacentHTML('beforeend','<div id="titlebox" class="bug" style="position:absolute;right:max(10px,env(safe-area-inset-right,0px));top:calc(env(safe-area-inset-top,0px) + 10px);padding:6px 10px;font-size:13px;background:rgba(10,14,20,.82);border:1px solid var(--amber);border-radius:6px;z-index:5;pointer-events:none"></div>');el=$('#titlebox');}
+ el.hidden=false;const ord=race.order.filter(c=>p.final.includes(c.id));
+ el.innerHTML=`<b style="color:var(--amber)">Championship 4</b>${ord.map((c,i)=>`<div style="${c.isMe?'color:var(--green);font-weight:700':''}">${i===0?'🏆 ':''}P${race.order.indexOf(c)+1} ${esc(c.isMe?'You':c.name||(G.cars[c.id]||{}).name||'')}</div>`).join('')}`;}
+{let poT=0;const _rd=render;render=function(){const out=_rd.apply(this,arguments);if(!window.__gfdHeadless&&race){const t=performance.now();if(t-poT>400){poT=t;try{renderTitleBox();}catch(e){}}}return out;};}
+{const _sv=showScreen;showScreen=function(n){const out=_sv.apply(this,arguments);if(n!=='race'){const el=$('#titlebox');if(el)el.hidden=true;}return out;};}
+Object.assign(window.__gfd,{standings,scoreRace,standingsTable});
+window.__gfdPO={PO,hasPO,poNow,poOrder,poOf,scorePlayoff,playoffLine,renderTitleBox};
 </script>
