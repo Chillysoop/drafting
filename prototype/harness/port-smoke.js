@@ -37,14 +37,14 @@ const html=process.argv[2],shots=process.argv[3]||null;
  // ---- events (Q201)
  const ev=await p.evaluate(()=>{const g=window.__gfd,E=window.__gfdEvents,G=g.G,out={plans:{},only:[],story:{}};G.drv||g.ensureDrv();
   const lens={kart:6,late:8,stock:10};
-  for(const s of ['kart','late','stock']){G.series=s;const L=[];for(let i=0;i<40;i++){G.offPlan=null;G.season=100+i;const P=E.evPlan();const n=P.slots.length,len=g.seasonLen();
+  for(const s of ['kart','late','stock']){G.series=s;G.sched=s==='stock'?'mixed':s;const L=[];for(let i=0;i<40;i++){G.offPlan=null;G.season=100+i;const P=E.evPlan();const n=P.slots.length,len=g.seasonLen();
    const ci=P.slots.findIndex(x=>x.id==='contract'),di=P.slots.findIndex(x=>x.id==='dinner');
    const best=Math.min(...P.slots.map(x=>Math.abs(x.after-len/2)));L.push({n,len,midOk:ci<0||Math.abs(P.slots[ci].after-len/2)===best,dinOk:di<0||di<ci||ci===0,max:Math.max(...P.slots.map(x=>x.after))});}
    out.plans[s]={min:Math.min(...L.map(x=>x.n)),max:Math.max(...L.map(x=>x.n)),mid:L.every(x=>x.midOk),din:L.every(x=>x.dinOk),last:Math.max(...L.map(x=>x.max)),len:L[0].len};
    // series-only events
    const x={fin:5,exp:8,start:10,dnf:false,dmg:50,top3:false,big:true,rival:'X',beatRival:false};const seen=new Set();for(let i=0;i<400;i++){const id=E.evPick(x,[],true);if(id)seen.add(id);}
    out.only.push({s,parents:seen.has('parents'),promoter:seen.has('promoter'),tech:seen.has('tech'),n:seen.size});}
-  G.series='stock';G.season=1;G.offPlan=null;
+  G.series='stock';G.sched='mixed';G.season=1;G.offPlan=null;
   // money at series pay: the hearing's walk is −$1,000 in stock cars, −$400 in late models (0.3/0.4), −$350 in karts (0.15/0.4, to $50)
   const wk={};for(const s of ['stock','late','kart']){G.series=s;wk[s]=g.EVENTS.hearing.walk.fx.money;}G.series='stock';out.walk=wk;
   // a story: part 1, then part 2 is due 2-3 races later and carries the score
@@ -57,7 +57,7 @@ const html=process.argv[2],shots=process.argv[3]||null;
   if(ev2){const o=g.evRound(ev2).opts[0],bb=g.chkBuild(o,ev2,false);out.story.carry=bb.L.filter(l=>/Bad blood/.test(l.src)).map(l=>l.v);}
   G.event=null;G.results=[];return out;});
  const P=ev.plans;
- if(P.kart.min<3||P.kart.max>5||P.late.min<4||P.late.max>6||P.stock.min<5||P.stock.max>7)fail('event counts '+JSON.stringify(P));else ok('event counts: karts 3-5, late 4-6, stock 5-7');
+ if(P.kart.min<4||P.kart.max>6||P.late.min<5||P.late.max>7||P.stock.min<5||P.stock.max>7||P.kart.len!==8||P.late.len!==10)fail('event counts '+JSON.stringify(P));else ok('seasons karts 8 / late 10 races; event counts: karts 4-6, late 5-7, stock 5-7 (Q209)');
  if(!P.kart.mid||!P.late.mid||!P.stock.mid||!P.stock.din)fail('contract/dinner slots '+JSON.stringify(P));else ok('contract nearest mid-season, dinner earlier');
  if(Object.values(P).some(x=>x.last>=x.len))fail('event after the last race '+JSON.stringify(P));
  const on=Object.fromEntries(ev.only.map(o=>[o.s,o]));
@@ -79,6 +79,18 @@ const html=process.argv[2],shots=process.argv[3]||null;
  if(L9.final!==4)fail('Championship 4 '+JSON.stringify(L9));else ok('Championship 4 set after race 9 (you won race 8: locked in)');
  if(L10.champ!==po.mi||L10.rank!==1||!/Champion/.test(L10.po))fail('finale '+JSON.stringify(L10));else ok('winning the finale makes you champion and P1');
  if(po.purse!==16000)fail('purse '+po.purse+' '+po.notice);else ok('title purse $16,000 (40,000 x 0.4)');
+ // ---- Q209 three late seasons, Q186 late -> stock ride, Q181 test day
+ const lr=await p.evaluate(()=>{const g=window.__gfd,G=g.G,L=window.__gfdLadder2,out={};
+  G.series='late';G.past=[{season:1,series:'late'},{season:2,series:'late'}];out.ride2=!!L.rideOffer(20);out.open2=window.ladderOpen?window.ladderOpen('late'):null;
+  G.past.push({season:3,series:'late'});const o=L.rideOffer(20);out.ride3=o&&{series:o.series,r:g.TEAMS?null:null,sign:o.sign,ride:o.ride};out.open3=window.ladderOpen?window.ladderOpen('late'):null;
+  G.series='stock';G.past=[];
+  const keep={...G.stats};out.cant=L.cantTestDay();for(const k of Object.keys(G.stats))if(typeof G.stats[k]==='number')G.stats[k]=10;G.money=20000;out.price=L.testDayPrice();out.book=L.bookTestDay();out.money=G.money;
+  window.__gfdHeadless=true;G._pti=g.TRACKS.findIndex(t=>t.id==='talon');G.deck=g.autoDeck(g.TRACKS[G._pti]);window.startRace();const c=g.ctxFor(g.meCar()),id=G.deck[0];
+  const R=[];const RB={a:(v,t)=>R.push([v,t]),b:()=>{}};window.driverOdds(g.CARDS[id],c,RB);out.line=R.find(x=>x[1]==='Test day');
+  const r=g.race;let k=0;while(g.race===r&&k++<40000){if(r.paused){r.paused=false;r._beatPaused=false;}g.update(0.05);}out.after=G.testDay;
+  G._pti=null;Object.assign(G.stats,keep);window.__gfdHeadless=false;return out;});
+ if(lr.ride2||!lr.ride3||lr.ride3.series!=='stock'||lr.ride3.sign!==0||lr.open2!==false||lr.open3!==true)fail('late ladder '+JSON.stringify(lr));else ok('late models: offers open after season 3, fallback ride to stock (Q209, Q186)');
+ if(!/at 10/.test(lr.cant||'')||lr.price!==10000||!lr.book||lr.money!==10000||!lr.line||lr.line[0]!==4||lr.after!==false)fail('test day '+JSON.stringify(lr));else ok('test day: opens at all 10s, $10,000, +4 read for one race (Q181)');
  // ---- skip (Q214)
  const sk=await p.evaluate(()=>{const g=window.__gfd,F=window.__gfdFast,G=g.G;window.__gfdHeadless=true;window.__gfdPitPolicy='chief';const out={};
   G.raceIdx=0;G.results=[];G.deck=g.autoDeck(g.TRACKS[g.arcTi(0)]);g.startRace();const r=g.race;let k=0,starts=0,ends=[],skipT=0;

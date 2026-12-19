@@ -103,13 +103,27 @@ and the title purse is paid at season end (40,000 / 12,000 / 5,000 x ECON stock 
 - Q215: "Skip qualifying" in the garage path now sims a tidy average lap (the same driver as fast weekends) instead of
   gridding you by car ratings.
 
+## Rules from PR #52 (Q209, Q186, Q181, `<script id="ladder2-js">`)
+
+The board-answers thread changed these in Unity/C# (PR #52); the browser follows so both builds play the same ladder.
+
+- **Q209:** kart seasons are 8 races and late model seasons 10 (the browser repeats its own two kart and three late
+  tracks; C# runs every circuit twice on rotating calendars), and late models take three seasons before the stock car
+  offers open (`LADDER.min.late = 3`). Off-track nights: karts 4 to 6, late models 5 to 7 (stock 5 to 7).
+- **Q186:** the fallback ride now also goes late models → the smallest stock car team (rating 3), once the step-up offers
+  are open and none came. No signing bonus.
+- **Q181:** a test day at the next track, in the garage shop, once car, driver coaching and crew are all at 10: 25x the
+  series' base pay ($3,750 karts, $6,250 late models, $10,000 stock cars), every card reads +4 in that race ("Test day" in
+  the card math), one race only (a retried race keeps it).
+
 ## Checks
 
 - `prototype/harness/port-smoke.js` (CI, prototype.yml): the 9 new venues race to the flag, rules text, the calendars
   rotate, the pool registers, event counts per series, the contract and dinner slots, series-only events, money by
   series, a story's part 2 with its carry-over line, the playoff cut, Championship 4, champion and purse, skips in a
   stock race (none in karts), one-press fast weekend through the real screens and the tidy quali skip.
-- Every existing prototype check passes. `driver-smoke.js` keeps the fixed schedule (`__gfdOffFixed`), `promo-smoke.js`
+- Every existing prototype check passes. `promo-smoke.js` now expects 8-race kart and 10-race late seasons and a third late season before the stock offers.
+  `driver-smoke.js` keeps the fixed schedule (`__gfdOffFixed`), `promo-smoke.js`
   expects the first stock calendar, `season-smoke.js` takes the title purse out of its "sponsor walked" money check.
 - `career-sim.js` rows now carry the playoff line and the event before each race, and the last row the cards collected,
   events met and stories.

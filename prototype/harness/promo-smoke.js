@@ -32,7 +32,7 @@ const html=process.argv[2],shots=process.argv[3]||null;
   await p.evaluate(()=>document.querySelector('#title .series-pick').scrollIntoView());await shot('ladder-title');
   await click('[data-series="kart"]');await click('[data-arch="packrat"]');await click('#t-go');
   const k0=await p.evaluate(()=>{const g=window.__gfd,G=g.G;return {len:g.seasonLen(),eb:document.querySelector('#garage .eyebrow').innerText,series:G.series,team:G.team,tn:g.TEAMS[G.team].name,ride:(document.getElementById('g-ride')||{}).innerText||''};});
-  if(k0.len!==6||!/of 6/i.test(k0.eb)||k0.series!=='kart'||k0.team!==9||k0.tn!=='Garage 77 Karting'||!/Rung 1/i.test(k0.ride))fail('kart career '+JSON.stringify(k0));
+  if(k0.len!==8||!/of 8/i.test(k0.eb)||k0.series!=='kart'||k0.team!==9||k0.tn!=='Garage 77 Karting'||!/Rung 1/i.test(k0.ride))fail('kart career '+JSON.stringify(k0));
   // a grudge to carry up
   await p.evaluate(()=>{const G=window.__gfd.G;const id=Object.keys(G.riv)[0];G.riv[id].g=6;G.money=20000;});
   // board Q172: the first kart season ends P2 with no late model offer (stay or a better kart team); the offers screen says
@@ -63,7 +63,7 @@ const html=process.argv[2],shots=process.argv[3]||null;
   const o=before.o;
   if(l0.series!=='late'||l0.ct!=='late'||l0.sched!=='late'||l0.arch!=='drafter'||l0.kartCards||l0.coll!==before.coll||l0.kartRelics||l0.deck<11||l0.deck>l0.size.max||l0.size.min!==11)fail('promotion '+JSON.stringify(l0));
   if(l0.power!==o.r||l0.spotter!==window_crew(o.r)||l0.racecraft!==before.racecraft||l0.money!==before.money+o.sign||l0.drv!==before.drv||l0.per!==o.per||l0.team!==o.team||l0.mine!==o.team||l0.tn!==o.name)fail('team switch '+JSON.stringify({l0,o}));
-  if(l0.len!==8||l0.rv!==3||l0.rivals<5||l0.next!=='cedar'||!l0.screen||!/Late models/i.test(l0.ride)||l0.ladder!=='kart,late')fail('after promotion '+JSON.stringify(l0));
+  if(l0.len!==10||l0.rv!==3||l0.rivals<5||l0.next!=='cedar'||!l0.screen||!/Late models/i.test(l0.ride)||l0.ladder!=='kart,late')fail('after promotion '+JSON.stringify(l0));
   if(await noScroll('garage'))fail(W+': late garage scroll');
   await shot('late-garage');
   // the save keeps the series and the team names
@@ -86,11 +86,15 @@ const html=process.argv[2],shots=process.argv[3]||null;
    window.__gfdHeadless=false;return {hz:r.stats.crossHz||0,wr:r.stats.crossWr||0,fin:r.phase,n:r.stats.crossN,c:r.stats.crossC,f8k:r.f8k,cd:r.f8cd,t:r.t,res:g.G.results[g.G.results.length-1]};});
   if(res.fin!=='finished'||!res.res)fail('figure-8 finish '+JSON.stringify(res));
   console.log(W,'figure-8 race:',JSON.stringify({finish:res.res.finish,crossHz:res.hz,crossWrecks:res.wr,n:res.n,c:res.c,f8k:res.f8k,cd:res.cd,t:res.t}));
-  // late season 1 ends P6: no stock car offer yet (board Q172); stay. Late season 2 ends P6: two stock car offers; sign one
+  // late seasons 1 and 2 end P6: no stock car offer yet (board Q172, Q209: three late seasons); stay. Late season 3 ends P6: two stock car offers; sign one
   // and the save is a stock car career
   await p.evaluate(()=>{const g=window.__gfd;g.G.reward=null;});
   const e1b=await endSeason(6);
   if(e1b.offers.some(o=>o.startsWith('promote')))fail('first late season offers '+JSON.stringify(e1b));
+  await p.evaluate(()=>{window.__gfdLate.signOffer(0);window.__gfd.showGarage();});
+  // board Q209: three late model seasons before the stock car offers
+  const e2a=await endSeason(6);
+  if(e2a.offers.some(o=>o.startsWith('promote')))fail('second late season offers '+JSON.stringify(e2a));
   await p.evaluate(()=>{window.__gfdLate.signOffer(0);window.__gfd.showGarage();});
   const e2=await endSeason(6);
   if(e2.offers.filter(o=>o.startsWith('promote:stock')).length!==2)fail('late offers '+JSON.stringify(e2));

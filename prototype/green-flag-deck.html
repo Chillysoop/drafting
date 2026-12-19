@@ -7649,3 +7649,40 @@ renderTitle();
 Object.assign(window.__gfd,{skipStart,skipEnd,skipStep,skipBlock,skipToggle,fastPrep,fastGo});
 window.__gfdFast={SKIP,skipOn,skipBlock,skipStart,skipStep,skipEnd,skipToggle,renderSkipKey,fastPrep,fastGo,fastGarage};
 </script>
+<script id="ladder2-js">
+/* ===== The board-answer rules from PR #52 (Unity/C#), carried into the browser so both builds play the same ladder.
+   Q209: kart seasons 8 races (was 6), late model seasons 10 (was 8), three late model seasons before the step-up offers
+   (LADDER.min late 3; C# SeasonRules.MinSeasons). Off-track nights: karts 4-6, late models 5-7 (C# OffTrack.Count), so the
+   longer seasons keep about the same nights a race. The browser has its own kart and late tracks, so its calendars repeat
+   them (C#: every circuit twice, three rotating late calendars). The winter "field found speed" cap follows MinSeasons.
+   Q186: the fallback ride also goes late models -> the smallest stock team (rating 3) once the step-up offers are open
+   and none came (C# RideTo = Next, RideAfter = MinSeasons).
+   Q181: a private test day at the next track, once car, driver coaching and crew are all at 10: 25 x the series' base pay
+   ($3,750 / $6,250 / $10,000), every card reads +4 that race, one race only (a retried race keeps it). C# Career.TestDay. */
+SCHED.kart.ids.splice(0,SCHED.kart.ids.length,'pinek','hollow','pinek','hollow','pinek','hollow','pinek','hollow');
+SCHED.late.ids.splice(0,SCHED.late.ids.length,'cedar','milll','cross','cedar','milll','cross','cedar','milll','cross','cedar');
+LADDER.min.late=3;
+EV_COUNT.kart=[4,6];EV_COUNT.late=[5,7];
+RIDE.from.stock=undefined;RIDE.from.late='stock';
+rideOffer=function(rk){const s=G.series||'stock',nx=RIDE.from[s];if(!nx||rideSeasons(s)<(LADDER.min[s]||RIDE.after))return null;
+ const o=makeOffer('promote',nx,teamAt(nx,RIDE.team),rk);o.sign=0;o.ride=true;return o;};
+{const _oh=offerHTML;offerHTML=function(o){let h=_oh.apply(this,arguments);if(!o.ride||(G.series||'kart')!=='late')return h;
+ return h.replace(/saw you race (\d+) kart seasons/,'saw you race $1 late model seasons');};}
+{const _so=showOffers;showOffers=function(){_so.apply(this,arguments);const O=G&&G.offers;if(!O||!O.list.some(o=>o.ride)||G.series!=='late')return;
+ const p=document.querySelector('#reward .ladder + p.muted');if(p)p.textContent=p.textContent.replace(/\d+ stock car teams? wants? you\./,'Only the top 14 in points get a regular stock car offer, but one stock car team has a spare seat for you.');};}
+// ---- Q181 test day
+const TESTDAY={read:4,k:25};
+const testDayPrice=()=>SERIES[G.series||'stock'].pay*TESTDAY.k;
+function allMaxed(){if(!G)return false;const keys=[...SHOP.flatMap(x=>x[1]),...CREW_ROLES.filter(k=>!(G.series==='kart'&&k==='pitCrew'))];return keys.every(k=>(G.stats[k]||0)>=10);}
+function cantTestDay(){return !allMaxed()?'Opens when your car, driver coaching and crew are all at 10':G.testDay?'Booked':G.money<testDayPrice()?'Not enough money':null;}
+function bookTestDay(){if(cantTestDay())return false;G.money-=testDayPrice();G.testDay=true;saveSeason();return true;}
+{const _d=driverOdds;driverOdds=function(cd,c,R){_d.apply(this,arguments);if(race&&race.testDay&&(!c||!c.car||c.car.isMe))R.a(TESTDAY.read,'Test day','drv');};}
+{const _s=startRace;startRace=function(){const out=_s.apply(this,arguments);if(race)race.testDay=!!(G&&G.testDay&&!PRACT);return out;};}
+{const _e=endRace;endRace=function(){const had=race&&race.testDay;const out=_e.apply(this,arguments);if(had&&G){G.testDay=false;saveSeason();}return out;};}
+{const _sg=showGarage;showGarage=function(){const out=_sg.apply(this,arguments);try{testDayRow();}catch(e){}return out;};}
+function testDayRow(){if(!G||$('#g-test'))return;const b=[...document.querySelectorAll('#garage [data-buy]')].pop();const host=b&&b.closest('.panel');if(!host)return;
+ const nx=TRACKS[arcTi(G.raceIdx)],no=cantTestDay();
+ host.insertAdjacentHTML('beforeend',`<div class="row" id="g-test" style="justify-content:space-between;gap:8px;margin-top:6px"><span><b>Test day at ${esc(nx?nx.short||nx.name:'the next track')}</b><br><span class="muted" style="font-size:13px">${G.testDay?'Booked. ':no&&no!=='Booked'?esc(no)+'. ':''}A private day of laps: every card reads +${TESTDAY.read} next race. One race only.</span></span><button class="btn small" id="g-testbtn" ${no?'disabled':''}>${G.testDay?'Booked':money(testDayPrice())}</button></div>`);
+ $('#g-testbtn').onclick=()=>{if(bookTestDay())showGarage();};}
+window.__gfdLadder2={TESTDAY,testDayPrice,allMaxed,cantTestDay,bookTestDay,rideOffer};
+</script>
