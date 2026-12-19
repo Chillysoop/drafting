@@ -12,7 +12,7 @@ models two seasons each, to slow the ladder" on Dec 16.
 - The offers screen says so: "Late model teams are watching. Step-up offers open after your second kart season, for the
   top 14 in points." The garage calendar heading says "Karts season 1 of 2".
 - The kart ride offer (board Q166) still comes from the second kart season, so it now lands on the same season end as the
-  first regular offers. Late models still have no fallback (board Q186 is open).
+  first regular offers. Since board Q186 late models have the same fallback to stock cars (see ride-offer.md).
 - **The class of rivals** follows the same rule: a class driver steps up only after two seasons in a series
   (`ClassDriver.SeasonsIn`, counted from their path). Old-save class rebuilds keep the old rule so migrations don't change.
 
@@ -64,3 +64,32 @@ the climb is now about 6 hours: twice as long, still short of 10 to 15 (see the 
 
 Checks: C# `LadderTests` (4), updated season, rival and kart tests; harness `ladder` (CI "Ladder pace"); slice
 `promo-smoke.js` and `ride-smoke.js` cover the first-season offers and the text.
+
+## Slower still (board Q209, Dec 19)
+
+Two seasons per rung got a careful player to stock cars at race 29, about 6 hours with menus, against the 10 to 15 hour goal.
+Conner answered yes to "Slow the ladder further". Unity/C# (the browser port follows in its own PR):
+
+- **Kart seasons are 8 races** (were 6): every kart circuit twice (`CareerRules.KartCalendars`). Odd seasons end at
+  Lakeshore, even ones at Bramble Hill, as before.
+- **Late model seasons are 10 races** (were 8): every late model track twice, the figure-8 and the Ridgeback road course
+  included (`LateCalendars`).
+- **Three late model seasons** before the step-up offers (`SeasonRules.MinSeasons(Late)` = `LadderSeasons + LateExtra` = 3).
+  A third late calendar ends at the Ridgeback road course. Karts stay at two seasons: kart races are the busiest (about 60
+  plays a race), so more of them would wear first. The winter step (`StayCap`) now allows two winters in late models (+4).
+- The step-up offers screen and the garage calendar heading follow `MinSeasons`, so they read "third late model season".
+
+Numbers (Unity/C#, `ladder 4 70 61 smart,spam,none`, 16 careers each through the menus):
+
+| | Q172 (2 + 2 seasons, 6/8 races) | Q209 (2 + 3 seasons, 8/10 races) |
+| --- | --- | --- |
+| careful: first stock race | race 29 | race 47 |
+| careful: race time to stock cars | 3.3 h | 5.4 h |
+| careful: with menus and events (about 1.8x) | about 6 h | about 10 h |
+| careful wins by season | kart 17/31%, late 56/53%, stock 46/28/44% | kart 23/48%, late 62/49/47%, stock 61/36/31% |
+| card spam reaching stock | 0 of 8 in 50 races | 16 of 16 (ride offers, Q186) |
+| hands-off reaching stock | 4 of 8 in 50 races | 16 of 16 (ride offers, Q186) |
+
+A careful player now arrives in stock cars stronger (61% wins in the first stock season, was 46%): three late model seasons
+of prize money and driver coaching. The field answers a winner from the second stock season on (Q164), which brings it down
+to 31-36%. See the board question in the PR.
