@@ -1512,7 +1512,7 @@ function ensureColl(){if(G&&!G.coll)G.coll=[...G.deck];if(G&&!G.trackDecks)G.tra
 const DIFF={
  easy:{n:'Easy',cards:2,ai:0.994,me:1.005,vsMe:-12,auto:12,aggr:0.8,aiBlock:0.05,purse:1.25,reroll:1000,wreck:0.7,wear:0.85,desc:'Slower AI that rarely defends. Bigger purses, cheap rerolls, softer wrecks.'},
  normal:{n:'Normal',cards:-4,ai:1,me:1,vsMe:0,auto:0,aggr:1,aiBlock:0.15,purse:1,reroll:1500,wreck:1,wear:1,desc:'An even field. AI blocks you now and then.'},
- hard:{n:'Hard',cards:-13,ai:1.004,me:1,vsMe:6,auto:-5,aggr:1.15,aiBlock:0.3,purse:0.85,reroll:2000,wreck:1.2,wear:1.1,desc:'Faster, pushier AI that blocks often. Tighter money, harder wrecks, faster tire wear.'},
+ hard:{n:'Hard',cards:-12,ser:{kart:0.3,late:0.5},ai:1.001,me:1,vsMe:6,auto:-5,aggr:1.15,aiBlock:0.3,purse:0.85,reroll:2000,wreck:1.2,wear:1.1,desc:'Pushier AI that blocks often and tougher card odds, most of all in stock cars. Tighter money, harder wrecks, faster tire wear.'}, // Q165: was cards -13 everywhere (karts 60%) and AI pace 1.004; a sharp player now wins about 1 race in 8-10
  brutal:{n:'Brutal',cards:-17,ai:1.007,me:1,vsMe:10,auto:-8,aggr:1.3,aiBlock:0.45,purse:0.7,reroll:2500,wreck:1.4,wear:1.2,desc:'The field is out for you. Every mistake costs real money.'}
 };
 const INFO={
@@ -1854,7 +1854,7 @@ function computeOdds(cardId,c){
  if((cd.fam==='pass'||cd.fam==='draft')&&c.ahead&&c.ahead.effects.some(e=>e.type==='block'))R.a(-22,'He is blocking','block');
  if(typeof rivalOdds==='function')rivalOdds(cd,c,R); // step 20: a rival with a Grudge races you harder
  if(typeof driverOdds==='function')driverOdds(cd,c,R); // step 23: driver attributes on race day (Grit late in the race)
- {const dv=Math.round(((DIFF[G.diff]||{}).cards||0)*(race&&race.track&&race.track.kart?0.6:1));if(dv)R.a(dv,`${DIFF[G.diff].n} field`,'diff');} // Q153: difficulty reads on your cards
+ {const D=DIFF[G.diff]||{},tk=race&&race.track,sm=Object.assign({kart:0.6,late:1},D.ser),dv=Math.round((D.cards||0)*(tk&&tk.kart?sm.kart:tk&&tk.late?sm.late:1));if(dv)R.a(dv,`${DIFF[G.diff].n} field`,'diff');} // Q153: difficulty reads on your cards (Q165: DIFF.ser scales it by series, default karts 60%)
  if(BAL.oddsAdj)R.b(BAL.oddsAdj);/*BAL_STEP10*/const read=R.v;const sd=Math.max(9,21-st.consistency*1.1);
  const F=x=>Phi((x-read)/sd);
  let p={cf:F(BAL.cfLine),f:F(35)-F(BAL.cfLine),n:F(58)-F(35),s:F(90)-F(58),cs:1-F(90)};
