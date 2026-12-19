@@ -6,7 +6,7 @@ using static GreenFlag.Presentation.Skin;
 namespace GreenFlag.Presentation
 {
     /// <summary>
-    /// The hand and beats HUD (roadmap step 31), in immediate-mode GUI like the rest of the race view: the hand of up to eight
+    /// The hand and beats HUD (roadmap step 31), painted on the race's UI Toolkit PaintSurface (board Q174): the hand of up to eight
     /// odds-first cards with sort and filter chips under them, the console (Focus bar, combo meter, toss bin) and toss tiles
     /// above, the car dash bottom left, the live odds gauge with its hold-to-play button bottom right, the beat clock and pit
     /// module above it, the pit stop hand while you are in the stall, the draw-beat pause and toasts. Where things sit comes
@@ -62,10 +62,8 @@ namespace GreenFlag.Presentation
             var ro = view.Readouts;
             lay.Update(Screen.width, Screen.height, desk, ro);
             sc = (float)lay.S;
-            Events(desk, lay);
-            if (Event.current.type != EventType.Repaint) return;
             var pad = view.Pad;
-            var mp = Event.current.mousePosition;
+            var mp = PaintSurface.Current != null ? PaintSurface.Current.Mouse : lastMouse;
             // a pointer that moves takes over from the pad: the focus ring hides and hover follows the mouse again
             if (lastMouse.x >= 0 && (mp - lastMouse).sqrMagnitude > 9 && pad != null) pad.Active = false;
             lastMouse = mp;
@@ -77,6 +75,7 @@ namespace GreenFlag.Presentation
             Gauge(ro.Gauge, lay);
             Clock(ro.Clock, lay);
             PitDock(ro.Pit, lay);
+            SkipKey(desk, lay);
             Console(desk, ro, lay);
             Chips(desk, lay);
             Hand(desk, lay);
@@ -89,25 +88,34 @@ namespace GreenFlag.Presentation
             Fade = 1;
         }
 
-        void Events(PlayDesk desk, HudLayout lay)
+        /// <summary>A pointer or key event from the race's panel (after the coach's box and the race keys had it).</summary>
+        public void Input(UiEvent e)
         {
-            var e = Event.current;
+            var desk = view.Desk;
+            if (desk == null || !desk.Race.CardsOn || e.used) return;
+            var lay = view.Layout;
+            lay.Update(Screen.width, Screen.height, desk, view.Readouts);
+            Events(desk, lay, e);
+        }
+
+        void Events(PlayDesk desk, HudLayout lay, UiEvent e)
+        {
             var inp = view.HudInput;
             if (view.Autoplay) return;
             switch (e.type)
             {
-                case EventType.MouseDown when e.button == 0:
+                case UiEventType.MouseDown when e.button == 0:
                     if (view.Pad != null) view.Pad.Active = false;
                     mouseHeld = true; inp.Move(e.mousePosition.x, e.mousePosition.y); inp.Down(e.mousePosition.x, e.mousePosition.y);
                     if (lay.HitTest(e.mousePosition.x, e.mousePosition.y, desk).Kind != HitKind.None || desk.Drag != null || desk.Aim != null) e.Use();
                     break;
-                case EventType.MouseDrag when e.button == 0:
+                case UiEventType.MouseDrag when e.button == 0:
                     inp.Move(e.mousePosition.x, e.mousePosition.y); e.Use(); break;
-                case EventType.MouseUp when e.button == 0:
+                case UiEventType.MouseUp when e.button == 0:
                     mouseHeld = false; inp.Up(e.mousePosition.x, e.mousePosition.y); e.Use(); break;
-                case EventType.KeyDown:
-                case EventType.KeyUp:
-                    bool down = e.type == EventType.KeyDown;
+                case UiEventType.KeyDown:
+                case UiEventType.KeyUp:
+                    bool down = e.type == UiEventType.KeyDown;
                     var pad = view.Pad;
                     // arrows repeat while held (the OS key repeat); the other keys act once per press
                     void Kb(PadButton b)
@@ -141,6 +149,13 @@ namespace GreenFlag.Presentation
                         // the slice answers the radio with A / X; here A is autoplay and X tosses, so Y tries the call and N turns it down
                         case KeyCode.Y: inp.Key(HudKey.RadioTake, down); e.Use(); break;
                         case KeyCode.N: inp.Key(HudKey.RadioPass, down); e.Use(); break;
+                        // board Q173: skip to the next battle (once per press: the OS key repeat would toggle it back)
+                        case KeyCode.K:
+                            e.Use();
+                            if (down && !keysDown.Add(e.keyCode)) break;
+                            if (!down) { keysDown.Remove(e.keyCode); break; }
+                            inp.Key(HudKey.Skip, true);
+                            break;
                         default:
                             if (e.keyCode >= KeyCode.Alpha1 && e.keyCode <= KeyCode.Alpha9) { inp.Key(HudKey.Digit, down, false, e.keyCode - KeyCode.Alpha0); e.Use(); }
                             break;
@@ -722,6 +737,7 @@ namespace GreenFlag.Presentation
             Text(new Rect(r.x + 12 * s, r.y + 10 * s, r.width - 24 * s, 20 * s), p.Title, F.Display, 14 * s, p.Caution ? Amber : Ink);
             foreach (var (hit, box, label) in lay.PitBoxes)
             {
+                if (hit.Kind == HitKind.Skip) continue;
                 var b = R(box);
                 bool on = hit.Kind == HitKind.Strategy ? (int)p.Strategy == hit.Arg
                         : hit.Kind == HitKind.CautionCall ? (int)p.Mine == hit.Arg
@@ -746,6 +762,23 @@ namespace GreenFlag.Presentation
             }
             Text(new Rect(r.x + 12 * s, r.yMax - 44 * s, r.width - 24 * s, 16 * s), p.Plan, F.Mono, 11 * s, Muted);
             Text(new Rect(r.x + 12 * s, r.yMax - 25 * s, r.width - 24 * s, 16 * s), p.Fuel, F.Mono, 11 * s, Muted);
+        }
+
+        /// <summary>Board Q173: the skip key over the pit module. Dark with a blue edge when the race is quiet; lit blue while it
+        /// fast-forwards (press again to take over).</summary>
+        void SkipKey(PlayDesk desk, HudLayout lay)
+        {
+            if (!lay.SkipShown) return;
+            float s = sc;
+            var b = R(lay.SkipButton);
+            bool on = desk.Skipping, hover = Hover(b);
+            float pulse = on ? 0.75f + 0.25f * Mathf.Sin(Time.unscaledTime * 6) : 1;
+            Fill(b, on ? A(FocusBlue, pulse) : Hex("#0c1a2b", 0.94f), 4 * s);
+            Stroke(b, FocusBlue, 1.5f * s, 4 * s);
+            if (hover && !on) Fill(b, A(FocusBlue, 0.12f), 4 * s);
+            var key = view.Pad != null && view.Pad.Active ? PadGlyphs.Of(view.Pad.Style, PadButton.Skip) : "K";
+            Text(new Rect(b.x + 12 * s, b.y, b.width - 60 * s, b.height), on ? "SKIPPING » TAKE OVER" : desk.Race.SkipToRestart ? "SKIP TO THE RESTART »" : "SKIP TO NEXT BATTLE »", F.Display, 14 * s, on ? Bg : FocusBlue);
+            Text(new Rect(b.x, b.y, b.width - 10 * s, b.height), key, F.Mono, 11 * s, on ? Bg : Muted, TextAnchor.MiddleRight);
         }
 
         void PitStop(PitReadout p, HudLayout lay)

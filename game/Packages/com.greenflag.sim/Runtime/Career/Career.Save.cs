@@ -17,7 +17,7 @@ namespace GreenFlag.Sim
             [typeof(Career)] = new[] { "Name", "Persona", "Series", "Diff", "Info", "Stakes", "Survive", "Money", "Season", "RaceIdx", "Over", "Base", "Collection", "Deck", "PartsOwned", "Equipped", "Tune", "Hist", "TrackDecks", "Results", "ShopPart", "ShopRerolls", "shopRolled", "Reward", "DeckNote", "deckFor", "Seed", "Rng", "StartCar", "FieldUp", "FieldAns",
                 "Field", "Pts", "Contract", "Sponsor", "SponsorOffers", "Objectives", "RivalId", "Past", "Review", "Offers", "Ladder", "Qual", "QualRunning", "-ContractNote", "Cal",
                 "Driver", "Event", "EventsHeld", "Stories", "EventsSeen", "Staff", "Hire", "hireFor", "Poach", "Poached",
-                "Class", "ClassRng", "Inbox", "msgN", "News", "-RivalsOn", "Playoff" },
+                "Class", "ClassRng", "Inbox", "msgN", "News", "-RivalsOn", "Playoff", "Fast", "FastOwnDeck" },
             // Deck, Parts and Tune on the career's base loadout are always empty or unused: Loadout() fills them from the career
             [typeof(PlayerLoadout)] = new[] { "Car", "CrewChief", "Spotter", "Engineer", "PitCrew", "PitDeck", "Grit", "Wits", "Radio", "Crew", "-Deck", "-Parts", "-Tune", "-DriverMom" },
             [typeof(CarStats)] = new[] { "Power", "Handling", "Aero", "Durability", "Racecraft", "Defense", "Consistency", "TireMgmt" },
@@ -94,6 +94,7 @@ namespace GreenFlag.Sim
             j.Set("results", res)
                 .Set("shop", JsonValue.Obj().Set("rolled", shopRolled).Set("part", ShopPart).Set("rerolls", ShopRerolls))
                 .Set("deckFor", deckFor).Set("deckNote", DeckNote)
+                .Set("weekend", JsonValue.Obj().Set("fast", Fast).Set("ownDeck", FastOwnDeck))
                 .Set("reward", Reward == null ? JsonValue.Null : RewardJson(Reward));
             SeasonToJson(j);
             DriverToJson(j);
@@ -133,6 +134,7 @@ namespace GreenFlag.Sim
                 var shop = j["shop"];
                 c.shopRolled = shop["rolled"].Bool(); c.ShopPart = shop["part"].Str(); c.ShopRerolls = shop["rerolls"].Int();
                 c.deckFor = j["deckFor"].Int(-1); c.DeckNote = j["deckNote"].Str();
+                c.Fast = j["weekend"]["fast"].Bool(); c.FastOwnDeck = j["weekend"]["ownDeck"].Bool();
                 if (!j["reward"].IsNull)
                 {
                     c.Reward = RewardFrom(j["reward"]);
@@ -208,6 +210,7 @@ namespace GreenFlag.Sim
         }
         /// <summary>Format 12 to 13 (board Q171): no playoff yet. A stock car season already past the cut finishes as a plain points
         /// title; the next season has the playoff.</summary>
+        public static JsonValue MigrateV13(JsonValue c) { if (c["weekend"].IsNull) c.Set("weekend", JsonValue.Obj().Set("fast", false).Set("ownDeck", false)); return c; }
         public static JsonValue MigrateV12(JsonValue c) { if (c["playoff"].IsNull) c.Set("playoff", JsonValue.Null); return c; }
         public static JsonValue MigrateV10(JsonValue c) { if (c["fieldAns"].IsNull) c.Set("fieldAns", JsonValue.Obj()); return c; }
         public static JsonValue MigrateV9(JsonValue c) { if (c["fieldUp"].IsNull) c.Set("fieldUp", JsonValue.Obj()); return c; }

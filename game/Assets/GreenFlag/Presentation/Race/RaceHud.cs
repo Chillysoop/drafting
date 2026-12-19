@@ -7,9 +7,9 @@ using static GreenFlag.Presentation.Skin;
 namespace GreenFlag.Presentation
 {
     /// <summary>
-    /// The race view's on-screen layer, in immediate-mode GUI so it needs no prefabs or fonts: the scoring pylon, flag banners,
+    /// The race view's on-screen layer, painted on the race's UI Toolkit PaintSurface (board Q174): the scoring pylon, flag banners,
     /// the booth ticker, car numbers, the result card and the controls, in the browser slice's look (Skin). The hand and beats HUD (step 31) is HandHud, drawn on
-    /// top. Keys are read here too (GUI events work whichever input backend the project uses); with a hand in play the
+    /// top. Keys are read here too (the panel's key events, through Input); with a hand in play the
     /// number keys and Space belong to the cards, so speed moves to [ and ].
     /// </summary>
     public sealed class RaceHud
@@ -24,47 +24,81 @@ namespace GreenFlag.Presentation
 
         public RaceHud(RaceView view) { this.view = view; }
 
+        /// <summary>A key for the race (camera, speed, look, autoplay...). The coach's box sees keys first; keys this does not
+        /// act on go on to the hand HUD.</summary>
+        public void Input(UiEvent e)
+        {
+            if (view.Driver == null || e.type != UiEventType.KeyDown) return;
+            Keys(e);
+        }
+
         public void Draw()
         {
             var d = view.Driver;
             if (d == null) return;
-            if (Event.current.type == EventType.KeyDown) Keys(Event.current);
-            if (Event.current.type == EventType.Repaint && view.LowRes != null)
-                GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), view.LowRes, ScaleMode.StretchToFill, false);
+            if (view.LowRes != null) Image(new Rect(0, 0, Screen.width, Screen.height), view.LowRes, Color.white);
             scale = Mathf.Clamp(Screen.height / 1080f, 0.6f, 2f);
             // the 90s TV broadcast layer (board Q37/Q38): scanlines and vignette under the HUD, glossy blue HUD panels, LIVE bug
             Skin.Glossy = view.Look.Broadcast;
             // board Q168: rain streaks over the view on a wet track, under the broadcast layer and the HUD
-            if (d.Race.Track.Cond == GreenFlag.Sim.TrackCond.Rain && Event.current.type == EventType.Repaint) Rain();
-            if (view.Look.Broadcast && Event.current.type == EventType.Repaint) Crt();
+            if (d.Race.Track.Cond == GreenFlag.Sim.TrackCond.Rain) Rain();
+            if (view.Look.Broadcast) Crt();
             CarTags(d);
             PylonBox(d.Race);
             TitleBoxDraw(d.Race);
             Banner(d);
             Booth(d);
             Controls(d);
-            if (view.Look.Broadcast && Event.current.type == EventType.Repaint) LiveBug();
+            if (view.Look.Broadcast) LiveBug();
             if (d.Race.Done) Result(d.Race);
         }
 
         static Texture2D scan, vignette, bug, rain;
 
-        /// <summary>Board Q168: the rain layer, tiled about one texel per two pixels and falling down the screen.</summary>
+        /// <summary>
+        /// A small repeating texture copied side by side into one bigger texture (UI Toolkit draws a texture once, not tiled),
+        /// so a full screen of it is a few dozen quads.
+        /// </summary>
+        static Texture2D Tiled(ArtTex t, int across, int down)
+        {
+            int w = t.W * across, h = t.H * down;
+            var px = new byte[w * h * 4];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                    System.Array.Copy(t.Px, ((y % t.H) * t.W + x % t.W) * 4, px, (y * w + x) * 4, 4);
+            var tx = new Texture2D(w, h, TextureFormat.RGBA32, false) { name = "GF " + t.Name + " tiled", hideFlags = HideFlags.DontSave };
+            tx.LoadRawTextureData(px);
+            tx.Apply(false, true);
+            tx.filterMode = t.Smooth ? FilterMode.Bilinear : FilterMode.Point;
+            tx.wrapMode = TextureWrapMode.Clamp;
+            return tx;
+        }
+
+        /// <summary>Covers the screen with a texture in tiles of tw x th pixels, shifted down by offY (for falling rain).</summary>
+        static void Tiles(Texture tex, float tw, float th, float offY)
+        {
+            float W = Screen.width, H = Screen.height;
+            offY = ((offY % th) + th) % th;
+            for (float y = offY - th; y < H; y += th)
+                for (float x = 0; x < W; x += tw)
+                    Image(new Rect(x, y, tw, th), tex, Color.white);
+        }
+
+        /// <summary>Board Q168: the rain layer, about one texel per two pixels and falling down the screen.</summary>
         void Rain()
         {
-            if (rain == null) { rain = Kit.Tex(RainLayer.Streaks()); rain.wrapMode = TextureWrapMode.Repeat; }
+            if (rain == null) rain = Tiled(RainLayer.Streaks(), 1, 1);
             float tw = rain.width * 2f, th = rain.height * 2f, fall = Time.time * RainLayer.Fall * Screen.height / th;
-            GUI.DrawTextureWithTexCoords(new Rect(0, 0, Screen.width, Screen.height), rain, new Rect(0, fall % 1f, Screen.width / tw, Screen.height / th));
+            Tiles(rain, tw, th, (fall % 1f) * th);
         }
 
         /// <summary>CRT scanlines (one texel per screen pixel, point sampled) and the dark corners, over the 3D view.</summary>
         void Crt()
         {
-            if (scan == null) scan = Kit.Tex(Broadcast.Scanlines());
+            if (scan == null) { var t = Broadcast.Scanlines(); scan = Tiled(t, Mathf.Max(1, 256 / t.W), Mathf.Max(1, 256 / t.H)); }
             if (vignette == null) vignette = Kit.Tex(Broadcast.Vignette());
-            var all = new Rect(0, 0, Screen.width, Screen.height);
-            GUI.DrawTextureWithTexCoords(all, scan, new Rect(0, 0, Screen.width / (float)scan.width, Screen.height / (float)scan.height));
-            GUI.DrawTexture(all, vignette, ScaleMode.StretchToFill, true);
+            Tiles(scan, scan.width, scan.height, 0);
+            Image(new Rect(0, 0, Screen.width, Screen.height), vignette, Color.white);
         }
 
         /// <summary>The red LIVE bug at the top centre, as on the slice.</summary>
@@ -72,10 +106,10 @@ namespace GreenFlag.Presentation
         {
             if (bug == null) { bug = Kit.Tex(Broadcast.LiveBug()); bug.filterMode = FilterMode.Point; }
             float k = Mathf.Max(1, Mathf.Round(scale * 2));
-            GUI.DrawTexture(new Rect((Screen.width - bug.width * k) / 2, 14 * scale, bug.width * k, bug.height * k), bug, ScaleMode.StretchToFill, true);
+            Image(new Rect((Screen.width - bug.width * k) / 2, 14 * scale, bug.width * k, bug.height * k), bug, Color.white);
         }
 
-        void Keys(Event e)
+        void Keys(UiEvent e)
         {
             var d = view.Driver;
             bool cards = view.Desk != null;
@@ -246,9 +280,7 @@ namespace GreenFlag.Presentation
                 var ink = k.on ? Bg : k.enabled ? Ink : A(Ink, 0.4f);
                 Text(new Rect(r.x, r.y + 4 * s, r.width, 20 * s), k.label, F.DisplayBold, 14 * s, ink, TextAnchor.MiddleCenter);
                 Text(new Rect(r.x, r.y + 22 * s, r.width, 14 * s), k.key, F.Mono, 10 * s, k.on ? A(Bg, 0.7f) : Muted, TextAnchor.MiddleCenter);
-                var was = GUI.enabled; GUI.enabled = was && k.enabled;
-                if (GUI.Button(r, GUIContent.none, GUIStyle.none)) k.act();
-                GUI.enabled = was;
+                if (k.enabled && PaintSurface.Current != null && PaintSurface.Current.Clicked(r)) k.act();
                 x += widths[i] + gap;
             }
             Text(new Rect(0, y + h + 4 * s, Screen.width - 12 * s, 16 * s), $"{d.Race.Track.Name} · seed {d.Race.Seed} · {d.Race.T:F0} s",

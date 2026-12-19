@@ -67,30 +67,29 @@ namespace GreenFlag.Presentation
         }
 
         /// <summary>Mouse and keys for the box. Call before the rest of the HUD draws.</summary>
-        public void Input()
+        public void Input(UiEvent e)
         {
             var coach = view.Coach;
             var desk = view.Desk;
             if (coach?.Box == null || desk == null) return;
             var c = coach.Box;
-            var e = Event.current;
             Place(c);
             switch (e.type)
             {
-                case EventType.MouseDown when e.button == 0:
+                case UiEventType.MouseDown when e.button == 0:
                     if (c.Button != null && ok.Contains(e.mousePosition)) { coach.Ok(desk); e.Use(); }
                     else if (c.Alt != null && alt.Contains(e.mousePosition)) { coach.AltPressed(desk); e.Use(); }
                     else if (coach.Modal || box.Contains(e.mousePosition)) e.Use();
                     break;
-                case EventType.MouseUp:
-                case EventType.MouseDrag:
+                case UiEventType.MouseUp:
+                case UiEventType.MouseDrag:
                     if (coach.Modal) e.Use();
                     break;
-                case EventType.KeyDown:
-                case EventType.KeyUp:
+                case UiEventType.KeyDown:
+                case UiEventType.KeyUp:
                     if (!coach.Modal) break;
-                    if (e.type == EventType.KeyDown && (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter)) coach.Ok(desk);
-                    else if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape && coach is FirstTips) coach.Ok(desk);   // Esc closes a tip; the tutorial only leaves on its button
+                    if (e.type == UiEventType.KeyDown && (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter)) coach.Ok(desk);
+                    else if (e.type == UiEventType.KeyDown && e.keyCode == KeyCode.Escape && coach is FirstTips) coach.Ok(desk);   // Esc closes a tip; the tutorial only leaves on its button
                     // the camera and look keys still work under a tip; everything else waits for the box
                     if (e.keyCode != KeyCode.C && e.keyCode != KeyCode.L && e.keyCode != KeyCode.LeftBracket && e.keyCode != KeyCode.RightBracket) e.Use();
                     break;
@@ -101,7 +100,7 @@ namespace GreenFlag.Presentation
         public void Paint()
         {
             var coach = view.Coach;
-            if (coach?.Box == null || Event.current.type != EventType.Repaint) return;
+            if (coach?.Box == null) return;
             var c = coach.Box;
             Place(c);
             Fade = 1;
@@ -132,7 +131,7 @@ namespace GreenFlag.Presentation
                 Fill(new Rect(r.x, r.y, 3 * s, r.height), Amber);
                 Text(new Rect(r.x + 10 * s, r.y + 6 * s, w - 16 * s, h), c.Act, F.BodyBold, 15 * s, Ink, TextAnchor.UpperLeft, true);
             }
-            var mp = Event.current.mousePosition;
+            var mp = PaintSurface.Current != null ? PaintSurface.Current.Mouse : new Vector2(-1, -1);
             if (c.Button != null) ButtonFace(ok, c.Button, s, B.Primary, true, null, null, ok.Contains(mp));
             if (c.Alt != null) ButtonFace(alt, c.Alt, s, B.Ghost, true, null, null, alt.Contains(mp), 13 * s);
         }

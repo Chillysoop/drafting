@@ -39,6 +39,8 @@ namespace GreenFlag.View
         /// <summary>Called for every sim event after the driver has seen it (the hand UI pauses at draw beats). Setting Paused
         /// from here stops the frame on that tick.</summary>
         public Action<RaceEvent> EventHook;
+        /// <summary>Board Q173: asked after every tick; true stops this frame's ticks there (a skip that found its battle).</summary>
+        public Func<bool> StopTicks;
         /// <summary>Ticks run so far.</summary>
         public int Ticks { get; private set; }
         /// <summary>Sim time drawn this frame: the last tick's time plus the interpolated part of the next.</summary>
@@ -81,7 +83,11 @@ namespace GreenFlag.View
             else
             {
                 acc += simDt;
-                while (acc >= dt && n < MaxTicksPerFrame && !Race.Done && !Paused) { acc -= dt; TickOnce(); n++; }
+                while (acc >= dt && n < MaxTicksPerFrame && !Race.Done && !Paused)
+                {
+                    acc -= dt; TickOnce(); n++;
+                    if (StopTicks != null && StopTicks()) { acc = Math.Min(acc, dt * 0.999); break; }
+                }
                 if (acc >= dt) acc = dt * 0.999;   // dropped time: the race runs slower than the wall clock this frame
                 if (Race.Done) acc = 0;
             }

@@ -26,7 +26,7 @@ namespace GreenFlag.View
             switch (key)
             {
                 case "drv": sheetFrom = Screen; Screen = CareerScreen.Driver; return true;
-                case "drv.back": Screen = sheetFrom == CareerScreen.Driver ? CareerScreen.Garage : sheetFrom; return true;
+                case "drv.back": Screen = sheetFrom == CareerScreen.Driver ? Home : sheetFrom; return true;
                 case "drv.up":
                 {
                     var a = (DAttr)Enum.Parse(typeof(DAttr), arg);
@@ -35,26 +35,26 @@ namespace GreenFlag.View
                     return true;
                 }
                 case "ev.open": HypeOn = false; Screen = CareerScreen.Event; return true;
-                case "ev.back": Screen = CareerScreen.Garage; return true;
+                case "ev.back": Screen = Home; return true;
                 case "ev.hype": HypeOn = !HypeOn; return true;
                 case "ev.opt":
                 {
                     var why = c.EventChoose(arg, HypeOn);
                     HypeOn = false;
                     if (why != null) { Toast = why; return false; }
-                    if (c.Event.Done) { Screen = CareerScreen.Garage; Toast = $"{c.Event.Def.Name} done."; }
+                    if (c.Event.Done) { Screen = Home; Toast = $"{c.Event.Def.Name} done."; }
                     return true;
                 }
                 case "ev.reroll": return c.EventReroll();
                 case "ev.next":
                     if (!c.EventNext()) return false;
-                    if (c.Event.Done) { Screen = CareerScreen.Garage; Toast = $"{c.Event.Def.Name} done."; }
+                    if (c.Event.Done) { Screen = Home; Toast = $"{c.Event.Def.Name} done."; }
                     return true;
                 case "ev.walk":
                 {
                     var name = c.Event.Def.WalkName;
                     if (!c.EventWalk()) return false;
-                    Screen = CareerScreen.Garage;
+                    Screen = Home;
                     Toast = name + ".";
                     return true;
                 }
@@ -158,7 +158,7 @@ namespace GreenFlag.View
         MenuPage EventPage()
         {
             var c = Career; var ev = c.Event; var d = c.Driver;
-            if (ev == null || ev.Done) { Screen = CareerScreen.Garage; return GaragePage(); }
+            if (ev == null || ev.Done) { Screen = Home; return Page(); }
             var E = ev.Def; var x = ev.Ctx;
             var r = c.EventRound();
             var im = d.Image;

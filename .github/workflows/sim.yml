@@ -2,10 +2,10 @@ name: sim
 
 on:
   pull_request:
-    paths: ['sim/**', 'game/Packages/com.greenflag.sim/**', 'game/Packages/com.greenflag.view/**', '.github/workflows/sim.yml']
+    paths: ['sim/**', 'game/Packages/com.greenflag.sim/**', 'game/Packages/com.greenflag.view/**', 'game/Assets/GreenFlag/Presentation/**', '.github/workflows/sim.yml']
   push:
     branches: [main]
-    paths: ['sim/**', 'game/Packages/com.greenflag.sim/**', 'game/Packages/com.greenflag.view/**']
+    paths: ['sim/**', 'game/Packages/com.greenflag.sim/**', 'game/Packages/com.greenflag.view/**', 'game/Assets/GreenFlag/Presentation/**']
 
 jobs:
   test:
@@ -21,6 +21,8 @@ jobs:
           if grep -rnE '^\s*using\s+Unity(Engine|Editor)' game/Packages/com.greenflag.sim/Runtime game/Packages/com.greenflag.view/Runtime; then
             echo "::error::The sim and the view model must not reference UnityEngine or UnityEditor"; exit 1
           fi
+      - name: Unity screens compile (UI Toolkit, board Q174; against UnityEngine 2021.3 reference assemblies, no editor)
+        run: dotnet build sim/GreenFlag.Presentation.Check -c Release
       - name: dotnet test
         run: dotnet test sim/GreenFlag.Sim.sln --logger "trx;LogFileName=sim.trx" --results-directory "$RUNNER_TEMP/sim-tests"
       - name: Headless races, each run twice (same seed must give the same race)
@@ -148,6 +150,15 @@ jobs:
             echo '### Ladder: careers from karts through the menus, the race each one first reaches late models and stock cars'
             echo '```'
             dotnet run --project sim/GreenFlag.Harness -c Release --no-build -- ladder 1 32 61 smart
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Fast weekends and skip (board Q173, one-screen race weekend, skip to the next battle and to the restart)
+        run: |
+          set -o pipefail
+          {
+            echo '### Fast weekends and skip: race time skipped and what it costs, presses a race with and without fast weekends'
+            echo '```'
+            dotnet run --project sim/GreenFlag.Harness -c Release --no-build -- weekend 2 61 6
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Off-track events (board Q170, many different events, stories told over several races, a schedule that changes each season)

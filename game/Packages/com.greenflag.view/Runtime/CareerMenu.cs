@@ -9,7 +9,7 @@ namespace GreenFlag.View
     /// <summary>The career's screens. Qualifying (step 37) is three: pick a card, the timed run, the grid. Season is the
     /// season-end review with its contract offers. Event is tonight's off-track event and Driver the driver sheet (step 38).
     /// Crew is Crew HQ (step 39).</summary>
-    public enum CareerScreen { Title, Garage, DeckBuilder, Reward, Over, Quali, QualiRun, QualiDone, Season, Event, Driver, Crew, Rivals }
+    public enum CareerScreen { Title, Garage, DeckBuilder, Reward, Over, Quali, QualiRun, QualiDone, Season, Event, Driver, Crew, Rivals, Weekend }
 
     /// <summary>What a menu line is: plain text, a label and value row, a button, a small toggle chip, a card or part tile.</summary>
     public enum MenuKind { Text, Row, Button, Chip, Card, Part }
@@ -139,7 +139,14 @@ namespace GreenFlag.View
         List<SlotInfo> slots;
 
         public CareerMenu() { }
-        public CareerMenu(Career c) { Career = c; Career.EnterGarage(); Screen = c.Offers != null ? CareerScreen.Season : CareerScreen.Garage; }
+        public CareerMenu(Career c) { Career = c; Career.EnterGarage(); Screen = c.Offers != null ? CareerScreen.Season : Home; }
+
+        /// <summary>Where the menus rest between races: the race weekend screen with fast weekends on (board Q173), else the garage.</summary>
+        public CareerScreen Home => Career != null && Career.Fast ? CareerScreen.Weekend : CareerScreen.Garage;
+        /// <summary>Board Q173: fast weekends for a new career (More options on the title screen).</summary>
+        public bool PickFast;
+        /// <summary>Where the deck builder goes back to.</summary>
+        CareerScreen deckFrom = CareerScreen.Garage;
 
         /// <summary>The qualifying run being played (Screen QualiRun). The engine calls QualiTick every frame.</summary>
         public QualiRun Quali;
@@ -192,9 +199,9 @@ namespace GreenFlag.View
             if (info.State != SlotState.Ok) { Toast = info.State == SlotState.Empty ? $"Slot {slot} is empty." : info.Error; return false; }
             var g = info.Game;
             Career = g.Career; Slot = slot; snap = g.Retry; snapSeed = g.RetrySeed; RaceWanted = null; Dirty = false;
-            Screen = g.Screen == SaveGame.Reward ? CareerScreen.Reward : g.Screen == SaveGame.Over ? CareerScreen.Over : g.Screen == SaveGame.Event ? CareerScreen.Event : CareerScreen.Garage;
+            Screen = g.Screen == SaveGame.Reward ? CareerScreen.Reward : g.Screen == SaveGame.Over ? CareerScreen.Over : g.Screen == SaveGame.Event ? CareerScreen.Event : Home;
             Quali = null; QualiCard = null;
-            if (Screen == CareerScreen.Garage || Screen == CareerScreen.Event) { Career.EnterGarage(); if (Career.Offers != null) Screen = CareerScreen.Season; }
+            if (Screen == Home || Screen == CareerScreen.Event) { Career.EnterGarage(); if (Career.Offers != null) Screen = CareerScreen.Season; }
             Toast = info.FromBackup ? $"Slot {slot}'s newest save was damaged, so this is the one before it." : g.LoadedFrom < CareerSave.Version ? $"Save from an older version, updated." : null;
             return true;
         }
@@ -229,6 +236,7 @@ namespace GreenFlag.View
         {
             if (Career == null || Screen == CareerScreen.Title || id.StartsWith("title.", StringComparison.Ordinal)) return;
             bool now = id == "go" || id == "quit" || id == "deck.done" || before == CareerScreen.Reward || id.StartsWith("quali.", StringComparison.Ordinal)
+                || id == "fast.go" || id == "fast.quali" || id == "fast.toggle" || id.StartsWith("fast.deck:", StringComparison.Ordinal)
                 || id.StartsWith("offer:", StringComparison.Ordinal) || id.StartsWith("sponsor:", StringComparison.Ordinal)
                 || id.StartsWith("ev.", StringComparison.Ordinal) || id.StartsWith("rv.reply:", StringComparison.Ordinal) || id.StartsWith("neg:", StringComparison.Ordinal) || id.StartsWith("drv.up:", StringComparison.Ordinal)
                 || (id.StartsWith("crew.", StringComparison.Ordinal) && id != "crew.back" && !id.StartsWith("crew.pitbuy:", StringComparison.Ordinal) && id != "crew.pitcancel");
@@ -256,8 +264,9 @@ namespace GreenFlag.View
                     var into = Saves != null ? Slots.FirstOrDefault(i => i.Slot == PickSlot) : null;
                     if (into != null && into.Used && !again) { armed = id; Toast = $"Slot {PickSlot} already has a career. Press Start career again to replace it."; return true; }
                     Career = Career.New(PickPersona, PickDiff, PickStakes, NewSeed, background: PickBg, start: Personas.Get(PickPersona).Kart ? Series.Kart : PickSeries);
+                    Career.Fast = PickFast;
                     Career.EnterGarage();
-                    Screen = CareerScreen.Garage;
+                    Screen = Home;
                     snap = null;
                     if (Saves != null) { Slot = PickSlot; SaveNow(); }
                     return true;
@@ -291,7 +300,7 @@ namespace GreenFlag.View
                     Screen = c.QualiDone ? CareerScreen.QualiDone : CareerScreen.Quali;
                     return true;
                 case "quali.card": QualiCard = arg == "none" ? null : arg; return true;
-                case "quali.back": Screen = CareerScreen.Garage; return true;
+                case "quali.back": Screen = Home; return true;
                 case "quali.start":
                     Quali = c.StartQuali(QualiCard);
                     Screen = CareerScreen.QualiRun;
@@ -304,15 +313,15 @@ namespace GreenFlag.View
                 case "quali.race":
                     snap = c.Clone(); snapSeed = c.RaceSeed;
                     RaceWanted = c.NextRace();
-                    Screen = CareerScreen.Garage;
+                    Screen = Home;
                     return true;
                 case "sponsor": if (c.SignSponsor(arg)) Toast = $"Signed {SeasonRules.Sponsor(arg).Name} for season {c.Season}."; return true;
                 case "offer":
                     if (!c.SignContract(int.Parse(arg, inv))) return false;
                     Toast = c.ContractNote;
-                    Screen = CareerScreen.Garage;
+                    Screen = Home;
                     return true;
-                case "deck": Screen = CareerScreen.DeckBuilder; return true;
+                case "deck": if (Screen != CareerScreen.DeckBuilder) deckFrom = Screen; Screen = CareerScreen.DeckBuilder; return true;
                 case "buy": if (c.BuyStat(arg)) Toast = $"{CareerRules.ShopStatOf(arg).Name} up to {c.StatLevel(arg)}."; return true;
                 case "part.buy": { var p = c.ShopPart; if (c.BuyShopPart()) Toast = $"{Parts.Get(p).Name} bought{(c.EquippedIn(Parts.Get(p).Slot) == p ? " and fitted" : ". It's in your spares")}."; return true; }
                 case "part.reroll": c.RerollShopPart(); return true;
@@ -332,7 +341,7 @@ namespace GreenFlag.View
                 case "deck.last": c.LastDeck(); return true;
                 case "deck.fill": c.FillDeck(); return true;
                 case "deck.clear": c.ClearDeck(); return true;
-                case "deck.done": c.DeckNote = null; Screen = CareerScreen.Garage; return true;
+                case "deck.done": c.DeckNote = null; Screen = deckFrom == CareerScreen.Weekend && c.Fast ? CareerScreen.Weekend : CareerScreen.Garage; return true;
                 // reward
                 case "reward.card": c.PickCard(arg); return true;
                 case "reward.skip": c.SkipCard(); return true;
@@ -342,15 +351,17 @@ namespace GreenFlag.View
                 case "reward.retry":
                     Career = snap.Clone();
                     RaceWanted = Career.NextRace(snapSeed + 7919u * (uint)(c.Results.Count + 1));
-                    Screen = CareerScreen.Garage;
+                    Screen = Home;
                     return true;
                 case "reward.go":
                     if (c.Over) { Screen = CareerScreen.Over; return true; }
                     c.Continue();
-                    Screen = c.Offers != null ? CareerScreen.Season : CareerScreen.Garage;
+                    Screen = c.Offers != null ? CareerScreen.Season : Home;
                     return true;
                 case "over.new": Career = null; Slot = 0; snap = null; Screen = CareerScreen.Title; RefreshSlots(); return true;
+                case "title.fast": PickFast = !PickFast; return true;
             }
+            if (key == "garage" || key == "weekend" || key.StartsWith("fast.", StringComparison.Ordinal)) return DoWeekend(key, arg);
             if (key == "crew" || key.StartsWith("crew.", StringComparison.Ordinal)) return DoCrew(key, arg, again, id);
             if (key == "rivals" || key.StartsWith("rv.", StringComparison.Ordinal)) return DoRivals(key, arg);
             return DoDriver(key, arg);
@@ -399,6 +410,7 @@ namespace GreenFlag.View
                 case CareerScreen.Driver: return DriverPage();
                 case CareerScreen.Crew: return CrewPage();
                 case CareerScreen.Rivals: return RivalsPage();
+                case CareerScreen.Weekend: return WeekendPage();
                 default: return TitlePage();
             }
         }
@@ -489,6 +501,8 @@ namespace GreenFlag.View
             s.Chip("title.stakes:Standard", "Standard", PickStakes == Stakes.Standard, note: "Retry any race from the results screen.");
             s.Chip("title.stakes:Ironman", "Ironman +10%", PickStakes == Stakes.Ironman, note: "No retries. A DNF costs $3,000 and a random spare part.");
             s.Chip("title.stakes:Permadeath", "Permadeath +20%", PickStakes == Stakes.Permadeath, note: "No retries. A DNF ends the run, but one Survive token turns the first DNF into an Ironman penalty.");
+            var wk = p.Section("Race weekends", 1, "Fast weekends put one screen before each race: the crew builds the deck, qualifying is simmed and one Go racing starts the race. The garage stays one press away. Switch it any time in the garage.");
+            wk.Chip("title.fast", "Fast weekends: " + (PickFast ? "On" : "Off"), PickFast, note: PickFast ? "On. One screen and one press before each race." : "Off. Garage, deck builder and qualifying before every race.");
             var look = p.Section("Race look", 0, "The 90s TV broadcast layer: punchier colour, scanlines, the LIVE bug and glossy blue graphics. Press L in a race to flip it.");
             look.Chip("title.tv", "TV broadcast: " + (BroadcastOn ? "On" : "Off"), BroadcastOn, note: BroadcastOn ? "On. Turn it off for the plain Clean look." : "Off. Clean look.");
             if (Saves != null)
@@ -580,6 +594,9 @@ namespace GreenFlag.View
             p.Actions.Add(new MenuItem { Kind = MenuKind.Button, Id = "drv", Label = "Driver sheet" + (c.Driver.Pts > 0 ? $" · {c.Driver.Pts} point{(c.Driver.Pts > 1 ? "s" : "")} to spend" : ""), Note = "Attributes, skills, image, Hype and recent checks" });
             p.Actions.Add(new MenuItem { Kind = MenuKind.Button, Id = "crew", Label = CrewButtonLabel(), Note = "Hire and train staff, pick perks, upgrade pit cards" });
             if (c.Class.Count > 0) p.Actions.Add(new MenuItem { Kind = MenuKind.Button, Id = "rivals", Label = RivalsButtonLabel(), Note = "The class of rivals, their Grudges and your inbox" });
+            // board Q173: fast weekends
+            if (c.Fast) p.Actions.Add(new MenuItem { Kind = MenuKind.Button, Id = "weekend", Label = "Back to the race weekend", Note = "The one-screen race weekend" });
+            p.Actions.Add(new MenuItem { Kind = MenuKind.Button, Id = "fast.toggle", Label = "Fast weekends: " + (c.Fast ? "On" : "Off"), Note = c.Fast ? "Turn off to rest in the garage between races" : "One screen before each race: crew deck, simmed qualifying, one Go racing" });
             if (Saves != null && Slot > 0) p.Actions.Add(new MenuItem { Kind = MenuKind.Button, Id = "quit", Label = "Save and quit", Note = $"Saves to slot {Slot} and goes back to the title screen" });
 
             TuneSection(p, t, 0);
@@ -1043,7 +1060,7 @@ namespace GreenFlag.View
 
         /// <summary>B / Esc: leave the deck builder if the deck is legal, the driver sheet, the event (it waits in the garage),
         /// the Rivals page, or qualifying's card pick for the garage.</summary>
-        public bool Back(CareerMenu m) => m.Screen == CareerScreen.DeckBuilder ? m.Press("deck.done") : m.Screen == CareerScreen.Driver ? m.Press("drv.back")
+        public bool Back(CareerMenu m) => m.Screen == CareerScreen.DeckBuilder ? m.Press("deck.done") : m.Screen == CareerScreen.Garage && m.Career != null && m.Career.Fast ? m.Press("weekend") : m.Screen == CareerScreen.Driver ? m.Press("drv.back")
             : m.Screen == CareerScreen.Event ? m.Press("ev.back") : m.Screen == CareerScreen.Rivals ? m.Press("rv.back") : m.Screen == CareerScreen.Quali && m.Press("quali.back");
     }
 }

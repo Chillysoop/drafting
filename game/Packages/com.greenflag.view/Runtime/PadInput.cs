@@ -29,13 +29,15 @@ namespace GreenFlag.View
         Sort,
         /// <summary>Right shoulder: next family filter (All, then each family in hand). While a risky crew call is on the radio: Try it.</summary>
         Filter,
+        /// <summary>Right stick click: skip to the next battle, or take over from a skip (board Q173).</summary>
+        Skip,
     }
 
     /// <summary>The buttons a pad has, by where they sit (Unity's Input System names them the same way).</summary>
     public enum PadPhysical
     {
         DpadUp, DpadDown, DpadLeft, DpadRight, South, East, West, North,
-        LeftShoulder, RightShoulder, LeftTrigger, RightTrigger, Start, Select,
+        LeftShoulder, RightShoulder, LeftTrigger, RightTrigger, Start, Select, RightStick,
     }
 
     /// <summary>Which prompts to show: the glyphs printed on the pad in hand, or the keyboard keys.</summary>
@@ -64,6 +66,7 @@ namespace GreenFlag.View
                 case PadPhysical.RightTrigger: return PadButton.Aim;
                 case PadPhysical.Start: return PadButton.Pause;
                 case PadPhysical.Select: return PadButton.Odds;
+                case PadPhysical.RightStick: return PadButton.Skip;
             }
             return null;
         }
@@ -99,6 +102,7 @@ namespace GreenFlag.View
                         case PadButton.Odds: return "O";
                         case PadButton.Sort: return "Tab";
                         case PadButton.Filter: return "Q";
+                        case PadButton.Skip: return "K";
                         default: return "Arrows";
                     }
                 case PadStyle.PlayStation:
@@ -114,6 +118,7 @@ namespace GreenFlag.View
                         case PadButton.Odds: return "Create";
                         case PadButton.Sort: return "L1";
                         case PadButton.Filter: return "R1";
+                        case PadButton.Skip: return "R3";
                         default: return "D-pad";
                     }
                 case PadStyle.Nintendo:
@@ -129,6 +134,7 @@ namespace GreenFlag.View
                         case PadButton.Odds: return "−";
                         case PadButton.Sort: return "L";
                         case PadButton.Filter: return "R";
+                        case PadButton.Skip: return "R stick";
                         default: return "Stick";
                     }
                 default:
@@ -144,6 +150,7 @@ namespace GreenFlag.View
                         case PadButton.Odds: return "View";
                         case PadButton.Sort: return "LB";
                         case PadButton.Filter: return "RB";
+                        case PadButton.Skip: return "RS";
                         default: return "D-pad";
                     }
             }
@@ -292,6 +299,7 @@ namespace GreenFlag.View
                 case PadButton.Pit: desk.PressPit(); break;
                 case PadButton.Pause: desk.TogglePause(); break;
                 case PadButton.Odds: desk.ToggleOdds(); break;
+                case PadButton.Skip: desk.Skip(); break;
                 // a crew call lasts seconds, so the shoulders answer it while it is up instead of walking the focus there
                 case PadButton.Sort when desk.Race.Radio != null: desk.PassCall(); break;
                 case PadButton.Filter when desk.RiskyCall: desk.TakeCall(); break;
@@ -400,6 +408,7 @@ namespace GreenFlag.View
             }
             if (d.Race.Selected != null || d.Aim != null) Add(PadButton.Back, d.Aim != null ? "Cancel" : "Put down");
             Add(PadButton.Pit, "PIT");
+            if (lay.SkipShown) Add(PadButton.Skip, d.Skipping ? "Take over" : d.Race.SkipToRestart ? "Skip to restart" : "Skip to battle");
             Add(PadButton.Pause, d.BeatPaused ? "Go green" : d.Driver.Paused ? "Resume" : "Pause");
             var radio = d.Race.Radio;
             if (radio != null && st == PadStyle.Keyboard)

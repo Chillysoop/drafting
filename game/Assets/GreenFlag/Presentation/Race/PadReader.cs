@@ -17,7 +17,7 @@ namespace GreenFlag.Presentation
     public sealed class PadReader
     {
         readonly PadRepeat repeat = new PadRepeat();
-        readonly bool[] was = new bool[14], now = new bool[14];
+        readonly bool[] was = new bool[15], now = new bool[15];
         public PadStyle LastStyle = PadStyle.Xbox;
         /// <summary>A pad is plugged in (the prompts can say so even before it is touched).</summary>
         public bool Connected { get; private set; }
@@ -53,7 +53,7 @@ namespace GreenFlag.Presentation
                 pad0 = g;
                 style0 = PadMap.StyleOf(g.layout, g.description.product, g.description.manufacturer, Application.platform == RuntimePlatform.Switch);
                 controls = new[] { g.dpad.up, g.dpad.down, g.dpad.left, g.dpad.right, g.buttonSouth, g.buttonEast, g.buttonWest, g.buttonNorth,
-                                   g.leftShoulder, g.rightShoulder, g.leftTrigger, g.rightTrigger, g.startButton, g.selectButton };
+                                   g.leftShoulder, g.rightShoulder, g.leftTrigger, g.rightTrigger, g.startButton, g.selectButton, g.rightStickButton };
             }
             var style = style0;
             for (int i = 0; i < controls.Length; i++) now[i] = controls[i].isPressed;

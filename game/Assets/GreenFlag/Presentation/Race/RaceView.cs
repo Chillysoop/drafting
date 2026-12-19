@@ -64,6 +64,9 @@ namespace GreenFlag.Presentation
         HandHud hand;
         CoachHud coachHud;
         FxView fx;
+        /// <summary>The race's UI Toolkit layer (board Q174): the HUD paints on it and its pointer and key events drive the hand.</summary>
+        PaintSurface surface;
+        System.Action<UiEvent> onUi, onHand;
 
         void Start()
         {
@@ -82,6 +85,9 @@ namespace GreenFlag.Presentation
             hud = new RaceHud(this);
             hand = new HandHud(this);
             coachHud = new CoachHud(this);
+            surface = new PaintSurface(UiRoot.Document(transform, "Race HUD", 10), true);
+            onUi = OnUi;
+            onHand = e => hand?.Input(e);
             NewRace();
         }
 
@@ -227,12 +233,31 @@ namespace GreenFlag.Presentation
             fx.Draw(Driver.Motion.Fx, Driver.Motion.T, Cam);
         }
 
-        void OnGUI()
+        /// <summary>
+        /// The HUD's frame, after the race has moved (board Q174: this was OnGUI). First this frame's pointer and key events,
+        /// in order: a tip or tutorial box gets them first, then the race keys, the top bar's buttons, then the hand. Then the
+        /// paint, back to front.
+        /// </summary>
+        void LateUpdate()
         {
-            coachHud?.Input();   // a tip or tutorial box gets its clicks and keys first
-            hud?.Draw();    // the look's low-res frame, pylon, banners, booth, controls
-            hand?.Draw();   // the hand and beats HUD on top
-            coachHud?.Paint();
+            if (surface == null) return;
+            surface.Dispatch(onUi, onHand);
+            surface.Begin();
+            try
+            {
+                hud?.Draw();    // the look's low-res frame, pylon, banners, booth, controls
+                hand?.Draw();   // the hand and beats HUD on top
+                coachHud?.Paint();
+            }
+            finally { surface.End(); }
+        }
+
+        /// <summary>Events for what sits over the controls: a tip or tutorial box first, then the race keys. The control
+        /// buttons come next and the hand last (Dispatch).</summary>
+        void OnUi(UiEvent e)
+        {
+            coachHud?.Input(e);
+            if (!e.used) hud?.Input(e);
         }
 
         void OnApplicationFocus(bool focused) { if (!focused) { hand?.LostFocus(); padReader.Release(Pad); } }
