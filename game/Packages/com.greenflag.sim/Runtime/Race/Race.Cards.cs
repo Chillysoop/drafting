@@ -346,6 +346,7 @@ namespace GreenFlag.Sim
             int field = Track.Kart ? 0 : Track.Late ? -6 : -12;
             if (field != 0) R.A(field, Track.Late ? "Late models field" : "Stock cars field", "field");
             if (Bal.Natural && FieldUp > 0) R.A(-Rd(FieldUp * (Track.Kart ? SeasonRules.StayRead(Series.Kart) : Track.Late ? SeasonRules.StayRead(Series.Late) : Bal.GrowRead) + FieldAns * Bal.AnsRead), $"Field +{FieldUp} on your pace", "field");
+            if (Loadout.TestRead != 0) R.A(Loadout.TestRead, "Test day", "drv");
             int g = (int)Math.Floor((Loadout.Grit - 10) / 2.0);
             if (g != 0 && Me.Dist / Track.Laps >= 0.67) R.A(g * 2, $"Grit {Loadout.Grit} · late race", "drv");
         }

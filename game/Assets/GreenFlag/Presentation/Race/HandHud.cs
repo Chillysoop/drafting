@@ -26,6 +26,7 @@ namespace GreenFlag.Presentation
 
         static Rect R(Box b) => new Rect((float)b.X, (float)b.Y, (float)b.W, (float)b.H);
         static Color C(Rgb c) => Kit.C(c);
+        static readonly Rgb AmberRgb = Rgb.Hex("#e9b52f");
         static string Fam(CardFamily f) => f.ToString().ToLowerInvariant();
 
         /// <summary>The big odds number's colour on a white card (pc hi/md/lo).</summary>
@@ -250,36 +251,38 @@ namespace GreenFlag.Presentation
             if (f.Selected) Stroke(r.Expand(4 * s), Amber, 3 * s, rad + 4 * s);
             else if (f.Combo > 0) Stroke(r.Expand(4 * s), ComboBlue, 3 * s, rad + 4 * s);
             else if (f.Best) Stroke(r.Expand(4 * s), Green, 3 * s, rad + 4 * s);
-            Fill(r, Skin.Card, rad);
-            Fill(new Rect(r.x, r.y, r.width, 14 * s), fam, rad);
-            Fill(new Rect(r.x, r.y + 7 * s, r.width, 7 * s), Skin.Card);
-            // odds changers net +5 or more / -5 or less: a corner flag (mb / mp)
+            // the face (board Q189 art): card stock with the family band and racing stripes, the footer strip and the rim of
+            // its rarity (gold rare, holo signature), painted by UiArt and stretched as a 9-slice
+            Slice(r, UiArt.CardFace(f.Color, UiArt.RimOf(f.Def)), s);
+            // odds changers net +5 or more / -5 or less: a corner flag (mb / mp) in the band's top right
             if (f.Net >= 5 || f.Net <= -5)
             {
-                // a corner triangle in the top right, as the slice's mb / mp flag
                 var fc = f.Net >= 5 ? Hex("#ffc83d") : Red;
                 float t = 16 * s;
-                for (float i = 0; i < t; i += 1) Fill(new Rect(r.xMax - t + i, r.y + 6 * s + i, t - i, 1), fc);
+                for (float i = 0; i < t; i += 1) Fill(new Rect(r.xMax - t + i - 2 * s, r.y + 2 * s + i, t - i, 1), fc);
             }
 
-            float x = r.x + 7 * s, w = r.width - 14 * s, y = r.y + 12 * s;
-            // top row: family tile, then costs (tires, Momentum, Heat)
+            float x = r.x + 7 * s, w = r.width - 14 * s, y = r.y + 6 * s;
+            // top row, on the band: the family tile (white, the icon in the family colour), then costs (tires, Momentum, Heat)
             var tile = new Rect(x, y, 19 * s, 19 * s);
-            Fill(tile, fam, 3 * s);
-            Fill(new Rect(tile.x, tile.yMax - 2 * s, tile.width, 2 * s), new Color(0, 0, 0, 0.25f));
-            Icon(new Rect(tile.x + 3.5f * s, tile.y + 3.5f * s, 12 * s, 12 * s), Fam(f.Family), Color.white);
-            float cx = r.xMax - 7 * s;
+            Fill(new Rect(tile.x, tile.y + 1.5f * s, tile.width, tile.height), new Color(0, 0, 0, 0.3f), 4 * s);
+            Fill(tile, Color.white, 4 * s);
+            Icon(new Rect(tile.x + 3.5f * s, tile.y + 3.5f * s, 12 * s, 12 * s), Fam(f.Family), fam.grayscale > 0.8f ? CardInk : fam);
+            float cx = r.xMax - 9 * s;
             if (f.Heats) cx = CostChip(cx, y + 2 * s, "heat", "+1", Hex("#ffe1d6"), Hex("#a3330d"));
             if (f.MomCost > 0) cx = CostChip(cx, y + 2 * s, "mom", "-" + f.MomCost, CardChip, CardChipInk);
             if (f.TireCost > 0) cx = CostChip(cx, y + 2 * s, "tire", f.TireCost + "%", CardChip, CardChipInk);
-            y += 22 * s;
+            y = r.y + 31 * s;
 
             // the odds: the big number, the bands, wreck risk, the odds changers
             if (f.Block != null) Text(new Rect(x, y + 4 * s, w, 50 * s), f.Block, F.BodyBold, 12.5f * s, CardMuted, TextAnchor.MiddleCenter, true);
             else if (!desk.ShowOdds) Text(new Rect(x, y, w, 46 * s), "?", F.Display, 44 * s, CardMuted, TextAnchor.MiddleCenter);
             else
             {
-                Text(new Rect(r.x, y - 2 * s, r.width, 48 * s), f.Succ + "%", F.Display, 44 * s, OddsInk(f.Odds.Succ), TextAnchor.MiddleCenter);
+                // the number with a soft drop under it, as printed card stock
+                var nr = new Rect(r.x, y - 2 * s, r.width, 48 * s);
+                Text(new Rect(nr.x, nr.y + 2 * s, nr.width, nr.height), f.Succ + "%", F.Display, 44 * s, new Color(0.07f, 0.09f, 0.14f, 0.14f), TextAnchor.MiddleCenter);
+                Text(nr, f.Succ + "%", F.Display, 44 * s, OddsInk(f.Odds.Succ), TextAnchor.MiddleCenter);
                 var band = new Rect(x, y + 48 * s, w, 6 * s);
                 if (f.Wreck >= 5)
                 {
@@ -295,7 +298,7 @@ namespace GreenFlag.Presentation
                 // the three biggest odds changers, as coloured chips with their icons
                 float tot = 0;
                 foreach (var m in f.Chips) tot += ModW(m) + 3 * s;
-                float mx = r.center.x - (tot - 3 * s) / 2, my = y + 62 * s;
+                float mx = r.center.x - (tot - 3 * s) / 2, my = y + 61 * s;
                 foreach (var m in f.Chips)
                 {
                     float mw = ModW(m);
@@ -309,17 +312,19 @@ namespace GreenFlag.Presentation
                 }
             }
 
-            // bottom: the name, what it does, what it sets up
-            float ny = r.y + 116 * s;
+            // bottom: the name, what it does (kept above the footer: it shrinks, then ends in an ellipsis), and in the footer
+            // what it sets up
+            float ny = r.y + 112 * s;
             float nh = Height(f.Name, F.Display, 15 * s, w) > 20 * s ? 34 * s : 18 * s;
             Text(new Rect(x - 2 * s, ny, w + 4 * s, nh), f.Name, F.Display, 15 * s, CardInk, TextAnchor.MiddleCenter, true);
-            ny += nh + 2 * s;
-            Text(new Rect(x, ny, w, r.yMax - 20 * s - ny), f.Text ?? "", F.Body, 10.5f * s, CardMuted, TextAnchor.UpperCenter, true);
+            ny += nh + 1 * s;
+            float foot = r.yMax - UiArt.CardFoot * s;
+            TextFit(new Rect(x, ny, w, foot - 2 * s - ny), f.Text ?? "", F.Body, 10.5f * s, 9 * s, CardMuted);
             if (f.SetsUp.Count > 0)
             {
                 int n = Mathf.Min(3, f.SetsUp.Count);
                 float iw = 11 * s, lw = 10 * s + n * (iw + 3 * s);
-                float lx = r.center.x - lw / 2, ly = r.yMax - 16 * s;
+                float lx = r.center.x - lw / 2, ly = foot + (UiArt.CardFoot * s - iw) / 2;
                 Text(new Rect(lx, ly, 10 * s, iw), "▸", F.Mono, 10 * s, CardMuted);
                 for (int i = 0; i < n; i++) Icon(new Rect(lx + 10 * s + i * (iw + 3 * s), ly, iw, iw), Fam(f.SetsUp[i]), C(CardStyle.Family(f.SetsUp[i])));
             }
@@ -588,9 +593,8 @@ namespace GreenFlag.Presentation
                 Fill(new Rect(tx, ty, tw, th), A(tc, 0.85f), 3 * s);
                 Stroke(new Rect(tx, ty, tw, th), new Color(0, 0, 0, 0.5f), 1, 3 * s);
             }
-            Fill(body, A(bc, 0.22f), bw * 0.42f);
-            Stroke(body, bc, 2 * s, bw * 0.42f);
-            Fill(new Rect(body.x + bw * 0.2f, body.y + bh * 0.3f, bw * 0.6f, bh * 0.28f), new Color(0, 0, 0, 0.35f), 4 * s);
+            // board Q189 art: the painted top-down car (UiArt.CarTop), tinted with the body's condition colour
+            Art(body, UiArt.CarTop(d.Kart), bc);
             float cy = body.y + bh * 0.12f;
             var tl = new Rect(body.x - 6 * s, cy, bw + 12 * s, 38 * s);
             Fill(tl, Hex("#0d1a12", 0.92f), 4 * s); Stroke(tl, A(tc, 0.8f), 1, 4 * s);
@@ -672,6 +676,7 @@ namespace GreenFlag.Presentation
             Text(new Rect(x, y, w, 24 * s), g.Title, F.Display, 20 * s, g.Has ? Amber : Muted);
             y += 26 * s;
             var arc = new Rect(r.center.x - 92 * s, y, 184 * s, 98 * s);
+            Art(arc, UiArt.GaugeFace(Theme));
             GaugeArc(arc);
             if (g.Has && view.Desk.ShowOdds)
             {
@@ -698,7 +703,7 @@ namespace GreenFlag.Presentation
             else Text(new Rect(x, arc.y + 40 * s, w, 46 * s), g.Has ? "?" : "—", F.Display, 44 * s, Muted, TextAnchor.MiddleCenter);
             var pb = R(lay.PlayButton);
             var aim = view.Desk.Aim;
-            if (aim != null) { Fill(pb, aim.Out ? A(Red, 0.6f) : Green, 4 * s); Text(pb, aim.Out ? "Let go to cancel" : g.PlayLabel, F.Display, 16 * s, aim.Out ? Ink : GreenInk, TextAnchor.MiddleCenter); }
+            if (aim != null) { ButtonFace(pb, aim.Out ? "Let go to cancel" : g.PlayLabel, s, aim.Out ? B.Danger : B.Primary, true, null, null, true, 16 * s); }
             else ButtonFace(pb, g.PlayLabel, s, g.CanPlay ? B.Primary : B.Dash, g.CanPlay, null, null, Hover(pb), 16 * s);
         }
 
@@ -712,8 +717,8 @@ namespace GreenFlag.Presentation
             // the dial: a ring with a sweeping hand
             float d = r.height - 34 * s;
             var dial = new Rect(r.x + 12 * s, r.y + 12 * s, d, d);
-            Fill(dial, new Color(0, 0, 0, 0.35f), d / 2);
-            Ring(dial, A(col, 0.9f));
+            Art(dial, UiArt.Dial(Theme));
+            Ring(dial.Expand(-4 * s), A(col, 0.9f));
             float ang = Mathf.PI / 2 - Mathf.PI * 2 * (float)c.Frac;
             LineSeg(dial.center, dial.center + new Vector2(Mathf.Cos(ang), -Mathf.Sin(ang)) * (d * 0.38f), 3 * s, Ink);
             Fill(new Rect(dial.center.x - 3 * s, dial.center.y - 3 * s, 6 * s, 6 * s), Ink, 3 * s);
@@ -748,9 +753,10 @@ namespace GreenFlag.Presentation
                 if (hit.Kind == HitKind.PitButton)
                 {
                     // the big PIT key: amber on dark, lit when requested
-                    Fill(b, on ? Amber : Hex("#2a1d05"), 4 * s);
-                    Stroke(b, live ? Amber : A(Amber, 0.4f), 1.5f * s, 4 * s);
-                    if (hover && !on) Fill(b, A(Amber, 0.12f), 4 * s);
+                    float f0 = Fade;
+                    if (!live) Fade = f0 * 0.5f;
+                    Slice(b, UiArt.Button(Theme, on ? UiButton.Primary : UiButton.ChipOn, AmberRgb, hover && !on), s, UiArt.ButtonMargin);
+                    Fade = f0;
                     Text(b, label, F.Display, 18 * s, on ? PlateInk : live ? Amber : A(Amber, 0.5f), TextAnchor.MiddleCenter);
                 }
                 else
@@ -773,9 +779,10 @@ namespace GreenFlag.Presentation
             var b = R(lay.SkipButton);
             bool on = desk.Skipping, hover = Hover(b);
             float pulse = on ? 0.75f + 0.25f * Mathf.Sin(Time.unscaledTime * 6) : 1;
-            Fill(b, on ? A(FocusBlue, pulse) : Hex("#0c1a2b", 0.94f), 4 * s);
-            Stroke(b, FocusBlue, 1.5f * s, 4 * s);
-            if (hover && !on) Fill(b, A(FocusBlue, 0.12f), 4 * s);
+            float f0 = Fade;
+            if (on) Fade = f0 * pulse;
+            Slice(b, UiArt.Button(Theme, on ? UiButton.Primary : UiButton.ChipOn, new Rgb(FocusBlue.r, FocusBlue.g, FocusBlue.b), hover && !on), s, UiArt.ButtonMargin);
+            Fade = f0;
             var key = view.Pad != null && view.Pad.Active ? PadGlyphs.Of(view.Pad.Style, PadButton.Skip) : "K";
             Text(new Rect(b.x + 12 * s, b.y, b.width - 60 * s, b.height), on ? "SKIPPING » TAKE OVER" : desk.Race.SkipToRestart ? "SKIP TO THE RESTART »" : "SKIP TO NEXT BATTLE »", F.Display, 14 * s, on ? Bg : FocusBlue);
             Text(new Rect(b.x, b.y, b.width - 10 * s, b.height), key, F.Mono, 11 * s, on ? Bg : Muted, TextAnchor.MiddleRight);
@@ -835,8 +842,7 @@ namespace GreenFlag.Presentation
                 {
                     var b = R(box);
                     bool inWin = p.Elapsed >= p.Total && p.Elapsed <= p.Total + p.Window;
-                    Fill(b, inWin ? Green : Hex("#2a1d05"), 5 * s);
-                    Stroke(b, inWin ? Green : Amber, 2 * s, 5 * s);
+                    Slice(b, UiArt.Button(Theme, inWin ? UiButton.Primary : UiButton.ChipOn, inWin ? (Rgb?)null : AmberRgb, false, 7), s, UiArt.ButtonMargin);
                     Text(b, "Release", F.Display, 24 * s, inWin ? GreenInk : Amber, TextAnchor.MiddleCenter);
                 }
             }

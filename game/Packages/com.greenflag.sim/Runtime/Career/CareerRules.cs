@@ -151,18 +151,20 @@ namespace GreenFlag.Sim
             : s == Series.Late ? LateCalendars[(Math.Max(1, season) - 1) % LateCalendars.Length]
             : StockCalendars[(Math.Max(1, season) - 1) % StockCalendars.Length];
 
-        /// <summary>Board Q172: the kart calendars, odd seasons then even.</summary>
+        /// <summary>Board Q172: the kart calendars, odd seasons then even. Board Q209: 8 races a season (was 6), every circuit twice.</summary>
         public static readonly string[][] KartCalendars =
         {
-            new[] { "pinek", "bramble", "hollow", "lake", "bramble", "lake" },
-            new[] { "lake", "hollow", "pinek", "bramble", "lake", "bramble" },
+            new[] { "pinek", "bramble", "hollow", "lake", "bramble", "hollow", "pinek", "lake" },
+            new[] { "lake", "hollow", "pinek", "bramble", "lake", "pinek", "hollow", "bramble" },
         };
 
-        /// <summary>Board Q172: the late model calendars, odd seasons then even.</summary>
+        /// <summary>Board Q172: the late model calendars, one a season in turn. Board Q209: 10 races a season (was 8), every
+        /// track twice, and a third calendar for the third late model season (the finale at the Ridgeback road course).</summary>
         public static readonly string[][] LateCalendars =
         {
-            new[] { "cedar", "gran", "milll", "cross", "cedar", "ridgel", "milll", "gran" },
-            new[] { "milll", "ridgel", "gran", "cedar", "milll", "gran", "cedar", "cross" },
+            new[] { "cedar", "gran", "milll", "cross", "ridgel", "cedar", "milll", "ridgel", "cross", "gran" },
+            new[] { "milll", "ridgel", "gran", "cedar", "cross", "milll", "gran", "ridgel", "cedar", "cross" },
+            new[] { "gran", "cedar", "cross", "milll", "ridgel", "cedar", "gran", "cross", "milll", "ridgel" },
         };
 
         /// <summary>Board Q168: the premier calendars, used in turn (season 1, 2, 3, then 1 again).</summary>

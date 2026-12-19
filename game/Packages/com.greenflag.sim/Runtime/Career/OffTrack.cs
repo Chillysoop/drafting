@@ -561,8 +561,10 @@ namespace GreenFlag.Sim
 
         // ------------------------------------------------------------------ the schedule
 
-        /// <summary>How many events a season of this series gets: karts 3 to 5, late models 4 to 6, stock cars 5 to 7.</summary>
-        public static (int lo, int hi) Count(Series s) => s == Series.Kart ? (3, 5) : s == Series.Late ? (4, 6) : (5, 7);
+        /// <summary>How many events a season of this series gets: karts 4 to 6, late models 5 to 7, stock cars 5 to 7. Board Q209
+        /// made kart seasons 8 races and late model seasons 10 (were 6 and 8, with 3-5 and 4-6 nights), so each got one more
+        /// night to keep about the same number of nights a race.</summary>
+        public static (int lo, int hi) Count(Series s) => s == Series.Kart ? (4, 6) : s == Series.Late ? (5, 7) : (5, 7);
 
         /// <summary>
         /// The season's random schedule (board Q170): which races an event follows, and which of those are the sponsor's dinner

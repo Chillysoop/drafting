@@ -23,6 +23,14 @@ jobs:
           fi
       - name: Unity screens compile (UI Toolkit, board Q174; against UnityEngine 2021.3 reference assemblies, no editor)
         run: dotnet build sim/GreenFlag.Presentation.Check -c Release
+      - name: Unity screen previews (UI art batch 2, board Q189/Q218; the real HUD and menu code drawn to HTML pages, no editor)
+        run: |
+          dotnet build sim/GreenFlag.UiShots -c Release
+          out="$RUNNER_TEMP/frames/ui"
+          dotnet run --project sim/GreenFlag.UiShots -c Release --no-build -- hud carver 61 "$out" tv
+          dotnet run --project sim/GreenFlag.UiShots -c Release --no-build -- hud ridge 7 "$out" clean
+          dotnet run --project sim/GreenFlag.UiShots -c Release --no-build -- menus drafter 3 "$out"
+          echo "UI previews: $(ls "$out" | wc -l) pages in the race-view-frames artifact, folder ui (open them in a browser)" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: dotnet test
         run: dotnet test sim/GreenFlag.Sim.sln --logger "trx;LogFileName=sim.trx" --results-directory "$RUNNER_TEMP/sim-tests"
       - name: Headless races, each run twice (same seed must give the same race)
@@ -143,13 +151,13 @@ jobs:
             dotnet run --project sim/GreenFlag.Harness -c Release --no-build -- classarc 2 61 6 2
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Ladder pace (board Q172, two seasons each in karts and late models before stock cars)
+      - name: Ladder pace (board Q172 + Q209, two kart seasons and three late model seasons before stock cars)
         run: |
           set -o pipefail
           {
             echo '### Ladder: careers from karts through the menus, the race each one first reaches late models and stock cars'
             echo '```'
-            dotnet run --project sim/GreenFlag.Harness -c Release --no-build -- ladder 1 32 61 smart
+            dotnet run --project sim/GreenFlag.Harness -c Release --no-build -- ladder 1 50 61 smart
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Fast weekends and skip (board Q173, one-screen race weekend, skip to the next battle and to the restart)

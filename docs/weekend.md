@@ -19,7 +19,8 @@ rivals' messages), the race objectives and the top 5. One **Go racing** (`fast.g
 2. has the crew build the race deck for the track (`DeckRules.Auto`), or with "Keep my deck" races yours and only fixes a
    rule it breaks,
 3. qualifies with a tidy, average run (the `QualiBot` "avg" driver, seeded from the career), not the garage's "Skip: sim an
-   average lap" (grid by car ratings), so fast weekends don't cost places a race,
+   average lap" (grid by car ratings), so fast weekends don't cost places a race. Since board Q215 the garage's
+   "Skip" uses the same tidy run (`Career.TidyQuali`); only giving up halfway through a run grids you by car ratings,
 4. starts the race. The retry snapshot is taken after the prep, so a retried race keeps its deck and grid.
 
 Off-track events and a rival team's offer for your crew still block Go racing: they are story choices, not prep. The

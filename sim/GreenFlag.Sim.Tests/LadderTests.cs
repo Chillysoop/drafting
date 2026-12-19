@@ -12,14 +12,16 @@ namespace GreenFlag.Sim.Tests
         public void StepUpOffersOpenAfterTheSecondSeasonOfARung()
         {
             Assert.Equal(2, SeasonRules.MinSeasons(Series.Kart));
-            Assert.Equal(2, SeasonRules.MinSeasons(Series.Late));
+            Assert.Equal(3, SeasonRules.MinSeasons(Series.Late));   // board Q209: a third late model season
             Assert.Equal(0, SeasonRules.MinSeasons(Series.Stock));
             foreach (var s in new[] { Series.Kart, Series.Late })
             {
                 Assert.DoesNotContain(SeasonRules.Offers(s, Teams.PlayerTeam, 1, 1), o => o.Kind == OfferKind.Promote);
                 Assert.Contains(SeasonRules.Offers(s, Teams.PlayerTeam, 1, 1), o => o.Kind == OfferKind.Move);   // a better team still calls
-                Assert.Contains(SeasonRules.Offers(s, Teams.PlayerTeam, 1, 2), o => o.Kind == OfferKind.Promote);
-                Assert.Contains(SeasonRules.Offers(s, Teams.PlayerTeam, 14, 3), o => o.Kind == OfferKind.Promote);
+                int min = SeasonRules.MinSeasons(s);
+                Assert.DoesNotContain(SeasonRules.Offers(s, Teams.PlayerTeam, 1, min - 1), o => o.Kind == OfferKind.Promote);
+                Assert.Contains(SeasonRules.Offers(s, Teams.PlayerTeam, 1, min), o => o.Kind == OfferKind.Promote);
+                Assert.Contains(SeasonRules.Offers(s, Teams.PlayerTeam, 14, min + 1), o => o.Kind == OfferKind.Promote);
             }
             // the kart ride offer (board Q166) still comes from the second kart season
             Assert.Contains(SeasonRules.Offers(Series.Kart, Teams.PlayerTeam, 19, 2), o => o.Ride);
@@ -84,10 +86,15 @@ namespace GreenFlag.Sim.Tests
                 Assert.NotEqual(one, two);
                 Assert.Equal(one.OrderBy(x => x), two.OrderBy(x => x));
                 Assert.NotEqual(one.Last(), two.Last());   // a new finale
-                Assert.Equal(one, CareerRules.Calendar(s, 3));
+                int n = s == Series.Kart ? CareerRules.KartCalendars.Length : CareerRules.LateCalendars.Length;
+                Assert.Equal(one, CareerRules.Calendar(s, n + 1));
                 Assert.Equal(one, CareerRules.Calendar(s));
             }
             Assert.Equal("cross", CareerRules.Calendar(Series.Late, 2).Last());
+            // board Q209: a third late model calendar for the third season, its finale at the Ridgeback road course
+            var three = CareerRules.Calendar(Series.Late, 3);
+            Assert.Equal(CareerRules.Calendar(Series.Late, 1).OrderBy(x => x), three.OrderBy(x => x));
+            Assert.Equal("ridgel", three.Last());
         }
     }
 }

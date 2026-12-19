@@ -17,9 +17,9 @@ namespace GreenFlag.Sim
             [typeof(Career)] = new[] { "Name", "Persona", "Series", "Diff", "Info", "Stakes", "Survive", "Money", "Season", "RaceIdx", "Over", "Base", "Collection", "Deck", "PartsOwned", "Equipped", "Tune", "Hist", "TrackDecks", "Results", "ShopPart", "ShopRerolls", "shopRolled", "Reward", "DeckNote", "deckFor", "Seed", "Rng", "StartCar", "FieldUp", "FieldAns",
                 "Field", "Pts", "Contract", "Sponsor", "SponsorOffers", "Objectives", "RivalId", "Past", "Review", "Offers", "Ladder", "Qual", "QualRunning", "-ContractNote", "Cal",
                 "Driver", "Event", "EventsHeld", "Stories", "EventsSeen", "Staff", "Hire", "hireFor", "Poach", "Poached",
-                "Class", "ClassRng", "Inbox", "msgN", "News", "-RivalsOn", "Playoff", "Fast", "FastOwnDeck" },
+                "Class", "ClassRng", "Inbox", "msgN", "News", "-RivalsOn", "Playoff", "Fast", "FastOwnDeck", "TestDay" },
             // Deck, Parts and Tune on the career's base loadout are always empty or unused: Loadout() fills them from the career
-            [typeof(PlayerLoadout)] = new[] { "Car", "CrewChief", "Spotter", "Engineer", "PitCrew", "PitDeck", "Grit", "Wits", "Radio", "Crew", "-Deck", "-Parts", "-Tune", "-DriverMom" },
+            [typeof(PlayerLoadout)] = new[] { "Car", "CrewChief", "Spotter", "Engineer", "PitCrew", "PitDeck", "Grit", "Wits", "Radio", "Crew", "-Deck", "-Parts", "-Tune", "-DriverMom", "-TestRead" },
             [typeof(CarStats)] = new[] { "Power", "Handling", "Aero", "Durability", "Racecraft", "Defense", "Consistency", "TireMgmt" },
             [typeof(Tune)] = new[] { "Hand", "Aero", "Focus" },
             [typeof(CrewPerks)] = new[] { "LaneCut", "Chance", "TireOdds", "FuelOdds", "PitHand", "Prep", "ReleaseWindow", "BodyMen", "Chief", "Spotter", "Engineer", "ChanceAll", "MomAll", "SoftAll", "Rate", "Reroll", "Xp" },
@@ -96,6 +96,7 @@ namespace GreenFlag.Sim
                 .Set("deckFor", deckFor).Set("deckNote", DeckNote)
                 .Set("weekend", JsonValue.Obj().Set("fast", Fast).Set("ownDeck", FastOwnDeck))
                 .Set("reward", Reward == null ? JsonValue.Null : RewardJson(Reward));
+            if (TestDay) j.Set("testDay", true);   // board Q181: written only when booked, so older saves stay byte-identical
             SeasonToJson(j);
             DriverToJson(j);
             CrewToJson(j);
@@ -135,6 +136,7 @@ namespace GreenFlag.Sim
                 c.shopRolled = shop["rolled"].Bool(); c.ShopPart = shop["part"].Str(); c.ShopRerolls = shop["rerolls"].Int();
                 c.deckFor = j["deckFor"].Int(-1); c.DeckNote = j["deckNote"].Str();
                 c.Fast = j["weekend"]["fast"].Bool(); c.FastOwnDeck = j["weekend"]["ownDeck"].Bool();
+                c.TestDay = j["testDay"].Bool();
                 if (!j["reward"].IsNull)
                 {
                     c.Reward = RewardFrom(j["reward"]);

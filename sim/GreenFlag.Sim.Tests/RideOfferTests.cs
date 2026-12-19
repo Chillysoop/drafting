@@ -31,8 +31,17 @@ namespace GreenFlag.Sim.Tests
             Assert.Contains(SeasonRules.Offers(Series.Kart, Teams.PlayerTeam, 20, 7), o => o.Ride);
             // a regular step-up offer means no extra ride offer
             Assert.DoesNotContain(SeasonRules.Offers(Series.Kart, Teams.PlayerTeam, 8, 2), o => o.Ride);
-            // late models have no fallback
-            Assert.DoesNotContain(SeasonRules.Offers(Series.Late, Teams.PlayerTeam, 18, 5), o => o.Kind == OfferKind.Promote);
+            // board Q186: late models fall back to the smallest stock car team the same way
+            Assert.DoesNotContain(SeasonRules.Offers(Series.Late, Teams.PlayerTeam, 18, SeasonRules.MinSeasons(Series.Late) - 1), o => o.Kind == OfferKind.Promote);
+            var up = Assert.Single(SeasonRules.Offers(Series.Late, Teams.PlayerTeam, 18, SeasonRules.MinSeasons(Series.Late)), o => o.Kind == OfferKind.Promote);
+            Assert.True(up.Ride);
+            Assert.Equal(Series.Stock, up.Series);
+            Assert.Equal("Dusty Road Racing", up.Name);
+            Assert.Equal(0, up.Sign);
+            Assert.Equal(SeasonRules.Offer(OfferKind.Promote, Series.Stock, up.Team, 18).Per, up.Per);
+            Assert.DoesNotContain(SeasonRules.Offers(Series.Late, Teams.PlayerTeam, 5, SeasonRules.MinSeasons(Series.Late)), o => o.Ride);
+            // stock cars are the top: nothing to fall back to
+            Assert.DoesNotContain(SeasonRules.Offers(Series.Stock, Teams.PlayerTeam, 20, 6), o => o.Kind == OfferKind.Promote);
         }
 
         [Fact]
