@@ -7,8 +7,8 @@ namespace GreenFlag.Presentation
     /// <summary>Shared helpers for the race view: track units to metres, colours, materials and simple meshes.</summary>
     public static class Kit
     {
-        /// <summary>Metres per track unit. A stock car is 0.085 units, so about 5.1 m.</summary>
-        public const float S = 60f;
+        /// <summary>Metres per track unit. A stock car is 0.085 units, so about 5.1 m. The art code works in the same metres.</summary>
+        public const float S = ArtMesh.S;
 
         public static Vector3 V(Vec2 p, double y = 0) => new Vector3((float)(p.X * S), (float)(y * S), (float)(p.Z * S));
         public static Vector3 V(Vec3 p) => new Vector3((float)(p.X * S), (float)(p.Y * S), (float)(p.Z * S));
@@ -57,6 +57,107 @@ namespace GreenFlag.Presentation
         {
             foreach (var m in Mats.Values) if (m != null) Object.Destroy(m);
             Mats.Clear();
+        }
+
+        // ------------------------------------------------------------------ step 45 art: meshes, textures and the art shader
+
+        static Shader artShader;
+        static bool artTried;
+        static readonly Dictionary<ArtTex, Texture2D> Texs = new Dictionary<ArtTex, Texture2D>();
+        static readonly Dictionary<(ArtTex, bool), Material> ArtMats = new Dictionary<(ArtTex, bool), Material>();
+        static Texture2D white;
+
+        /// <summary>The art shader (Resources/GreenFlag/Art), or null if it is missing, when parts fall back to plain colour.</summary>
+        public static Shader ArtShader
+        {
+            get
+            {
+                if (!artTried) { artTried = true; artShader = Resources.Load<Shader>("GreenFlag/Art") ?? Shader.Find("GreenFlag/Art"); }
+                return artShader;
+            }
+        }
+
+        /// <summary>The scene's sun and ambient for the art shader (RaceView sets them once; the preview renderer uses the same).</summary>
+        public static void SetArtLight(Light sun, Color ambient)
+        {
+            Shader.SetGlobalVector("_GFSunDir", -sun.transform.forward);
+            Shader.SetGlobalColor("_GFSunCol", Color.white * sun.intensity);
+            Shader.SetGlobalColor("_GFAmbient", ambient);
+        }
+
+        /// <summary>An art image as an engine texture (cached; the art code caches its images too, so each is uploaded once).</summary>
+        public static Texture2D Tex(ArtTex t)
+        {
+            if (t == null)
+            {
+                if (white == null) { white = new Texture2D(2, 2, TextureFormat.RGBA32, false) { name = "GF white" }; white.SetPixels32(new Color32[] { Color.white, Color.white, Color.white, Color.white }); white.Apply(); }
+                return white;
+            }
+            if (Texs.TryGetValue(t, out var tx) && tx != null) return tx;
+            tx = new Texture2D(t.W, t.H, TextureFormat.RGBA32, t.Repeat) { name = "GF " + t.Name };
+            tx.LoadRawTextureData(t.Px);   // row 0 is the bottom row in both
+            tx.Apply(t.Repeat, true);
+            tx.filterMode = t.Smooth ? FilterMode.Bilinear : FilterMode.Point;
+            tx.wrapMode = t.Repeat ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
+            tx.anisoLevel = t.Repeat ? 4 : 1;
+            Texs[t] = tx;
+            return tx;
+        }
+
+        /// <summary>A material for an art image (null = plain vertex colour). Shared by every part that uses the same image.</summary>
+        public static Material ArtMat(ArtTex t, bool unlit = false)
+        {
+            if (ArtMats.TryGetValue((t, unlit), out var m) && m != null) return m;
+            var sh = ArtShader;
+            if (sh == null) return Mat(Rgb.Hex("#9aa3b2"));
+            m = new Material(sh) { name = "GF art " + (t?.Name ?? "colour") };
+            m.SetTexture("_MainTex", Tex(t));
+            m.SetFloat("_Unlit", unlit ? 1 : 0);
+            m.SetFloat("_Cutoff", t != null && t.Cutout ? 0.5f : 0);
+            ArtMats[(t, unlit)] = m;
+            return m;
+        }
+
+        /// <summary>An art mesh as an engine mesh. Vertex colours are converted to linear when the project renders in linear space.</summary>
+        public static Mesh ToMesh(ArtMesh a, string name = "Art")
+        {
+            int n = a.Count;
+            var v = new Vector3[n]; var nm = new Vector3[n]; var uv = new Vector2[n]; var c = new Color[n];
+            bool lin = QualitySettings.activeColorSpace == ColorSpace.Linear;
+            for (int i = 0; i < n; i++)
+            {
+                v[i] = new Vector3(a.V[i].X, a.V[i].Y, a.V[i].Z); nm[i] = new Vector3(a.N[i].X, a.N[i].Y, a.N[i].Z);
+                uv[i] = new Vector2(a.UV[i].u, a.UV[i].v);
+                var col = new Color(a.C[i].R, a.C[i].G, a.C[i].B, a.C[i].A);
+                c[i] = lin ? col.linear : col;
+            }
+            var m = new Mesh { name = name };
+            if (n > 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            m.vertices = v; m.normals = nm; m.uv = uv; m.colors = c;
+            m.triangles = a.T.ToArray();
+            m.RecalculateBounds();
+            return m;
+        }
+
+        /// <summary>One art part as a GameObject under parent: its mesh with its texture through the art shader.</summary>
+        public static GameObject Part(Transform parent, ArtPart p)
+        {
+            var go = new GameObject(p.Name);
+            go.transform.SetParent(parent, false);
+            go.AddComponent<MeshFilter>().sharedMesh = ToMesh(p.Mesh, p.Name);
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = ArtMat(p.Tex, p.Unlit);
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return go;
+        }
+
+        /// <summary>Forget the uploaded art (a look change rebuilds everything; the art code keeps its own cache of images).</summary>
+        public static void ClearArt()
+        {
+            foreach (var m in ArtMats.Values) if (m != null) Object.Destroy(m);
+            ArtMats.Clear();
+            foreach (var t in Texs.Values) if (t != null) Object.Destroy(t);
+            Texs.Clear();
         }
 
         public static GameObject MeshObject(string name, Transform parent, Mesh mesh, Rgb color)

@@ -250,16 +250,19 @@ namespace GreenFlag.Sim.Tests
         }
 
         [Fact]
-        public void Looks_default_to_clean_and_cycle_through_all_four()
+        public void Looks_are_clean_and_the_tv_broadcast_layer_on_by_default()
         {
-            Assert.Same(Looks.Clean, Looks.Default);
+            // board Q37 (no to pixel; a lasting Clean / 90s broadcast switch) and Q38 (broadcast layer on by default)
+            Assert.Same(Looks.Tv, Looks.Default);
+            Assert.True(Looks.Tv.Broadcast);
+            Assert.False(Looks.Clean.Broadcast);
             Assert.Equal(1, Looks.Clean.PixelSize);
-            var seen = new HashSet<string>();
-            var l = Looks.Default;
-            for (int i = 0; i < 4; i++) { seen.Add(l.Key); l = Looks.Next(l); }
-            Assert.Equal(new[] { "clean", "pixel", "poly", "tv" }.ToHashSet(), seen);
-            Assert.Same(Looks.Pixel, Looks.ByKey("pixel"));
-            Assert.Same(Looks.Default, Looks.ByKey("nope"));
+            Assert.Equal(1, Looks.Tv.PixelSize);
+            Assert.Same(Looks.Clean, Looks.Next(Looks.Tv));
+            Assert.Same(Looks.Tv, Looks.Next(Looks.Clean));
+            Assert.Same(Looks.Clean, Looks.For(false));
+            Assert.Same(Looks.Clean, Looks.ByKey("clean"));
+            Assert.Same(Looks.Default, Looks.ByKey("pixel"));
             Assert.Equal(10, Looks.Teams.Count);
             Assert.Equal("#2f6fe0", Looks.Team(1).Body.ToString());
         }

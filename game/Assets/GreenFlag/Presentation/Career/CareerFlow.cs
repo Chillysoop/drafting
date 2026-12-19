@@ -52,6 +52,8 @@ namespace GreenFlag.Presentation
             Menu = store != null ? new CareerMenu(new SaveSlots(store) { Build = Application.version }) : new CareerMenu();
             tips = ShotTour.Folder() != null ? new TextTipStore("_off") : (ITipStore)new PrefsTipStore();
             Menu.Tips = tips;
+            Menu.BroadcastOn = RaceView.BroadcastSetting;
+            Menu.BroadcastChanged = on => RaceView.BroadcastSetting = on;
         }
 
         /// <summary>Where saves live on this platform, or null to play without saving.</summary>

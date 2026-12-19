@@ -12,7 +12,7 @@ the first scene in the player build.
 | P | Pause (Space when hands-off; with cards Space is hold to play) |
 | A | Autoplay: the mouse player plays your hand |
 | T / Shift+T | Next / previous track (all ten: Millbrook, Carver, Talon Ridge, Pinewood, Ridgeback, the two kart circuits, Cedar Bowl, Millbrook late model, Crossroads Figure-8) |
-| L | Next look (Clean, then the three step 11 candidates as previews) |
+| L | TV broadcast layer on or off (saved) |
 | R | New race on a new seed |
 | F | Skip to the checkered flag |
 
@@ -78,9 +78,9 @@ full-track frames. CI uploads both. Tests: `sim/GreenFlag.Sim.Tests/MotionTests.
 
 ## Looks
 
-The look is still benched (board Q37/Q38), so the build starts in **Clean**. `Looks.Default` is the one line to change once it
-is picked. Pixel, low-poly and TV exist as previews: their palettes and, for pixel (1/3) and low-poly (1/2), a low-resolution
-render scaled up with no filtering. Their outlines, dither, faceting and scanlines come with the retro art in step 45.
+Since step 45 there are two: **Clean** and **TV broadcast** (Clean with the 90s broadcast layer on top, on by default). L flips
+it in a race and the title's More options has the same switch; the choice is saved. The pixel and low-poly tests are gone (board
+Q37 was no). See [retro-art.md](retro-art.md).
 
 ## Looking at it without Unity
 

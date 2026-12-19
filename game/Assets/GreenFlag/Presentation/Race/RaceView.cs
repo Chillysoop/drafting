@@ -13,7 +13,7 @@ namespace GreenFlag.Presentation
     /// in FxView). Step 31 hands you the car: PlayDesk runs the hand and beats rules and HandHud draws the hand, the console,
     /// the dash, the gauge, the beat clock and the pit stop hand (see HandHud for the keys). Step 32 adds the controller:
     /// PadReader reads the pad, PadInput moves a focus over the HUD, and the arrow keys and Enter do the same without a mouse.
-    /// Keys: C camera, [ and ] speed, R new race, T / Shift+T track, L look, F fast-forward to the flag, A autoplay. Step 34 runs
+    /// Keys: C camera, [ and ] speed, R new race, T / Shift+T track, L the TV broadcast layer, F fast-forward to the flag, A autoplay. Step 34 runs
     /// it inside a career (CareerFlow sets RaceSource and Finished): R and T are off and Enter at the flag goes to the rewards.
     /// </summary>
     public sealed class RaceView : MonoBehaviour
@@ -21,7 +21,7 @@ namespace GreenFlag.Presentation
         [Tooltip("Track id from GreenFlag.Sim.Tracks (mill, carver, talon, pine, ridge, pinek, hollow, cedar, milll, cross).")]
         public string trackId = "carver";
         public int seed = 61;
-        [Tooltip("clean, pixel, poly or tv. Empty = Looks.Default (Clean until board Q37 is answered).")]
+        [Tooltip("clean or tv (Clean with the 90s TV broadcast layer). Empty = the saved setting, on by default (board Q37/Q38).")]
         public string lookKey = "";
         [Tooltip("Your persona's deck (drafter, bully, whisperer, restart, gambler; the kart cousin on kart tracks).")]
         public string persona = "drafter";
@@ -57,6 +57,8 @@ namespace GreenFlag.Presentation
         public RenderTexture LowRes { get; private set; }
 
         GameObject track, carsRoot;
+        Light sun;
+        CarKind kind;
         readonly Dictionary<int, CarRig> rigs = new Dictionary<int, CarRig>();
         RaceHud hud;
         HandHud hand;
@@ -65,7 +67,7 @@ namespace GreenFlag.Presentation
 
         void Start()
         {
-            Look = string.IsNullOrEmpty(lookKey) ? Looks.Default : Looks.ByKey(lookKey);
+            Look = string.IsNullOrEmpty(lookKey) ? Looks.For(BroadcastSetting) : Looks.ByKey(lookKey);
             Cam = Camera.main;
             if (Cam == null) Cam = new GameObject("Main Camera", typeof(Camera)) { tag = "MainCamera" }.GetComponent<Camera>();
             Cam.nearClipPlane = 0.5f; Cam.farClipPlane = 6000f;
@@ -76,6 +78,7 @@ namespace GreenFlag.Presentation
             sun.transform.rotation = Quaternion.Euler(52, -35, 0);
             sun.intensity = 1.15f;
             sun.shadows = LightShadows.Soft;
+            this.sun = sun;
             hud = new RaceHud(this);
             hand = new HandHud(this);
             coachHud = new CoachHud(this);
@@ -106,11 +109,14 @@ namespace GreenFlag.Presentation
             if (carsRoot != null) Destroy(carsRoot);
             rigs.Clear();
             Kit.ClearMaterials();
+            Kit.ClearArt();
+            kind = CarArt.KindFor(Driver.Race.Track);
             track = TrackBuilder.Build(Driver.Layout, Look);
             carsRoot = new GameObject("Cars");
             fx = new FxView(carsRoot.transform);
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(0.52f, 0.54f, 0.58f);
+            if (sun != null) Kit.SetArtLight(sun, RenderSettings.ambientLight);
             Cam.clearFlags = CameraClearFlags.SolidColor;
             Cam.backgroundColor = Kit.C(Look.Sky);
             ApplyPixelSize();
@@ -127,10 +133,19 @@ namespace GreenFlag.Presentation
             }
         }
 
+        /// <summary>Flips the 90s TV broadcast layer (L in a race) and saves the choice for next time (board Q37/Q38).</summary>
         public void NextLook()
         {
             Look = Looks.Next(Look);
+            BroadcastSetting = Look.Broadcast;
             Rebuild();
+        }
+
+        /// <summary>The saved broadcast switch: on unless the player turned it off (also shown in the title's More options).</summary>
+        public static bool BroadcastSetting
+        {
+            get => PlayerPrefs.GetInt(Broadcast.PrefKey, Broadcast.DefaultOn ? 1 : 0) == 1;
+            set { PlayerPrefs.SetInt(Broadcast.PrefKey, value ? 1 : 0); PlayerPrefs.Save(); }
         }
 
         public void NextTrack(int dir)
@@ -191,7 +206,7 @@ namespace GreenFlag.Presentation
             CarPose me = default;
             foreach (var p in Driver.Poses)
             {
-                if (!rigs.TryGetValue(p.Id, out var rig)) rigs[p.Id] = rig = new CarRig(carsRoot.transform, p);
+                if (!rigs.TryGetValue(p.Id, out var rig)) rigs[p.Id] = rig = new CarRig(carsRoot.transform, p, kind);
                 rig.Set(p, now);
                 if (p.IsMe) me = p;
             }
@@ -221,6 +236,8 @@ namespace GreenFlag.Presentation
             if (track != null) Destroy(track);
             if (carsRoot != null) Destroy(carsRoot);
             Kit.ClearMaterials();
+            Kit.ClearArt();
+            Skin.Glossy = false;   // the menus keep the slice's dark panels
         }
     }
 }

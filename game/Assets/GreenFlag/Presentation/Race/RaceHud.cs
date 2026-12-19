@@ -30,12 +30,36 @@ namespace GreenFlag.Presentation
             if (Event.current.type == EventType.Repaint && view.LowRes != null)
                 GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), view.LowRes, ScaleMode.StretchToFill, false);
             scale = Mathf.Clamp(Screen.height / 1080f, 0.6f, 2f);
+            // the 90s TV broadcast layer (board Q37/Q38): scanlines and vignette under the HUD, glossy blue HUD panels, LIVE bug
+            Skin.Glossy = view.Look.Broadcast;
+            if (view.Look.Broadcast && Event.current.type == EventType.Repaint) Crt();
             CarTags(d);
             PylonBox(d.Race);
             Banner(d);
             Booth(d);
             Controls(d);
+            if (view.Look.Broadcast && Event.current.type == EventType.Repaint) LiveBug();
             if (d.Race.Done) Result(d.Race);
+        }
+
+        static Texture2D scan, vignette, bug;
+
+        /// <summary>CRT scanlines (one texel per screen pixel, point sampled) and the dark corners, over the 3D view.</summary>
+        void Crt()
+        {
+            if (scan == null) scan = Kit.Tex(Broadcast.Scanlines());
+            if (vignette == null) vignette = Kit.Tex(Broadcast.Vignette());
+            var all = new Rect(0, 0, Screen.width, Screen.height);
+            GUI.DrawTextureWithTexCoords(all, scan, new Rect(0, 0, Screen.width / (float)scan.width, Screen.height / (float)scan.height));
+            GUI.DrawTexture(all, vignette, ScaleMode.StretchToFill, true);
+        }
+
+        /// <summary>The red LIVE bug at the top centre, as on the slice.</summary>
+        void LiveBug()
+        {
+            if (bug == null) { bug = Kit.Tex(Broadcast.LiveBug()); bug.filterMode = FilterMode.Point; }
+            float k = Mathf.Max(1, Mathf.Round(scale * 2));
+            GUI.DrawTexture(new Rect((Screen.width - bug.width * k) / 2, 14 * scale, bug.width * k, bug.height * k), bug, ScaleMode.StretchToFill, true);
         }
 
         void Keys(Event e)
@@ -165,7 +189,7 @@ namespace GreenFlag.Presentation
             };
             if (cards) keys.Add(("Autoplay", "A", () => view.Autoplay = !view.Autoplay, view.Autoplay, true));
             if (!view.InCareer) keys.Add(("Track: " + Pylon.ShortName(d.Race.Track), "T", () => view.NextTrack(1), false, true));
-            keys.Add(("Look: " + view.Look.Name + (view.Look.Finished ? "" : "*"), "L", () => view.NextLook(), false, true));
+            keys.Add(("TV look: " + (view.Look.Broadcast ? "On" : "Off"), "L", () => view.NextLook(), view.Look.Broadcast, true));
             if (view.InCareer) keys.Add(("Rewards", "Enter", () => view.FinishOrRestart(), d.Race.Done, d.Race.Done));
             else keys.Add(("New race", "R", () => view.Restart(true), false, true));
             keys.Add(("Skip to flag", "F", () => d.Finish(), false, true));
@@ -190,7 +214,7 @@ namespace GreenFlag.Presentation
                 GUI.enabled = was;
                 x += widths[i] + gap;
             }
-            Text(new Rect(0, y + h + 4 * s, Screen.width - 12 * s, 16 * s), $"{d.Race.Track.Name} · seed {d.Race.Seed} · {d.Race.T:F0} s" + (view.Look.Finished ? "" : " · *look is a preview until step 45"),
+            Text(new Rect(0, y + h + 4 * s, Screen.width - 12 * s, 16 * s), $"{d.Race.Track.Name} · seed {d.Race.Seed} · {d.Race.T:F0} s",
                 F.Mono, 11 * s, Muted, TextAnchor.MiddleRight);
         }
 
