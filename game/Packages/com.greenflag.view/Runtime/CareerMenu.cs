@@ -916,16 +916,19 @@ namespace GreenFlag.View
             foreach (var r in c.Results.Where(r => r.Season == rv.Season)) res.Row($"{r.RaceNo}. {r.TrackName}", $"P{r.Finish}{(r.Dnf ? " (DNF)" : "")} from P{r.Start}, expected P{r.Expected} · {CareerRules.TierName(r.Tier)}", TierColor(r.Tier));
             var nx = SeasonRules.Next(rv.Series);
             int ups = c.Offers.Count(o => o.Kind == OfferKind.Promote);
-            var off = p.Section("Contract offers for next season", 1, nx == null ? "Stay or move to a better team." : ups > 0 ? $"{ups} {SeasonRules.SeriesOne(nx.Value)} team{(ups > 1 ? "s" : "")} want{(ups > 1 ? "" : "s")} you." : $"No {SeasonRules.SeriesOne(nx.Value)} team called: the top 14 in points get step-up offers.", Amber);
+            bool ride = c.Offers.Exists(o => o.Ride);
+            var off = p.Section("Contract offers for next season", 1, nx == null ? "Stay or move to a better team." : ride ? $"Only the top 14 in points get a regular {SeasonRules.SeriesOne(nx.Value)} offer, but one {SeasonRules.SeriesOne(nx.Value)} team has a spare seat for you." : ups > 0 ? $"{ups} {SeasonRules.SeriesOne(nx.Value)} team{(ups > 1 ? "s" : "")} want{(ups > 1 ? "" : "s")} you." : $"No {SeasonRules.SeriesOne(nx.Value)} team called: the top 14 in points get step-up offers.", Amber);
             var teams = c.SeriesTeams;
             for (int i = 0; i < c.Offers.Count; i++)
             {
                 var o = c.Offers[i];
                 string what = o.Kind == OfferKind.Stay ? "Same car, same crew, same series."
                     : $"New car: power, handling and aero {o.Rating} (yours now {c.Base.Car.Power}/{c.Base.Car.Handling}/{c.Base.Car.Aero}). {FollowText(o.Rating)} You keep your driver coaching, money, cards and parts.";
+                // board Q166: the fallback ride out of karts
+                if (o.Ride) what = $"{o.Name} has a spare seat and saw you race {c.Past.Count(x => x.Series == c.Series)} {SeasonRules.SeriesOne(c.Series)} seasons. No signing bonus, but it is a way up. " + what;
                 if (o.Kind == OfferKind.Promote) what += c.Series == Series.Kart ? " Kart cards turn into late model cards and your persona grows into its stock car self." : "";
                 if (o.Kind == OfferKind.Promote) what += o.Series == Series.Late ? " Late models: pit stops and cautions, an 11 to 15 card deck." : " Stock cars: the full schedule, 12 to 16 cards.";
-                string kind = o.Kind == OfferKind.Stay ? "Stay" : o.Kind == OfferKind.Move ? "Better team" : "Step up · " + SeasonRules.SeriesName(o.Series);
+                string kind = o.Kind == OfferKind.Stay ? "Stay" : o.Kind == OfferKind.Move ? "Better team" : (o.Ride ? "Ride offer · " : "Step up · ") + SeasonRules.SeriesName(o.Series);
                 off.Add(new MenuItem { Kind = MenuKind.Part, Id = "offer:" + i.ToString(inv), Label = $"{kind}: {o.Name}", Value = $"rating {o.Rating} · {Money(o.Per)} a race{(o.Sign > 0 ? " · " + Money(o.Sign) + " to sign" : "")}", Note = what, Color = o.Kind == OfferKind.Promote ? Amber : o.Kind == OfferKind.Move ? Green : (Rgb?)null });
                 NegRows(off, o, i);
             }

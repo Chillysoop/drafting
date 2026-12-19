@@ -41,7 +41,7 @@ namespace GreenFlag.Sim
             [typeof(RaceObjective)] = new[] { "Id", "Ask" },
             [typeof(SponsorDeal)] = new[] { "Id", "Per", "Bonus", "Renew", "Since", "Trust" },
             [typeof(Contract)] = new[] { "Per", "Team", "Since", "Series", "Clauses" },
-            [typeof(ContractOffer)] = new[] { "Kind", "Series", "Team", "Rating", "Per", "Sign", "Name", "Neg" },
+            [typeof(ContractOffer)] = new[] { "Kind", "Series", "Team", "Rating", "Per", "Sign", "Name", "Neg", "Ride" },
             [typeof(StandRow)] = new[] { "Pos", "Id", "Pts", "Wins", "Best", "Name", "Team", "IsMe" },
             [typeof(PastSeason)] = new[] { "Season", "Rank", "Pts", "Series", "Sponsor", "Met" },
             [typeof(SeasonReview)] = new[] { "Season", "Rank", "Pts", "FieldUp", "FieldAns", "Series", "Table", "Sponsor", "Goal", "Prog", "Met", "Bonus", "RenewPer", "RenewBonus" },

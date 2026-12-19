@@ -276,7 +276,7 @@ namespace GreenFlag.Sim
             offers.AddRange(SeasonRules.RollSponsorOffers(Rng, rk, sp?.Id, CareerRules.Econ(Series)));
             SponsorOffers = offers.Take(3).ToList();
             Sponsor = null;
-            Offers = SeasonRules.Offers(Series, Team, rk);
+            Offers = SeasonRules.Offers(Series, Team, rk, Past.Count(p => p.Series == Series));
             Review = rv;
             Season++;
             RaceIdx = 0;

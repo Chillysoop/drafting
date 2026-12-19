@@ -6819,3 +6819,22 @@ function garageTabs(){if(window.__gfdClassicUI)return;const el=$('#garage');cons
 Object.assign(window.__gfd,{newCareer,startKartTutorial,kartTutSteps,formExp,FORM,carUpgrades,carIssue,TIP_DEFS,tipsSeen,garageTabs,setGarageTab:k=>{GTAB=k;showGarage();},tipClose});
 Object.defineProperty(window.__gfd,'TIP',{get(){return TIP;}});
 </script>
+<script id="ride-js">
+/* Board Q166: a way out of karts. A kart career that has finished RIDE.after kart seasons without a late model offer (outside
+   the top 14 in points) gets one anyway: the smallest late model team has a spare seat. Same salary as their usual step-up
+   offer, no signing bonus. It comes back every season end until you take it. Before this, spam and hands-off careers were
+   still in karts after 7-8 seasons (launch review Dec 12). */
+const RIDE={from:{kart:'late'},after:2,team:3};
+function rideSeasons(s){return (G.past||[]).filter(p=>(p.series||'stock')===s).length;}
+function rideOffer(rk){const s=G.series||'stock',nx=RIDE.from[s];if(!nx||rideSeasons(s)<RIDE.after)return null;
+ const o=makeOffer('promote',nx,teamAt(nx,RIDE.team),rk);o.sign=0;o.ride=true;return o;}
+{const _ro=rollOffers;rollOffers=function(rk){const out=_ro.apply(this,arguments);
+  if(!out.some(o=>o.kind==='promote')){const o=rideOffer(rk);if(o)out.push(o);}return out;};}
+{const _oh=offerHTML;offerHTML=function(o,i,pick){let h=_oh.apply(this,arguments);if(!o.ride)return h;
+  const n=rideSeasons(G.series||'kart');
+  h=h.replace('>Step up</span>','>Ride offer</span>').replace('<ul>',`<ul><li>${esc(o.name)} has a spare seat and saw you race ${n} kart seasons. No signing bonus, but it is a way up.</li>`);
+  return h;};}
+{const _so=showOffers;showOffers=function(){_so.apply(this,arguments);const O=G&&G.offers;if(!O||!O.list.some(o=>o.ride))return;
+  const p=document.querySelector('#reward .ladder + p.muted');if(p)p.textContent=p.textContent.replace(/\d+ late model teams? wants? you\./,'Only the top 14 in points get a regular late model offer, but one late model team has a spare seat for you.');};}
+Object.assign(window.__gfdLate,{RIDE,rideOffer,rideSeasons,rollOffers,showOffers});
+</script>
