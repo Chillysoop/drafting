@@ -32,6 +32,8 @@ namespace GreenFlag.Presentation
             scale = Mathf.Clamp(Screen.height / 1080f, 0.6f, 2f);
             // the 90s TV broadcast layer (board Q37/Q38): scanlines and vignette under the HUD, glossy blue HUD panels, LIVE bug
             Skin.Glossy = view.Look.Broadcast;
+            // board Q168: rain streaks over the view on a wet track, under the broadcast layer and the HUD
+            if (d.Race.Track.Cond == GreenFlag.Sim.TrackCond.Rain && Event.current.type == EventType.Repaint) Rain();
             if (view.Look.Broadcast && Event.current.type == EventType.Repaint) Crt();
             CarTags(d);
             PylonBox(d.Race);
@@ -42,7 +44,15 @@ namespace GreenFlag.Presentation
             if (d.Race.Done) Result(d.Race);
         }
 
-        static Texture2D scan, vignette, bug;
+        static Texture2D scan, vignette, bug, rain;
+
+        /// <summary>Board Q168: the rain layer, tiled about one texel per two pixels and falling down the screen.</summary>
+        void Rain()
+        {
+            if (rain == null) { rain = Kit.Tex(RainLayer.Streaks()); rain.wrapMode = TextureWrapMode.Repeat; }
+            float tw = rain.width * 2f, th = rain.height * 2f, fall = Time.time * RainLayer.Fall * Screen.height / th;
+            GUI.DrawTextureWithTexCoords(new Rect(0, 0, Screen.width, Screen.height), rain, new Rect(0, fall % 1f, Screen.width / tw, Screen.height / th));
+        }
 
         /// <summary>CRT scanlines (one texel per screen pixel, point sampled) and the dark corners, over the 3D view.</summary>
         void Crt()

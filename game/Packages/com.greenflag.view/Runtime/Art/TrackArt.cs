@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using GreenFlag.Sim;
 
 namespace GreenFlag.View
 {
@@ -22,6 +23,10 @@ namespace GreenFlag.View
             var white = Rgb.Hex("#ffffff");
             var tex = Textures(look);
             bool oval = !l.Track.IsPath;
+            // board Q168: a wet track has darker, shiny asphalt and soaked grass; at night the tower lamps glow
+            bool wet = l.Track.Cond == TrackCond.Rain, night = l.Track.Cond == TrackCond.Night;
+            if (wet) tex = WetTextures(look);
+            else if (night) tex = NightTextures(look);
 
             // grounds: one big plane, mown
             double pad = 10;
@@ -66,8 +71,9 @@ namespace GreenFlag.View
             if (oval) parts.Add(new ArtPart("Back grandstand", Grandstand(l, (l.FrontStraight * 1.5 + Math.PI * l.Track.R) / l.Perimeter, l.FrontStraight * 0.5), tex["crowd"]));
             parts.Add(new ArtPart("Stand frames", StandFrames(l, oval)));
 
-            parts.Add(new ArtPart("Light towers", LightTowers(l)));
-            parts.Add(new ArtPart("Trees", Trees(l, look)));
+            parts.Add(new ArtPart("Light towers", LightTowers(l, false)));
+            parts.Add(new ArtPart("Lamps", LightTowers(l, true, night), null, night));
+            parts.Add(new ArtPart("Trees", Trees(l, look, night ? 0.4f : 1f)));
             if (oval) parts.Add(new ArtPart("Infield name", InfieldName(l), NameTex(l.Track.Name)));
             return parts;
         }
@@ -108,6 +114,68 @@ namespace GreenFlag.View
                 TexCache[look.Key] = d;
                 return d;
             }
+        }
+
+        static readonly Dictionary<string, Dictionary<string, ArtTex>> WetCache = new Dictionary<string, Dictionary<string, ArtTex>>();
+
+        /// <summary>Board Q168: the track textures for a wet race: the look's set with soaked grass and wet, shiny asphalt and apron.</summary>
+        public static Dictionary<string, ArtTex> WetTextures(LookDef look)
+        {
+            lock (WetCache)
+            {
+                if (WetCache.TryGetValue(look.Key, out var d)) return d;
+                d = new Dictionary<string, ArtTex>(Textures(look))
+                {
+                    ["grass"] = Mown(look.Grounds.Shade(-0.32f), 11),
+                    ["infield"] = Mown(look.Infield.Shade(-0.3f), 12),
+                    ["asphalt"] = Wet(Asphalt(look), 41),
+                    ["apron"] = Wet(Apron(look), 43),
+                };
+                WetCache[look.Key] = d;
+                return d;
+            }
+        }
+
+        static readonly Dictionary<string, Dictionary<string, ArtTex>> NightCache = new Dictionary<string, Dictionary<string, ArtTex>>();
+
+        /// <summary>Board Q168: at night the floodlights are on the track, so the grounds beyond it fall away into the dark.</summary>
+        public static Dictionary<string, ArtTex> NightTextures(LookDef look)
+        {
+            lock (NightCache)
+            {
+                if (NightCache.TryGetValue(look.Key, out var d)) return d;
+                d = new Dictionary<string, ArtTex>(Textures(look))
+                {
+                    ["grass"] = Mown(look.Grounds.Shade(-0.62f), 11),
+                    ["infield"] = Mown(look.Infield.Shade(-0.3f), 12),
+                };
+                NightCache[look.Key] = d;
+                return d;
+            }
+        }
+
+        /// <summary>Darkens a surface and lays shiny streaks along it (the sky in the water) and a few puddles.</summary>
+        static ArtTex Wet(ArtTex t, uint seed)
+        {
+            t.Name += " wet";
+            t.Rect(0, 0, t.W, t.H, new Rgb(0.02f, 0.03f, 0.06f, 0.32f));
+            uint s = seed;
+            uint Next() { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return s; }
+            // the sheen runs along the track (u), so streaks are long in x and thin in y
+            for (int k = 0; k < 18; k++)
+            {
+                int y = (int)(Next() % (uint)t.H), x = (int)(Next() % (uint)t.W), len = t.W / 3 + (int)(Next() % (uint)(t.W / 2));
+                float a = 0.10f + (Next() % 100) / 100f * 0.14f;
+                for (int i = 0; i < len; i++) t.Set((x + i) % t.W, y, new Rgb(0.78f, 0.84f, 0.95f, a * (float)Math.Sin(Math.PI * i / len)));
+            }
+            for (int k = 0; k < 5; k++)
+            {
+                int cx = (int)(Next() % (uint)t.W), cy = (int)(Next() % (uint)t.H), r = 2 + (int)(Next() % 3);
+                for (int y = -r; y <= r; y++)
+                    for (int x = -2 * r; x <= 2 * r; x++)
+                        if (x * x / 4.0 + y * y <= r * r) t.Set(((cx + x) % t.W + t.W) % t.W, ((cy + y) % t.H + t.H) % t.H, new Rgb(0.55f, 0.62f, 0.74f, 0.22f));
+            }
+            return t;
         }
 
         static ArtTex Mown(Rgb c, uint seed)
@@ -410,7 +478,8 @@ namespace GreenFlag.View
             return m;
         }
 
-        static ArtMesh LightTowers(TrackLayout l)
+        /// <summary>The light towers: the poles and heads (lamps false), or only the lamp faces (lamps true), which glow at night.</summary>
+        static ArtMesh LightTowers(TrackLayout l, bool lamps, bool night = false)
         {
             var m = new ArtMesh();
             int n = l.Track.IsPath ? 6 : 8;
@@ -424,14 +493,17 @@ namespace GreenFlag.View
                 foreach (var q in ring) if ((q - at).Length < TrackLayout.TrackHW + 0.12) clear = false;
                 if (!clear) continue;
                 var c = ArtMesh.M(at);
-                m.Box(c + new P3(0f, 14f, 0f), new P3(0.6f, 28f, 0.6f), Rgb.Hex("#8d94a3"));
-                m.Box(c + new P3(0f, 28.5f, 0f), new P3(4.2f, 2.2f, 0.8f), Rgb.Hex("#2a2d35"), p.Yaw + Math.PI / 2);
-                m.Box(c + new P3(0f, 28.5f, 0f) + new P3((float)(-p.N.X * 0.45), 0f, (float)(-p.N.Z * 0.45)), new P3(3.8f, 1.8f, 0.1f), Rgb.Hex("#fff6d8"), p.Yaw + Math.PI / 2);
+                if (!lamps)
+                {
+                    m.Box(c + new P3(0f, 14f, 0f), new P3(0.6f, 28f, 0.6f), Rgb.Hex("#8d94a3"));
+                    m.Box(c + new P3(0f, 28.5f, 0f), new P3(4.2f, 2.2f, 0.8f), Rgb.Hex("#2a2d35"), p.Yaw + Math.PI / 2);
+                }
+                else m.Box(c + new P3(0f, 28.5f, 0f) + new P3((float)(-p.N.X * 0.45), 0f, (float)(-p.N.Z * 0.45)), new P3(3.8f, 1.8f, 0.1f), Rgb.Hex(night ? "#fffdf0" : "#fff6d8"), p.Yaw + Math.PI / 2);
             }
             return m;
         }
 
-        static ArtMesh Trees(TrackLayout l, LookDef look)
+        static ArtMesh Trees(TrackLayout l, LookDef look, float dark = 1f)
         {
             // pines scattered round the outside, never on the track, pit road or stands (seeded, so every visit looks the same)
             var m = new ArtMesh();
@@ -451,7 +523,7 @@ namespace GreenFlag.View
                 if (!l.Track.IsPath && Inside(ring, p)) continue;
                 double h = 9 + Next() * 8;
                 var c = ArtMesh.M(p);
-                var green = look.Grounds.Shade(-0.25f - (float)Next() * 0.15f);
+                var green = look.Grounds.Shade(-0.25f - (float)Next() * 0.15f).Scale(dark);
                 m.Box(c + new P3(0f, 1.2f, 0f), new P3(0.7f, 2.4f, 0.7f), Rgb.Hex("#4a3424"));
                 Cone(m, c + new P3(0f, 1.8f, 0f), (float)(h * 0.32), (float)h, green);
                 placed++;

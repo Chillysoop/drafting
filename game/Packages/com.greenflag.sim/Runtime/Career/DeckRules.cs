@@ -97,7 +97,7 @@ namespace GreenFlag.Sim
             if (f == CardFamily.Car) s += 0.8 * (t.Wear - 0.9);
             if (f == CardFamily.Pass) s += 0.5 * (t.HandlingW - 1) * 0.5;
             s += 0.6 * (u.DrawMul(f) - 1);
-            s += TrackRules.CardFit(t.Kind, cd);
+            s += TrackRules.CardFit(t, cd);
             if (Array.IndexOf(Personas.Get(c.Persona).Add, id) >= 0) s += 0.3;
             if (c.Hist.TryGetValue(id, out var h) && h.Plays >= 3) s += (double)h.Succ / h.Plays - 0.5;
             return s;
@@ -183,7 +183,9 @@ namespace GreenFlag.Sim
         {
             var n = t.Name ?? t.Id;
             int sp = n.IndexOf(' ');
-            return sp > 0 ? n.Substring(0, sp) : n;
+            var first = sp > 0 ? n.Substring(0, sp) : n;
+            // board Q168: a variant keeps its venue's first word plus its tag ("Carver Night", "Copper Reverse")
+            return t.Tag != null ? first + " " + t.Tag : first;
         }
     }
 }

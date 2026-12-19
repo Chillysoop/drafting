@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 
 namespace GreenFlag.Sim
@@ -114,6 +115,13 @@ namespace GreenFlag.Sim
             ["harbor"] = new[] { (CardFamily.Car, 2) },
             ["iron"] = new[] { (CardFamily.Defend, 2) },
             ["copper"] = new[] { (CardFamily.Pass, 2) },
+            // board Q168 variants
+            ["talonn"] = new[] { (CardFamily.Draft, 3) },
+            ["carvern"] = new[] { (CardFamily.Pass, 2) },
+            ["milln"] = new[] { (CardFamily.Defend, 2) },
+            ["harborl"] = new[] { (CardFamily.Car, 3) },
+            ["ridgew"] = new[] { (CardFamily.Defend, 2) },
+            ["copperr"] = new[] { (CardFamily.Pass, 2) },
         };
 
         public static IReadOnlyList<(CardFamily f, int n)> TrackMin(TrackDef t) => trackMin.TryGetValue(t.Id, out var m) ? m : Array.Empty<(CardFamily, int)>();
@@ -131,10 +139,26 @@ namespace GreenFlag.Sim
         /// of stock car track: two superspeedway races at Talon Ridge, three intermediates (Carver, Harbor Point twice), three short
         /// tracks (Millbrook twice, Ironside) and two road courses (Ridgeback, Copper Canyon). Pinewood, a kart park, is off the stock
         /// calendar (board Q90); it stays a stock car track for the test track. It opens at Talon and ends at Harbor Point.</summary>
-        public static IReadOnlyList<string> Calendar(Series s) =>
+        /// <remarks>Board Q168: the premier season now draws on 13 venues (the 7 tracks plus 6 variants: night races, a wet road
+        /// course, a reversed road course, a long race and a sprint), on three calendars that rotate by your stock season. Each
+        /// calendar keeps the step 42 mix, two superspeedway races, three intermediates, three short tracks and two road courses,
+        /// with no venue twice; every venue has come up by the end of your second stock season.</remarks>
+        public static IReadOnlyList<string> Calendar(Series s, int season = 1) =>
             s == Series.Kart ? new[] { "pinek", "bramble", "hollow", "lake", "bramble", "lake" }
             : s == Series.Late ? new[] { "cedar", "gran", "milll", "cross", "cedar", "ridgel", "milll", "gran" }
-            : new[] { "talon", "carver", "mill", "ridge", "harbor", "iron", "talon", "copper", "mill", "harbor" };
+            : StockCalendars[(Math.Max(1, season) - 1) % StockCalendars.Length];
+
+        /// <summary>Board Q168: the premier calendars, used in turn (season 1, 2, 3, then 1 again).</summary>
+        public static readonly string[][] StockCalendars =
+        {
+            new[] { "talon", "carver", "mill", "ridge", "harbor", "iron", "talonn", "copper", "milln", "carvern" },
+            new[] { "talonn", "harbor", "iron", "ridgew", "carvern", "milln", "talon", "copperr", "mill", "harborl" },
+            new[] { "talon", "carvern", "milln", "copper", "harborl", "mill", "talonn", "ridgew", "iron", "carver" },
+        };
+
+        /// <summary>Every venue a series' calendars visit, in the order they first come up.</summary>
+        public static IReadOnlyList<string> Venues(Series s) =>
+            s == Series.Stock ? StockCalendars.SelectMany(c => c).Distinct().ToList() : Calendar(s).Distinct().ToList();
 
         public static readonly IReadOnlyList<ShopStat> Shop = new[]
         {

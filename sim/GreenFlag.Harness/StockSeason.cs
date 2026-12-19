@@ -97,8 +97,8 @@ namespace GreenFlag.Harness
 
         public static int Run(int n, int seasons, uint seed0, bool rulesOn = true)
         {
-            // the premier calendar's tracks (Pinewood is a stock car track for the test track only, board Q90)
-            var stock = CareerRules.Calendar(Series.Stock).Distinct().Select(Tracks.ById).ToList();
+            // every premier venue, the variants too (board Q168; Pinewood is a stock car track for the test track only, board Q90)
+            var stock = CareerRules.Venues(Series.Stock).Select(Tracks.ById).ToList();
             var targets = new List<Target>();
 
             // ---------------------------------------------------------------- races

@@ -52,6 +52,35 @@ namespace GreenFlag.Sim
                     if (id == "block") R.A(-6, "Two lines into every braking zone", "rules");
                     break;
             }
+            CondOdds(cd, c, R);
+        }
+
+        /// <summary>
+        /// Board Q168, what a variant's conditions do to a card's read (stock car tracks with the rules on, like the kinds above):
+        ///   Night: a cool track grips. Passing cards read +4 and pushing the car (Push to the Limit, Hot Laps) +6, but Save the
+        ///     Tires reads -8 because the tires last anyway.
+        ///   Rain: the spray kills the tow (drafting -10), standing water punishes a risky move (Risk cards, Dive Bomb, Push to the
+        ///     Limit and Hot Laps -10), rain tires barely wear (Save the Tires -8), nobody can see past a car in the spray (Block
+        ///     +6) and Evade reads +8 with cars spinning ahead.
+        /// </summary>
+        void CondOdds(CardDef cd, CardCtx c, OddsBuilder R)
+        {
+            var f = cd.Family; var id = cd.Id;
+            switch (Track.Cond)
+            {
+                case TrackCond.Night:
+                    if (f == CardFamily.Pass) R.A(4, "Cool track grips", "rules");
+                    if (id == "push_limit" || id == "hot_laps") R.A(6, "Cool track: push", "rules");
+                    if (id == "save_tires") R.A(-8, "Tires last at night anyway", "rules");
+                    break;
+                case TrackCond.Rain:
+                    if (f == CardFamily.Draft) R.A(-10, "Spray: no tow", "rules");
+                    if (f == CardFamily.Risk || id == "dive_bomb" || id == "push_limit" || id == "hot_laps") R.A(-10, "Standing water", "rules");
+                    if (id == "save_tires") R.A(-8, "Rain tires barely wear", "rules");
+                    if (id == "block") R.A(6, "He can't see past you in the spray", "rules");
+                    if (id == "evade") R.A(8, "Cars spinning ahead", "rules");
+                    break;
+            }
         }
 
         /// <summary>Step 42, pace from the track rules: tires fall off harder on an intermediate (everyone), and your setup's aero

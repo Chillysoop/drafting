@@ -14,7 +14,14 @@ namespace GreenFlag.Sim.Tests
         [Fact]
         public void ThePremierCalendarHasEveryKindOfTrackAndNoKartPark()
         {
+            foreach (var ids in CareerRules.StockCalendars) Check(ids.Select(Tracks.ById).ToList());
             var cal = CareerRules.Calendar(Series.Stock).Select(Tracks.ById).ToList();
+            Assert.Equal("talon", cal[0].Id);
+            Assert.Equal("carvern", cal[cal.Count - 1].Id);   // board Q168: season 1 ends under the lights at Carver
+        }
+
+        static void Check(System.Collections.Generic.List<TrackDef> cal)
+        {
             Assert.Equal(10, cal.Count);
             Assert.All(cal, t => Assert.Equal(Series.Stock, t.Series));
             Assert.Equal(2, cal.Count(t => t.Kind == TrackKind.Superspeedway));
@@ -22,8 +29,6 @@ namespace GreenFlag.Sim.Tests
             Assert.Equal(3, cal.Count(t => t.Kind == TrackKind.ShortTrack));
             Assert.Equal(2, cal.Count(t => t.Kind == TrackKind.RoadCourse));   // ovals plus 2 or 3 road courses (Q35)
             Assert.DoesNotContain(cal, t => t.Id == "pine");                    // Q90: Pinewood is off the stock calendar
-            Assert.Equal("talon", cal[0].Id);
-            Assert.Equal("harbor", cal[cal.Count - 1].Id);
             foreach (var t in cal) Assert.NotEmpty(CareerRules.TrackMin(t));
         }
 
@@ -48,7 +53,7 @@ namespace GreenFlag.Sim.Tests
         public void NewTracksGoOnTheEnd()
         {
             var ids = Tracks.All.Select(t => t.Id).ToList();
-            Assert.Equal(new[] { "harbor", "iron", "copper" }, ids.Skip(14));
+            Assert.Equal(new[] { "harbor", "iron", "copper" }, ids.Skip(14).Take(3));
             Assert.Equal("Harbor Point", Pylon.ShortName(Tracks.HarborPoint));
         }
 
