@@ -24,13 +24,16 @@ namespace GreenFlag.EditorTools
         public const string CareerScenePath = "Assets/GreenFlag/Scenes/Career.unity";
         /// <summary>The race view clones this material for every colour, so the URP Lit shader is always in the build.</summary>
         public const string LookBasePath = "Assets/GreenFlag/Resources/GreenFlag/LookBase.mat";
+        /// <summary>Board Q174: the UI Toolkit panel settings every screen shares, with Unity's default runtime theme.</summary>
+        public const string PanelPath = "Assets/GreenFlag/Resources/" + UiRoot.PanelPath + ".asset";
+        public const string ThemePath = "Assets/GreenFlag/Resources/GreenFlag/UI/GreenFlagTheme.tss";
 
         static ProjectBootstrap()
         {
             if (Application.isBatchMode) return; // CI calls Run() itself
             EditorApplication.delayCall += () =>
             {
-                if (!File.Exists(BootScenePath) || !File.Exists(RaceScenePath) || !File.Exists(CareerScenePath) || GraphicsSettings.defaultRenderPipeline == null) Run();
+                if (!File.Exists(BootScenePath) || !File.Exists(RaceScenePath) || !File.Exists(CareerScenePath) || !File.Exists(PanelPath) || GraphicsSettings.defaultRenderPipeline == null) Run();
             };
         }
 
@@ -40,6 +43,7 @@ namespace GreenFlag.EditorTools
             EnsurePlayerSettings();
             EnsureUrp();
             EnsureLookBase();
+            EnsurePanel();
             EnsureBootScene();
             EnsureRaceScene();
             EnsureCareerScene();
@@ -125,6 +129,30 @@ namespace GreenFlag.EditorTools
             mat.SetFloat("_Smoothness", 0.15f);
             mat.SetFloat("_Cull", 0f); // double-sided: generated track meshes don't have to care about winding
             AssetDatabase.CreateAsset(mat, LookBasePath);
+        }
+
+        /// <summary>
+        /// Board Q174: the panel settings the screens use (UiRoot.Panel), one panel unit per screen pixel, with a theme that
+        /// imports Unity's default runtime theme. Every Green Flag element is styled from code; the theme only gives UI
+        /// Toolkit its defaults (and the text settings) so nothing renders bare. UiRoot falls back to a runtime instance
+        /// without a theme if this asset is missing.
+        /// </summary>
+        static void EnsurePanel()
+        {
+            if (File.Exists(PanelPath)) return;
+            Directory.CreateDirectory(Path.GetDirectoryName(PanelPath));
+            if (!File.Exists(ThemePath))
+            {
+                File.WriteAllText(ThemePath, "@import url(\"unity-theme://default\");\n");
+                AssetDatabase.ImportAsset(ThemePath);
+            }
+            var ps = ScriptableObject.CreateInstance<UnityEngine.UIElements.PanelSettings>();
+            ps.themeStyleSheet = AssetDatabase.LoadAssetAtPath<UnityEngine.UIElements.ThemeStyleSheet>(ThemePath);
+            if (ps.themeStyleSheet == null) Debug.LogWarning("[GreenFlag] UI theme did not import; the panel works without it.");
+            ps.scaleMode = UnityEngine.UIElements.PanelScaleMode.ConstantPixelSize;
+            ps.scale = 1;
+            ps.clearColor = false;
+            AssetDatabase.CreateAsset(ps, PanelPath);
         }
 
         /// <summary>Step 29: the race view scene, a camera, a sun and the RaceView script (which builds everything else at runtime).</summary>

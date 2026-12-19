@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    A compile check for the Unity presentation code (board Q174), run in CI without Unity: the game's Presentation scripts
+    plus the sim and view packages, built against the UnityEngine 2021.3 module reference assemblies from NuGet. Everything
+    the screens use from UnityEngine and UI Toolkit exists there too, so this catches typos and API slips on every PR. It
+    cannot run anything (the assemblies are references only) and the Input System code is left out (no GF_INPUT_SYSTEM).
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NoWarn>CS0618;CS0414;CS0649;CS0169</NoWarn>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../game/Packages/com.greenflag.sim/Runtime/**/*.cs" />
+    <Compile Include="../../game/Packages/com.greenflag.view/Runtime/**/*.cs" />
+    <Compile Include="../../game/Assets/GreenFlag/Presentation/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="UnityEngine.Modules" Version="2021.3.33" />
+  </ItemGroup>
+</Project>

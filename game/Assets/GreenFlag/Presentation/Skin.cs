@@ -1,10 +1,12 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace GreenFlag.Presentation
 {
     /// <summary>
-    /// The browser slice's look for immediate-mode GUI, shared by the race HUD, the menus and qualifying: its four fonts (Saira
+    /// The browser slice's look, painted on a UI Toolkit PaintSurface (board Q174; it was OnGUI before), for the race HUD,
+    /// qualifying and the tips (MenuView styles the menus with the same colours and fonts): its four fonts (Saira
     /// Condensed for headings and buttons, IBM Plex Sans for text, IBM Plex Mono for numbers and small labels, VT323 for the
     /// dash LCDs), its colours, rounded panels and outlines, the dash modules with their yellow plates and bevel, LCD readouts,
     /// the 8x8 pixel icons and the dark buttons and chips. Everything is drawn from code: the only assets are the fonts under
@@ -40,6 +42,9 @@ namespace GreenFlag.Presentation
 
         static readonly string[] FontFiles = { "Saira-ExtraBold", "Saira-Bold", "Saira-SemiBold", "PlexSans-Regular", "PlexSans-SemiBold", "PlexMono-Regular", "PlexMono-Medium", "VT323-Regular" };
         static readonly UnityEngine.Font[] fonts = new UnityEngine.Font[FontFiles.Length];
+        static readonly StyleFontDefinition[] fontDefs = new StyleFontDefinition[FontFiles.Length];
+        static readonly float[] lineK = new float[FontFiles.Length];
+        static readonly bool[] defMade = new bool[FontFiles.Length];
         static bool fontsTried;
 
         public static UnityEngine.Font FontOf(F f)
@@ -52,101 +57,232 @@ namespace GreenFlag.Presentation
             return fonts[(int)f];
         }
 
-        static readonly Dictionary<long, GUIStyle> styles = new Dictionary<long, GUIStyle>();
+        static UnityEngine.Font Face(F f) => FontOf(f) ?? UiRoot.Fallback;
 
-        /// <summary>A label style for a font, size, alignment and wrap, shared and cached; the colour is set on every call.</summary>
-        public static GUIStyle St(F f, float px, Color c, TextAnchor a = TextAnchor.MiddleLeft, bool wrap = false)
+        static StyleFontDefinition Def(F f)
         {
-            int size = Mathf.Max(7, Mathf.RoundToInt(px));
-            long key = (long)f | ((long)size << 4) | ((long)a << 16) | (wrap ? 1L << 24 : 0);
-            if (!styles.TryGetValue(key, out var st))
-            {
-                st = new GUIStyle(GUI.skin.label)
-                {
-                    font = FontOf(f), fontSize = size, fontStyle = FontOf(f) == null && f <= F.DisplaySemi ? FontStyle.Bold : FontStyle.Normal,
-                    alignment = a, wordWrap = wrap, richText = false, clipping = TextClipping.Clip,
-                    padding = new RectOffset(0, 0, 0, 0), margin = new RectOffset(0, 0, 0, 0), border = new RectOffset(0, 0, 0, 0),
-                };
-                st.normal.background = null; st.hover.background = null;
-                styles[key] = st;
-            }
-            st.normal.textColor = st.hover.textColor = st.active.textColor = c;
-            return st;
+            int i = (int)f;
+            if (!defMade[i]) { fontDefs[i] = UiRoot.FontDef(f); defMade[i] = true; }
+            return fontDefs[i];
         }
 
-        /// <summary>Draws text. Display faces are upper case as on the slice.</summary>
+        // Text is measured from the font's own advances (asked once per character at 64 px and scaled, as TextCore scales its
+        // glyphs), so the HUD's boxes fit the words the Labels draw, and wrapped text is broken into lines here, so Height and
+        // Text agree on where the lines break.
+        const int MeasurePx = 64;
+        static readonly Dictionary<int, float> advance = new Dictionary<int, float>();
+
+        static float Advance(F f, char ch)
+        {
+            int key = ((int)f << 16) | ch;
+            if (advance.TryGetValue(key, out var a)) return a;
+            var font = Face(f);
+            a = MeasurePx * 0.55f;
+            if (font != null)
+            {
+                font.RequestCharactersInTexture(ch.ToString(), MeasurePx, FontStyle.Normal);
+                if (font.GetCharacterInfo(ch, out var ci, MeasurePx, FontStyle.Normal)) a = ci.advance;
+                else if (ch == ' ') a = MeasurePx * 0.25f;
+            }
+            advance[key] = a;
+            return a;
+        }
+
+        /// <summary>One line's height as a share of the font size (from the font's own line height, about 1.3).</summary>
+        static float LineK(F f)
+        {
+            int i = (int)f;
+            if (lineK[i] > 0) return lineK[i];
+            var font = Face(f);
+            float k = 1.3f;
+            if (font != null && font.fontSize > 0 && font.lineHeight > 0) k = Mathf.Clamp(font.lineHeight / (float)font.fontSize, 1.0f, 1.6f);
+            return lineK[i] = k;
+        }
+
+        /// <summary>Multiplies the alpha of everything drawn (a faded or dragged card). Reset it to 1 after use.</summary>
+        public static float Fade = 1;
+
+        /// <summary>Draws text. Display faces are upper case as on the slice. With wrap, the text breaks into lines across the box.</summary>
         public static void Text(Rect r, string s, F f, float px, Color c, TextAnchor a = TextAnchor.MiddleLeft, bool wrap = false)
         {
             c.a *= Fade;
-            if (string.IsNullOrEmpty(s) || c.a <= 0.001f) return;
-            GUI.Label(r, Up(s, f), St(f, px, c, a, wrap));
+            var p = PaintSurface.Current;
+            if (p == null || string.IsNullOrEmpty(s) || c.a <= 0.001f || r.width <= 0 || r.height <= 0) return;
+            px = Mathf.Max(7, Mathf.Round(px));
+            s = Up(s, f);
+            if (wrap) s = Wrap(s, f, px, r.width);
+            p.Text(r, s, Face(f), Def(f), px, c, a);
         }
 
         public static string Up(string s, F f) => f <= F.DisplaySemi && s != null ? s.ToUpperInvariant() : s;
 
-        public static float Width(string s, F f, float px) => string.IsNullOrEmpty(s) ? 0 : St(f, px, Color.white).CalcSize(new GUIContent(Up(s, f))).x;
-        public static float Height(string s, F f, float px, float w) => string.IsNullOrEmpty(s) ? 0 : St(f, px, Color.white, TextAnchor.UpperLeft, true).CalcHeight(new GUIContent(Up(s, f)), w);
+        static float LineWidth(string s, int from, int to, F f, float px)
+        {
+            float w = 0;
+            for (int i = from; i < to; i++) w += Advance(f, s[i]);
+            return w * px / MeasurePx;
+        }
 
-        // ------------------------------------------------------------------ shapes
+        public static float Width(string s, F f, float px)
+        {
+            if (string.IsNullOrEmpty(s)) return 0;
+            px = Mathf.Max(7, Mathf.Round(px));
+            s = Up(s, f);
+            float best = 0;
+            int start = 0;
+            for (int i = 0; i <= s.Length; i++)
+                if (i == s.Length || s[i] == '\n') { best = Mathf.Max(best, LineWidth(s, start, i, f, px)); start = i + 1; }
+            return Mathf.Ceil(best) + 1;
+        }
 
-        static bool Paint => Event.current.type == EventType.Repaint;
+        public static float Height(string s, F f, float px, float w)
+        {
+            if (string.IsNullOrEmpty(s)) return 0;
+            px = Mathf.Max(7, Mathf.Round(px));
+            int lines = 1;
+            string wrapped = Wrap(Up(s, f), f, px, w);
+            for (int i = 0; i < wrapped.Length; i++) if (wrapped[i] == '\n') lines++;
+            return Mathf.Ceil(lines * px * LineK(f));
+        }
 
-        /// <summary>Multiplies the alpha of everything drawn (a faded or dragged card). Reset it to 1 after use.</summary>
-        public static float Fade = 1;
+        static readonly System.Text.StringBuilder wrapSb = new System.Text.StringBuilder();
+        static string wrapIn, wrapOut;
+        static F wrapF;
+        static float wrapPx, wrapW;
+
+        /// <summary>Breaks text into lines no wider than w at the spaces (a word longer than a line stays whole).</summary>
+        static string Wrap(string s, F f, float px, float w)
+        {
+            if (ReferenceEquals(s, wrapIn) && f == wrapF && px == wrapPx && w == wrapW) return wrapOut;
+            var sb = wrapSb;
+            sb.Clear();
+            int lineStart = 0;      // where the current output line starts in sb
+            float lineW = 0, space = Advance(f, ' ') * px / MeasurePx;
+            int i = 0;
+            while (i < s.Length)
+            {
+                if (s[i] == '\n') { sb.Append('\n'); lineStart = sb.Length; lineW = 0; i++; continue; }
+                int j = i;
+                while (j < s.Length && s[j] != ' ' && s[j] != '\n') j++;
+                float ww = LineWidth(s, i, j, f, px);
+                if (sb.Length > lineStart && lineW + space + ww > w) { sb.Append('\n'); lineStart = sb.Length; lineW = 0; }
+                else if (sb.Length > lineStart) { sb.Append(' '); lineW += space; }
+                sb.Append(s, i, j - i);
+                lineW += ww;
+                i = j;
+                while (i < s.Length && s[i] == ' ') i++;
+            }
+            wrapIn = s; wrapF = f; wrapPx = px; wrapW = w;
+            return wrapOut = sb.ToString();
+        }
+
+        // ------------------------------------------------------------------ shapes (built as meshes on the PaintSurface)
+
+        static readonly List<Vector2> pts = new List<Vector2>(), pts2 = new List<Vector2>();
+        static readonly List<Color> cols = new List<Color>();
+
+        /// <summary>The outline of a rounded rectangle, clockwise from the top left corner's start.</summary>
+        static void RoundRect(List<Vector2> into, Rect r, float radius)
+        {
+            into.Clear();
+            radius = Mathf.Clamp(radius, 0, Mathf.Min(r.width, r.height) / 2);
+            if (radius <= 0.5f)
+            {
+                into.Add(new Vector2(r.xMin, r.yMin)); into.Add(new Vector2(r.xMax, r.yMin));
+                into.Add(new Vector2(r.xMax, r.yMax)); into.Add(new Vector2(r.xMin, r.yMax));
+                return;
+            }
+            int seg = Mathf.Clamp(Mathf.CeilToInt(radius / 2.5f), 3, 10);
+            // corner centres and the angle each corner's arc starts at (y down: 180 = left, 270 = up)
+            Corner(into, new Vector2(r.xMin + radius, r.yMin + radius), radius, 180, seg);
+            Corner(into, new Vector2(r.xMax - radius, r.yMin + radius), radius, 270, seg);
+            Corner(into, new Vector2(r.xMax - radius, r.yMax - radius), radius, 0, seg);
+            Corner(into, new Vector2(r.xMin + radius, r.yMax - radius), radius, 90, seg);
+        }
+
+        static void Corner(List<Vector2> into, Vector2 c, float radius, float startDeg, int seg)
+        {
+            for (int i = 0; i <= seg; i++)
+            {
+                float a = (startDeg + 90f * i / seg) * Mathf.Deg2Rad;
+                into.Add(new Vector2(c.x + Mathf.Cos(a) * radius, c.y + Mathf.Sin(a) * radius));
+            }
+        }
 
         /// <summary>A filled rectangle, rounded when radius is above zero.</summary>
         public static void Fill(Rect r, Color c, float radius = 0)
         {
             c.a *= Fade;
-            if (!Paint || c.a <= 0.001f || r.width <= 0 || r.height <= 0) return;
-            var old = GUI.color; GUI.color = Color.white;
-            if (radius <= 0.5f) { GUI.color = c; GUI.DrawTexture(r, Texture2D.whiteTexture); }
-            else GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, c, 0, Mathf.Min(radius, Mathf.Min(r.width, r.height) / 2));
-            GUI.color = old;
+            var p = PaintSurface.Current;
+            if (p == null || c.a <= 0.001f || r.width <= 0 || r.height <= 0) return;
+            RoundRect(pts, r, radius);
+            cols.Clear();
+            for (int i = 0; i < pts.Count; i++) cols.Add(c);
+            p.Poly(pts, cols);
         }
 
         /// <summary>An outline inside the rectangle, rounded when radius is above zero.</summary>
         public static void Stroke(Rect r, Color c, float width, float radius = 0)
         {
             c.a *= Fade;
-            if (!Paint || c.a <= 0.001f || width <= 0 || r.width <= 0 || r.height <= 0) return;
-            var old = GUI.color; GUI.color = Color.white;
-            if (radius <= 0.5f)
-            {
-                GUI.color = c;
-                GUI.DrawTexture(new Rect(r.x, r.y, r.width, width), Texture2D.whiteTexture);
-                GUI.DrawTexture(new Rect(r.x, r.yMax - width, r.width, width), Texture2D.whiteTexture);
-                GUI.DrawTexture(new Rect(r.x, r.y + width, width, r.height - 2 * width), Texture2D.whiteTexture);
-                GUI.DrawTexture(new Rect(r.xMax - width, r.y + width, width, r.height - 2 * width), Texture2D.whiteTexture);
-            }
-            else GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, c, width, Mathf.Min(radius, Mathf.Min(r.width, r.height) / 2));
-            GUI.color = old;
+            var p = PaintSurface.Current;
+            if (p == null || c.a <= 0.001f || width <= 0 || r.width <= 0 || r.height <= 0) return;
+            width = Mathf.Min(width, Mathf.Min(r.width, r.height) / 2);
+            RoundRect(pts, r, radius);
+            var inner = new Rect(r.x + width, r.y + width, r.width - 2 * width, r.height - 2 * width);
+            float ir = Mathf.Max(0, Mathf.Min(radius, Mathf.Min(r.width, r.height) / 2) - width);
+            // the inner outline needs as many points as the outer one: same corner steps, smaller radius
+            if (radius > 0.5f && ir <= 0.01f) ir = 0.01f;
+            if (pts.Count > 4) RoundRectSame(pts2, inner, ir, pts.Count);
+            else RoundRect(pts2, inner, 0);
+            if (pts2.Count != pts.Count) return;
+            p.Band(pts, pts2, c);
         }
 
-        static readonly Dictionary<string, Texture2D> grads = new Dictionary<string, Texture2D>();
+        /// <summary>A rounded rectangle outline with exactly n points (n from an outer RoundRect), for strokes.</summary>
+        static void RoundRectSame(List<Vector2> into, Rect r, float radius, int n)
+        {
+            into.Clear();
+            int seg = n / 4 - 1;
+            if (seg < 1) return;
+            Corner(into, new Vector2(r.xMin + radius, r.yMin + radius), radius, 180, seg);
+            Corner(into, new Vector2(r.xMax - radius, r.yMin + radius), radius, 270, seg);
+            Corner(into, new Vector2(r.xMax - radius, r.yMax - radius), radius, 0, seg);
+            Corner(into, new Vector2(r.xMin + radius, r.yMax - radius), radius, 90, seg);
+        }
 
         /// <summary>A vertical gradient from top to bottom colour (bottom reached at 'at' of the height), rounded.</summary>
         public static void Grad(Rect r, Color top, Color bottom, float radius = 0, float at = 1)
         {
-            if (!Paint || r.width <= 0 || r.height <= 0) return;
-            string key = ColorUtility.ToHtmlStringRGBA(top) + ColorUtility.ToHtmlStringRGBA(bottom) + at.ToString("F2");
-            if (!grads.TryGetValue(key, out var tex) || tex == null)
+            var p = PaintSurface.Current;
+            if (p == null || r.width <= 0 || r.height <= 0) return;
+            top.a *= Fade; bottom.a *= Fade;
+            RoundRect(pts, r, radius);
+            float span = Mathf.Max(0.01f, at) * r.height;
+            // a gradient that ends part way down needs points where it ends, on both sides, or it would stretch to the bottom
+            if (at < 0.99f) SplitAt(pts, r.y + span);
+            cols.Clear();
+            for (int i = 0; i < pts.Count; i++) cols.Add(Color.Lerp(top, bottom, Mathf.Clamp01((pts[i].y - r.y) / span)));
+            p.Poly(pts, cols);
+        }
+
+        /// <summary>Adds a point wherever the outline crosses the line y (the outline stays convex).</summary>
+        static void SplitAt(List<Vector2> poly, float y)
+        {
+            pts2.Clear();
+            for (int i = 0; i < poly.Count; i++)
             {
-                const int n = 32;
-                tex = new Texture2D(1, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave };
-                for (int i = 0; i < n; i++) tex.SetPixel(0, n - 1 - i, Color.Lerp(top, bottom, Mathf.Clamp01(i / (n - 1f) / Mathf.Max(0.01f, at))));
-                tex.Apply();
-                grads[key] = tex;
+                Vector2 a = poly[i], b = poly[(i + 1) % poly.Count];
+                pts2.Add(a);
+                if ((a.y < y && b.y > y) || (a.y > y && b.y < y)) pts2.Add(Vector2.Lerp(a, b, (y - a.y) / (b.y - a.y)));
             }
-            var old = GUI.color; GUI.color = Color.white;
-            GUI.DrawTexture(r, tex, ScaleMode.StretchToFill, true, 0, new Color(1, 1, 1, Fade), 0, Mathf.Min(radius, Mathf.Min(r.width, r.height) / 2));
-            GUI.color = old;
+            poly.Clear();
+            poly.AddRange(pts2);
         }
 
         /// <summary>A soft drop shadow under a rounded box (a few widening translucent layers).</summary>
         public static void Shadow(Rect r, float radius, float s, float alpha = 0.45f, float dy = 4)
         {
-            if (!Paint) return;
             for (int i = 3; i >= 1; i--)
             {
                 float g = i * 3 * s;
@@ -154,79 +290,74 @@ namespace GreenFlag.Presentation
             }
         }
 
-        /// <summary>A line from a to b (rotated quad), for needles and ticks.</summary>
+        /// <summary>A line from a to b, for needles and ticks.</summary>
         public static void LineSeg(Vector2 a, Vector2 b, float width, Color c)
         {
-            if (!Paint) return;
+            var p = PaintSurface.Current;
             var d = b - a;
             float len = d.magnitude;
-            if (len < 0.01f) return;
-            var m = GUI.matrix;
-            GUIUtility.RotateAroundPivot(Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg, a);
+            if (p == null || len < 0.01f) return;
             c.a *= Fade;
-            var old = GUI.color; GUI.color = c;
-            GUI.DrawTexture(new Rect(a.x, a.y - width / 2, len, width), Texture2D.whiteTexture);
-            GUI.color = old;
-            GUI.matrix = m;
+            var n = new Vector2(-d.y, d.x) / len * (width / 2);
+            p.Quad(a + n, b + n, b - n, a - n, c, c, c, c);
+        }
+
+        /// <summary>A texture over a rectangle (uv: the part shown, 0..1 with y up), tinted.</summary>
+        public static void Image(Rect r, Texture tex, Color tint, Rect? uv = null)
+        {
+            tint.a *= Fade;
+            PaintSurface.Current?.Image(r, tex, uv ?? new Rect(0, 0, 1, 1), tint);
         }
 
         // ------------------------------------------------------------------ arcs (the live odds gauge, the beat clock dial)
 
-        static Texture2D gaugeArc, ring;
-
         /// <summary>The live odds gauge's half ring: red on the left, amber, green on the right (40% and 70% breaks).</summary>
         public static void GaugeArc(Rect r)
         {
-            if (!Paint) return;
-            if (gaugeArc == null)
-            {
-                const int w = 256, h = 136;
-                gaugeArc = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave };
-                float cx = w / 2f, cy = 8, ro = w / 2f - 2, ri = ro * 0.8f;
-                var px = new Color[w * h];
-                for (int y = 0; y < h; y++)
-                    for (int x = 0; x < w; x++)
-                    {
-                        float dx = x + 0.5f - cx, dy = y + 0.5f - cy, d = Mathf.Sqrt(dx * dx + dy * dy);
-                        float a = Mathf.Clamp01(Mathf.Min(ro - d, d - ri) + 0.5f) * Mathf.Clamp01(dy + 0.5f);
-                        float t = 1 - Mathf.Atan2(dy, dx) / Mathf.PI;   // 0 at the left end, 1 at the right
-                        var c = t < 0.4f ? Red : t < 0.7f ? Amber : Green;
-                        c.a = a;
-                        px[y * w + x] = c;
-                    }
-                gaugeArc.SetPixels(px);
-                gaugeArc.Apply();
-            }
-            var o = GUI.color; GUI.color = new Color(1, 1, 1, Fade);
-            GUI.DrawTexture(r, gaugeArc, ScaleMode.StretchToFill, true);
-            GUI.color = o;
+            var p = PaintSurface.Current;
+            if (p == null) return;
+            // as the old 256 x 136 texture: centre 8/136 above the bottom edge, outer radius 126/256 of the width, inner 80% of it
+            var c = new Vector2(r.center.x, r.yMax - r.height * 8f / 136f);
+            float ro = r.width * 126f / 256f, ri = ro * 0.8f, k = r.height / 136f / (r.width / 256f);
+            ArcBand(c, ro, ri, k, 0f, 0.4f, Red);
+            ArcBand(c, ro, ri, k, 0.4f, 0.7f, Amber);
+            ArcBand(c, ro, ri, k, 0.7f, 1f, Green);
         }
 
-        /// <summary>A thin white ring (tinted with c).</summary>
+        /// <summary>A piece of the upper half ring from t0 to t1 (0 = left end, 1 = right end); k squashes it vertically.</summary>
+        static void ArcBand(Vector2 c, float ro, float ri, float k, float t0, float t1, Color col)
+        {
+            col.a *= Fade;
+            int n = Mathf.Max(2, Mathf.CeilToInt((t1 - t0) * 40));
+            pts.Clear(); pts2.Clear();
+            for (int i = 0; i <= n; i++)
+            {
+                float t = Mathf.Lerp(t0, t1, i / (float)n), ang = Mathf.PI * (1 - t);
+                pts.Add(new Vector2(c.x + Mathf.Cos(ang) * ro, c.y - Mathf.Sin(ang) * ro * k));
+                pts2.Add(new Vector2(c.x + Mathf.Cos(ang) * ri, c.y - Mathf.Sin(ang) * ri * k));
+            }
+            PaintSurface.Current.Band(pts, pts2, col, false);
+        }
+
+        /// <summary>A thin ring (tinted with c) inside the rectangle.</summary>
         public static void Ring(Rect r, Color c)
         {
-            if (!Paint) return;
-            if (ring == null)
-            {
-                const int n = 128;
-                ring = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave };
-                float cx = n / 2f, ro = n / 2f - 1, ri = ro - 7;
-                var px = new Color[n * n];
-                for (int y = 0; y < n; y++)
-                    for (int x = 0; x < n; x++)
-                    {
-                        float dx = x + 0.5f - cx, dy = y + 0.5f - cx, d = Mathf.Sqrt(dx * dx + dy * dy);
-                        px[y * n + x] = new Color(1, 1, 1, Mathf.Clamp01(Mathf.Min(ro - d, d - ri) + 0.5f));
-                    }
-                ring.SetPixels(px);
-                ring.Apply();
-            }
+            var p = PaintSurface.Current;
+            if (p == null) return;
             c.a *= Fade;
-            var old = GUI.color; GUI.color = c;
-            GUI.DrawTexture(r, ring, ScaleMode.StretchToFill, true);
-            GUI.color = old;
+            if (c.a <= 0.001f) return;
+            float rx = r.width / 2 * 63f / 64f, ry = r.height / 2 * 63f / 64f, w = 7f / 128f;
+            var cen = r.center;
+            const int n = 48;
+            pts.Clear(); pts2.Clear();
+            for (int i = 0; i < n; i++)
+            {
+                float a = i * Mathf.PI * 2 / n;
+                pts.Add(new Vector2(cen.x + Mathf.Cos(a) * rx, cen.y + Mathf.Sin(a) * ry));
+                pts2.Add(new Vector2(cen.x + Mathf.Cos(a) * (rx - w * r.width), cen.y + Mathf.Sin(a) * (ry - w * r.height)));
+            }
+            p.Band(pts, pts2, c);
         }
-
         // ------------------------------------------------------------------ the slice's 8x8 pixel icons (PX)
 
         static readonly Dictionary<string, string[]> Px = new Dictionary<string, string[]>
@@ -260,8 +391,6 @@ namespace GreenFlag.Presentation
             ["lock"] = new[] { "..####..", ".#....#.", ".#....#.", "########", "###..###", "###..###", "########", "########" },
         };
 
-        static readonly Dictionary<string, Texture2D> icons = new Dictionary<string, Texture2D>();
-
         /// <summary>The icon names the slice uses for odds changers (MOD_INFO) where they differ from the key.</summary>
         public static string IconFor(string kind)
         {
@@ -275,28 +404,28 @@ namespace GreenFlag.Presentation
             }
         }
 
-        /// <summary>Draws a pixel icon in colour c (point filtered, so it stays crisp at any size).</summary>
+        /// <summary>Draws a pixel icon in colour c: one sharp square per lit pixel (runs merged), fitted square in r.</summary>
         public static void Icon(Rect r, string name, Color c)
         {
-            if (!Paint || name == null) return;
-            if (!icons.TryGetValue(name, out var tex))
-            {
-                tex = null;
-                if (Px.TryGetValue(name, out var rows))
-                {
-                    tex = new Texture2D(8, 8, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
-                    for (int y = 0; y < 8; y++)
-                        for (int x = 0; x < 8; x++)
-                            tex.SetPixel(x, 7 - y, rows[y][x] == '#' ? Color.white : new Color(1, 1, 1, 0));
-                    tex.Apply();
-                }
-                icons[name] = tex;
-            }
-            if (tex == null) return;
+            var p = PaintSurface.Current;
+            if (p == null || name == null || !Px.TryGetValue(name, out var rows)) return;
             c.a *= Fade;
-            var old = GUI.color; GUI.color = c;
-            GUI.DrawTexture(r, tex, ScaleMode.ScaleToFit, true);
-            GUI.color = old;
+            if (c.a <= 0.001f) return;
+            float size = Mathf.Min(r.width, r.height), cell = size / 8, x0 = r.x + (r.width - size) / 2, y0 = r.y + (r.height - size) / 2;
+            for (int y = 0; y < 8; y++)
+            {
+                string row = rows[y];
+                int x = 0;
+                while (x < 8)
+                {
+                    if (row[x] != '#') { x++; continue; }
+                    int e = x;
+                    while (e < 8 && row[e] == '#') e++;
+                    float l = x0 + x * cell, t = y0 + y * cell, rr = x0 + e * cell, bb = t + cell;
+                    p.Quad(new Vector2(l, t), new Vector2(rr, t), new Vector2(rr, bb), new Vector2(l, bb), c, c, c, c);
+                    x = e;
+                }
+            }
         }
 
         // ------------------------------------------------------------------ dash pieces
@@ -378,7 +507,8 @@ namespace GreenFlag.Presentation
 
         public enum B { Normal, Primary, On, Chip, ChipOn, Ghost, Danger, Dash }
 
-        public static bool Hover(Rect r) => r.Contains(Event.current.mousePosition);
+        /// <summary>The pointer is over r (and the controller is not in charge of the screen).</summary>
+        public static bool Hover(Rect r) => PaintSurface.Current != null && r.Contains(PaintSurface.Current.Mouse);
 
         /// <summary>Paints a button face without handling input (for buttons the HUD hit-tests itself).</summary>
         public static void ButtonFace(Rect r, string label, float s, B kind, bool enabled = true, string icon = null, Color? tint = null, bool hover = false, float px = 0)
@@ -411,10 +541,7 @@ namespace GreenFlag.Presentation
         public static bool Button(Rect r, string label, float s, B kind = B.Normal, bool enabled = true, string icon = null, Color? tint = null, float px = 0)
         {
             ButtonFace(r, label, s, kind, enabled, icon, tint, enabled && Hover(r), px);
-            var was = GUI.enabled; GUI.enabled = was && enabled;
-            bool hit = GUI.Button(r, GUIContent.none, GUIStyle.none);
-            GUI.enabled = was;
-            return hit;
+            return enabled && PaintSurface.Current != null && PaintSurface.Current.Clicked(r);
         }
 
         /// <summary>A panel as on the menus: #121a2c, a 1px #26304a edge, 6px corners (edge colour optional).</summary>

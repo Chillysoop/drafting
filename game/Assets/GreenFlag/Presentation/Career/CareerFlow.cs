@@ -8,7 +8,7 @@ namespace GreenFlag.Presentation
     /// <summary>
     /// The career scene's one script (roadmap step 34): the menus between races and the race itself, in a loop. It draws the
     /// engine-free CareerMenu pages (title, garage with the shop, parts and tune, the race deck builder, the reward screen) with
-    /// MenuHud. Go racing builds a RaceView for the career's next race; at the flag Enter or A brings the race back here for
+    /// MenuView (UI Toolkit, board Q174). Go racing builds a RaceView for the career's next race; at the flag Enter or A brings the race back here for
     /// the payout and the reward screen, and the race view is torn down. Mouse, keyboard (arrows, Enter, Esc) and controller
     /// (d-pad or stick, A, B) all work in the menus.
     /// Saves (step 35): three slots under persistentDataPath/saves. The menu writes a checkpoint when you go racing, at the
@@ -39,8 +39,10 @@ namespace GreenFlag.Presentation
         RaceView view;
         /// <summary>The tips store: a screenshot tour (-gfshots) keeps its own in memory so it never marks the player's tips.</summary>
         ITipStore tips;
-        MenuHud hud;
+        MenuView menus;
         QualiHud quali;
+        PaintSurface qualiSurface;
+        System.Action<UiEvent> onQualiUi;
         bool padBrake;
         readonly PadReader padReader = new PadReader();
         System.Action<PadStyle, PadButton, bool> onPad;
@@ -78,8 +80,12 @@ namespace GreenFlag.Presentation
         void Start()
         {
             Menu.NewSeed = seed != 0 ? (uint)seed : (uint)Random.Range(1, int.MaxValue);
-            hud = new MenuHud(this);
+            // board Q174: the menus and the qualifying run are UI Toolkit (one document; the race brings its own)
+            var ui = UiRoot.Document(transform, "Menus", 0);
+            menus = new MenuView(this, ui);
             quali = new QualiHud(this);
+            qualiSurface = new PaintSurface(ui, true) { Visible = false };
+            onQualiUi = e => quali.Input(e);
             onPad = OnPad;
             cam = Camera.main;
             if (cam == null) cam = new GameObject("Main Camera", typeof(Camera)) { tag = "MainCamera" }.GetComponent<Camera>();
@@ -100,7 +106,7 @@ namespace GreenFlag.Presentation
 
         void Update()
         {
-            if (view != null) return; // the race view runs the race and reads the pad itself
+            if (view != null) { menus.Visible = false; qualiSurface.Visible = false; return; } // the race view runs the race and reads the pad itself
             var setup = Menu.TakeRace();
             if (setup != null) { StartRace(setup); return; }
             if (Menu.TakeTutorial()) { StartTutorial(); return; }
@@ -177,11 +183,22 @@ namespace GreenFlag.Presentation
             Menu.Press(id);
         }
 
-        void OnGUI()
+        /// <summary>The menus' frame (board Q174: this was OnGUI): the qualifying run paints itself, the menu page updates its
+        /// elements in place.</summary>
+        void LateUpdate()
         {
-            if (view != null) return;
-            if (Menu.Screen == CareerScreen.QualiRun) quali?.Draw();
-            else hud?.Draw();
+            if (menus == null || view != null) return;
+            bool run = Menu.Screen == CareerScreen.QualiRun;
+            menus.Visible = !run;
+            qualiSurface.Visible = run;
+            if (run)
+            {
+                qualiSurface.Dispatch(onQualiUi);
+                qualiSurface.Begin();
+                try { quali.Draw(); }
+                finally { qualiSurface.End(); }
+            }
+            else menus.Frame();
         }
     }
 }

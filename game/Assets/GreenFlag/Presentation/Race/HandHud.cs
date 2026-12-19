@@ -6,7 +6,7 @@ using static GreenFlag.Presentation.Skin;
 namespace GreenFlag.Presentation
 {
     /// <summary>
-    /// The hand and beats HUD (roadmap step 31), in immediate-mode GUI like the rest of the race view: the hand of up to eight
+    /// The hand and beats HUD (roadmap step 31), painted on the race's UI Toolkit PaintSurface (board Q174): the hand of up to eight
     /// odds-first cards with sort and filter chips under them, the console (Focus bar, combo meter, toss bin) and toss tiles
     /// above, the car dash bottom left, the live odds gauge with its hold-to-play button bottom right, the beat clock and pit
     /// module above it, the pit stop hand while you are in the stall, the draw-beat pause and toasts. Where things sit comes
@@ -62,10 +62,8 @@ namespace GreenFlag.Presentation
             var ro = view.Readouts;
             lay.Update(Screen.width, Screen.height, desk, ro);
             sc = (float)lay.S;
-            Events(desk, lay);
-            if (Event.current.type != EventType.Repaint) return;
             var pad = view.Pad;
-            var mp = Event.current.mousePosition;
+            var mp = PaintSurface.Current != null ? PaintSurface.Current.Mouse : lastMouse;
             // a pointer that moves takes over from the pad: the focus ring hides and hover follows the mouse again
             if (lastMouse.x >= 0 && (mp - lastMouse).sqrMagnitude > 9 && pad != null) pad.Active = false;
             lastMouse = mp;
@@ -90,25 +88,34 @@ namespace GreenFlag.Presentation
             Fade = 1;
         }
 
-        void Events(PlayDesk desk, HudLayout lay)
+        /// <summary>A pointer or key event from the race's panel (after the coach's box and the race keys had it).</summary>
+        public void Input(UiEvent e)
         {
-            var e = Event.current;
+            var desk = view.Desk;
+            if (desk == null || !desk.Race.CardsOn || e.used) return;
+            var lay = view.Layout;
+            lay.Update(Screen.width, Screen.height, desk, view.Readouts);
+            Events(desk, lay, e);
+        }
+
+        void Events(PlayDesk desk, HudLayout lay, UiEvent e)
+        {
             var inp = view.HudInput;
             if (view.Autoplay) return;
             switch (e.type)
             {
-                case EventType.MouseDown when e.button == 0:
+                case UiEventType.MouseDown when e.button == 0:
                     if (view.Pad != null) view.Pad.Active = false;
                     mouseHeld = true; inp.Move(e.mousePosition.x, e.mousePosition.y); inp.Down(e.mousePosition.x, e.mousePosition.y);
                     if (lay.HitTest(e.mousePosition.x, e.mousePosition.y, desk).Kind != HitKind.None || desk.Drag != null || desk.Aim != null) e.Use();
                     break;
-                case EventType.MouseDrag when e.button == 0:
+                case UiEventType.MouseDrag when e.button == 0:
                     inp.Move(e.mousePosition.x, e.mousePosition.y); e.Use(); break;
-                case EventType.MouseUp when e.button == 0:
+                case UiEventType.MouseUp when e.button == 0:
                     mouseHeld = false; inp.Up(e.mousePosition.x, e.mousePosition.y); e.Use(); break;
-                case EventType.KeyDown:
-                case EventType.KeyUp:
-                    bool down = e.type == EventType.KeyDown;
+                case UiEventType.KeyDown:
+                case UiEventType.KeyUp:
+                    bool down = e.type == UiEventType.KeyDown;
                     var pad = view.Pad;
                     // arrows repeat while held (the OS key repeat); the other keys act once per press
                     void Kb(PadButton b)
