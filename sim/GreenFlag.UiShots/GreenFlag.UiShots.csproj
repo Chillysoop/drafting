@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NoWarn>CS0618;CS0414;CS0649;CS0169;CS0067</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../game/Packages/com.greenflag.sim/Runtime/**/*.cs" />
+    <Compile Include="../../game/Packages/com.greenflag.view/Runtime/**/*.cs" />
+    <Compile Include="../../game/Assets/GreenFlag/Presentation/Skin.cs" />
+    <Compile Include="../../game/Assets/GreenFlag/Presentation/Ui/UiEvent.cs" />
+    <Compile Include="../../game/Assets/GreenFlag/Presentation/Ui/PaintSurface.cs" />
+    <Compile Include="../../game/Assets/GreenFlag/Presentation/Race/HandHud.cs" />
+    <Compile Include="../../game/Assets/GreenFlag/Presentation/Race/RaceHud.cs" />
+    <Compile Include="../../game/Assets/GreenFlag/Presentation/Race/CoachHud.cs" />
+    <Compile Include="../../game/Assets/GreenFlag/Presentation/Career/QualiHud.cs" />
+    <Compile Include="../../game/Assets/GreenFlag/Presentation/Career/MenuView.cs" />
+    <Compile Include="Shim/**/*.cs" />
+    <Compile Include="../GreenFlag.Harness/Raster.cs" />
+    <Compile Include="../GreenFlag.Harness/ArtShots.cs" />
+    <Compile Include="*.cs" />
+  </ItemGroup>
+</Project>

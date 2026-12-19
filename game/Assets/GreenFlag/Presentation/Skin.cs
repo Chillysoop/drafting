@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
+using GreenFlag.View;
 
 namespace GreenFlag.Presentation
 {
@@ -112,6 +113,32 @@ namespace GreenFlag.Presentation
             s = Up(s, f);
             if (wrap) s = Wrap(s, f, px, r.width);
             p.Text(r, s, Face(f), Def(f), px, c, a);
+        }
+
+        /// <summary>
+        /// Wrapped text that must stay inside r (a card's rules text above its footer): the size steps down by half a pixel to
+        /// minPx until it fits, then the last line that fits ends in an ellipsis.
+        /// </summary>
+        public static void TextFit(Rect r, string s, F f, float px, float minPx, Color c, TextAnchor a = TextAnchor.UpperCenter)
+        {
+            if (string.IsNullOrEmpty(s) || r.height <= 0) return;
+            float p = px;
+            while (p > minPx && Height(s, f, p, r.width) > r.height + 0.5f) p -= 0.5f;
+            if (Height(s, f, p, r.width) > r.height + 0.5f)
+            {
+                // drop words from the end until the rest and an ellipsis fit
+                var words = s.Split(' ');
+                int n = words.Length;
+                string t = s;
+                while (n > 1)
+                {
+                    n--;
+                    t = string.Join(" ", words, 0, n).TrimEnd(',', '.', ';', ':') + "…";
+                    if (Height(t, f, p, r.width) <= r.height + 0.5f) break;
+                }
+                s = t;
+            }
+            Text(r, s, f, p, c, a, true);
         }
 
         public static string Up(string s, F f) => f <= F.DisplaySemi && s != null ? s.ToUpperInvariant() : s;
@@ -388,6 +415,12 @@ namespace GreenFlag.Presentation
             ["pos"] = new[] { "...##...", "..####..", ".######.", "########", "...##...", "...##...", "...##...", "...##..." },
             ["clock"] = new[] { "..####..", ".#.#..#.", "#..#...#", "#..###.#", "#......#", "#......#", ".#....#.", "..####.." },
             ["shield"] = new[] { "########", "#......#", "#.####.#", "#.####.#", "#.####.#", ".#.##.#.", "..#..#..", "...##..." },
+            // board Q189 art: the odds changers that had no icon (track rules, rival, stance, gear, difficulty)
+            ["rules"] = new[] { "#.#.#...", ".#.#.#..", "#.#.#...", ".#.#.#..", "#.......", "#.......", "#.......", "#......." },
+            ["rival"] = new[] { "#......#", "##....##", ".######.", "#.####.#", "#..##..#", "########", ".#.##.#.", "..####.." },
+            ["stance"] = new[] { "...##...", "...##...", "########", ".######.", "..####..", ".##..##.", ".#....#.", "........" },
+            ["gear"] = new[] { "..#..#..", ".######.", "###..###", ".#....#.", ".#....#.", "###..###", ".######.", "..#..#.." },
+            ["diff"] = new[] { "........", "......#.", "......#.", "....#.#.", "....#.#.", "..#.#.#.", "..#.#.#.", "#.#.#.#." },
             ["lock"] = new[] { "..####..", ".#....#.", ".#....#.", "########", "###..###", "###..###", "########", "########" },
         };
 
@@ -436,50 +469,76 @@ namespace GreenFlag.Presentation
         /// </summary>
         public static bool Glossy;
 
-        /// <summary>A dash module: the dark gradient box with its 2px edge, top bevel and a yellow plate on the top edge.</summary>
+        /// <summary>The look the HUD art is painted in: the broadcast while the TV layer is on, Clean otherwise.</summary>
+        public static UiTheme Theme => Glossy ? UiTheme.Broadcast : UiTheme.Clean;
+
+        /// <summary>
+        /// Draws a 9-slice image from UiArt over r (board Q189 art batch 2): the corners at their size times the HUD scale s, the
+        /// edges and middle stretched. 'margin' (design pixels) is the image's transparent border for its shadow or glow: r is
+        /// grown by it, so r itself is the box the piece frames.
+        /// </summary>
+        public static void Slice(Rect r, Slice9 s9, float s, float margin = 0, Color? tint = null)
+        {
+            if (s9 == null || PaintSurface.Current == null) return;
+            if (margin > 0) r = r.Expand(margin * s);
+            if (r.width <= 0 || r.height <= 0) return;
+            var tex = Kit.Tex(s9.Tex);
+            float k = s / s9.Density, W = s9.Tex.W, H = s9.Tex.H;
+            float l = s9.L * k, rr = s9.R * k, t = s9.T * k, b = s9.B * k;
+            // a box smaller than its corners squeezes them (the texture still maps edge to edge)
+            if (l + rr > r.width) { float f = r.width / (l + rr); l *= f; rr *= f; }
+            if (t + b > r.height) { float f = r.height / (t + b); t *= f; b *= f; }
+            float x0 = r.xMin, x1 = r.xMin + l, x2 = r.xMax - rr, x3 = r.xMax;
+            float y0 = r.yMin, y1 = r.yMin + t, y2 = r.yMax - b, y3 = r.yMax;
+            float u1 = s9.L / W, u2 = 1 - s9.R / W, v1 = 1 - s9.T / H, v2 = s9.B / H;   // v is up: the top row is v = 1
+            var tc = tint ?? Color.white;
+            Part(x0, y0, x1, y1, 0, v1, u1, 1); Part(x1, y0, x2, y1, u1, v1, u2, 1); Part(x2, y0, x3, y1, u2, v1, 1, 1);
+            Part(x0, y1, x1, y2, 0, v2, u1, v1); Part(x1, y1, x2, y2, u1, v2, u2, v1); Part(x2, y1, x3, y2, u2, v2, 1, v1);
+            Part(x0, y2, x1, y3, 0, 0, u1, v2); Part(x1, y2, x2, y3, u1, 0, u2, v2); Part(x2, y2, x3, y3, u2, 0, 1, v2);
+
+            void Part(float ax, float ay, float bx, float by, float ua, float va, float ub, float vb)
+            {
+                if (bx - ax <= 0.01f || by - ay <= 0.01f || ub - ua <= 0 || vb - va <= 0) return;
+                Image(new Rect(ax, ay, bx - ax, by - ay), tex, tc, new Rect(ua, va, ub - ua, vb - va));
+            }
+        }
+
+        /// <summary>A whole image over r (an ArtTex from UiArt or the art kit), tinted.</summary>
+        public static void Art(Rect r, ArtTex t, Color? tint = null) { if (t != null) Image(r, Kit.Tex(t), tint ?? Color.white); }
+
+        /// <summary>
+        /// A dash module (board Q189 art): a UiArt panel, glossy blue glass with a light edge and cut corners on the broadcast,
+        /// the slice's dark dash in Clean, with its label plate on the top edge. 'edge' recolours the edge (a warning) and 'glow'
+        /// adds a halo of it.
+        /// </summary>
         public static void Module(Rect r, float s, string plate = null, string icon = null, Color? edge = null, bool glow = false)
         {
-            Shadow(r, 7 * s, s, 0.35f, 3);
-            if (Glossy)
-            {
-                var top = new Rect(r.x, r.y, r.width, r.height * 0.5f);
-                Grad(top, C(GreenFlag.View.Broadcast.PanelTop), C(GreenFlag.View.Broadcast.PanelUpper), 5 * s, 1);
-                Grad(new Rect(r.x, top.yMax, r.width, r.height - top.height), C(GreenFlag.View.Broadcast.PanelLower), C(GreenFlag.View.Broadcast.PanelBottom), 5 * s, 1);
-                Fill(new Rect(r.x + 5 * s, r.y + 1 * s, r.width - 10 * s, 1), new Color(1, 1, 1, 0.55f));
-            }
-            else
-            {
-                Grad(r, Dash2, Dash, 7 * s, 0.6f);
-                Fill(new Rect(r.x + 6 * s, r.y + 2 * s, r.width - 12 * s, 1), Bevel);
-            }
-            var e = edge ?? (Glossy ? C(GreenFlag.View.Broadcast.PanelEdge) : ModEdge);
-            if (glow) Stroke(new Rect(r.x - 3 * s, r.y - 3 * s, r.width + 6 * s, r.height + 6 * s), A(e, 0.25f), 3 * s, 9 * s);
-            Stroke(r, e, 2 * s, 7 * s);
+            Rgb? e = edge.HasValue ? new Rgb(edge.Value.r, edge.Value.g, edge.Value.b, 1) : (Rgb?)null;
+            Slice(r, UiArt.Panel(Theme, e, glow), s, UiArt.PanelMargin);
             if (plate != null) PlateTab(r.x + 9 * s, r.y - 8 * s, plate, icon, s);
         }
 
-        /// <summary>The yellow label plate (eyebrow) with an optional icon; returns its width.</summary>
+        /// <summary>The label plate (eyebrow): slanted like a score bug, red with white text on the broadcast, the slice's yellow
+        /// in Clean, or bg; an optional icon. Returns its width.</summary>
         public static float PlateTab(float x, float y, string text, string icon, float s, Color? bg = null, Color? ink = null)
         {
-            float px = 12 * s, h = 17 * s;
-            float w = Width(text, F.Display, px) + (icon != null ? 14 * s : 0) + 12 * s;
+            float px = 12 * s, h = 17 * s, lean = 5 * s;
+            float w = Width(text, F.Display, px) + (icon != null ? 14 * s : 0) + 12 * s + lean;
             var r = new Rect(x, y, w, h);
-            if (Glossy && !bg.HasValue) { bg = C(GreenFlag.View.Broadcast.PlateBottom); ink = ink ?? Color.white; }
-            Fill(new Rect(r.x, r.y + 2 * s, r.width, r.height), bg.HasValue ? A(bg.Value * 0.45f, 1) : PlateShadow, 2 * s);
-            Fill(r, bg ?? Plate, 2 * s);
-            if (Glossy) Fill(new Rect(r.x + 2 * s, r.y + 1 * s, r.width - 4 * s, r.height * 0.4f), new Color(1, 1, 1, 0.22f), 2 * s);
-            float tx = r.x + 6 * s;
-            if (icon != null) { Icon(new Rect(tx, r.y + 3.5f * s, 10 * s, 10 * s), icon, ink ?? PlateInk); tx += 14 * s; }
-            Text(new Rect(tx, r.y, r.xMax - tx, h), text, F.Display, px, ink ?? PlateInk);
+            Rgb? fill = bg.HasValue ? new Rgb(bg.Value.r, bg.Value.g, bg.Value.b, 1) : (Rgb?)null;
+            Slice(r, UiArt.Plate(Theme, fill), s, UiArt.PlateMargin);
+            var k = ink ?? (Glossy && !bg.HasValue ? Color.white : PlateInk);
+            float tx = r.x + 6 * s + lean * 0.5f;
+            if (icon != null) { Icon(new Rect(tx, r.y + 3.5f * s, 10 * s, 10 * s), icon, k); tx += 14 * s; }
+            if (Glossy && !bg.HasValue) Text(new Rect(tx + 1 * s, r.y + 1 * s, r.xMax - tx, h), text, F.Display, px, new Color(0, 0, 0, 0.45f));
+            Text(new Rect(tx, r.y, r.xMax - tx, h), text, F.Display, px, k);
             return w;
         }
 
         /// <summary>An LCD readout: dark green glass, faint 8s behind and bright green digits.</summary>
         public static void LcdBox(Rect r, string text, float px, float s, Color? ink = null, TextAnchor a = TextAnchor.MiddleCenter, string ghost = null)
         {
-            Fill(r, Lcd, 4 * s);
-            Fill(new Rect(r.x, r.y, r.width, 3 * s), new Color(0, 0, 0, 0.35f), 4 * s);
-            Stroke(new Rect(r.x, r.yMax - 1, r.width, 1), Bevel, 1);
+            Slice(r, UiArt.Lcd(Theme), s, UiArt.LcdMargin);
             var tr = new Rect(r.x + 6 * s, r.y, r.width - 12 * s, r.height);
             if (ghost == null && text != null) { var g = new char[text.Length]; for (int i = 0; i < g.Length; i++) g[i] = char.IsWhiteSpace(text[i]) ? ' ' : '8'; ghost = new string(g); }
             // shrink the digits until they fit the glass (a word like DRAW in a two-digit window)
@@ -513,22 +572,24 @@ namespace GreenFlag.Presentation
         /// <summary>Paints a button face without handling input (for buttons the HUD hit-tests itself).</summary>
         public static void ButtonFace(Rect r, string label, float s, B kind, bool enabled = true, string icon = null, Color? tint = null, bool hover = false, float px = 0)
         {
-            Color bg, edge, ink;
+            bool tv = Glossy;
+            Color ink;
             switch (kind)
             {
-                case B.Primary: bg = Green; edge = Green; ink = GreenInk; break;
-                case B.On: bg = Ink; edge = Ink; ink = Bg; break;
-                case B.ChipOn: bg = tint.HasValue ? A(tint.Value, 0.3f) : Ink; edge = tint ?? Ink; ink = tint.HasValue ? Ink : Bg; break;
-                case B.Ghost: bg = new Color(0, 0, 0, 0); edge = LineC; ink = Muted; break;
-                case B.Danger: bg = A(Red, 0.18f); edge = Red; ink = Ink; break;
-                case B.Dash: bg = Hex("#111725"); edge = ModEdge; ink = Ink; break;
-                default: bg = Panel3; edge = LineC; ink = Ink; break;
+                case B.Primary: ink = GreenInk; break;
+                case B.On: ink = Bg; break;
+                case B.ChipOn: ink = tint.HasValue ? Ink : Bg; break;
+                case B.Ghost: ink = Muted; break;
+                case B.Chip: ink = tv ? Hex("#dce6ff") : Ink; break;
+                default: ink = Ink; break;
             }
-            if (!enabled) { bg = A(bg, 0.45f); edge = A(edge, 0.5f); ink = A(ink, 0.45f); }
-            else if (hover) { bg = kind == B.Primary ? Hex("#3cc77a") : Color.Lerp(bg, Color.white, 0.07f); edge = kind == B.Primary ? edge : Color.Lerp(edge, Accent, 0.5f); }
-            float rad = (kind == B.Chip || kind == B.ChipOn ? 3 : 4) * s;
-            Fill(r, bg, rad);
-            Stroke(r, edge, Mathf.Max(1, s), rad);
+            Rgb? t = tint.HasValue ? new Rgb(tint.Value.r, tint.Value.g, tint.Value.b, 1) : (Rgb?)null;
+            int cut = kind == B.Chip || kind == B.ChipOn ? 4 : 5;
+            float fade0 = Fade;
+            if (!enabled) Fade = fade0 * 0.5f;
+            Slice(r, UiArt.Button(Theme, (UiButton)(int)kind, t, enabled && hover, cut), s, UiArt.ButtonMargin);
+            Fade = fade0;
+            if (!enabled) ink = A(ink, 0.45f);
             if (px <= 0) px = (kind == B.Chip || kind == B.ChipOn ? 13 : kind == B.Primary ? 18 : 15) * s;
             float tw = Width(label, F.DisplayBold, px), iw = icon != null ? px * 0.8f + 5 * s : 0;
             float x = r.x + (r.width - tw - iw) / 2;
@@ -547,8 +608,9 @@ namespace GreenFlag.Presentation
         /// <summary>A panel as on the menus: #121a2c, a 1px #26304a edge, 6px corners (edge colour optional).</summary>
         public static void PanelBox(Rect r, float s, Color? edge = null, Color? fill = null)
         {
-            Fill(r, fill ?? Panel2, 6 * s);
-            Stroke(r, edge ?? LineC, Mathf.Max(1, s), 6 * s);
+            if (fill.HasValue) { Fill(r, fill.Value, 6 * s); Stroke(r, edge ?? LineC, Mathf.Max(1, s), 6 * s); return; }
+            Rgb? e = edge.HasValue ? new Rgb(edge.Value.r, edge.Value.g, edge.Value.b, 1) : (Rgb?)null;
+            Slice(r, UiArt.Panel(Theme, e), s, UiArt.PanelMargin);
         }
 
         /// <summary>A small coloured tag (rung, sponsor ask, rival...) with dark or white text; returns its width.</summary>

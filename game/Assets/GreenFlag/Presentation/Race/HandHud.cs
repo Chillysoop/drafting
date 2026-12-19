@@ -250,36 +250,38 @@ namespace GreenFlag.Presentation
             if (f.Selected) Stroke(r.Expand(4 * s), Amber, 3 * s, rad + 4 * s);
             else if (f.Combo > 0) Stroke(r.Expand(4 * s), ComboBlue, 3 * s, rad + 4 * s);
             else if (f.Best) Stroke(r.Expand(4 * s), Green, 3 * s, rad + 4 * s);
-            Fill(r, Skin.Card, rad);
-            Fill(new Rect(r.x, r.y, r.width, 14 * s), fam, rad);
-            Fill(new Rect(r.x, r.y + 7 * s, r.width, 7 * s), Skin.Card);
-            // odds changers net +5 or more / -5 or less: a corner flag (mb / mp)
+            // the face (board Q189 art): card stock with the family band and racing stripes, the footer strip and the rim of
+            // its rarity (gold rare, holo signature), painted by UiArt and stretched as a 9-slice
+            Slice(r, UiArt.CardFace(f.Color, UiArt.RimOf(f.Def)), s);
+            // odds changers net +5 or more / -5 or less: a corner flag (mb / mp) in the band's top right
             if (f.Net >= 5 || f.Net <= -5)
             {
-                // a corner triangle in the top right, as the slice's mb / mp flag
                 var fc = f.Net >= 5 ? Hex("#ffc83d") : Red;
                 float t = 16 * s;
-                for (float i = 0; i < t; i += 1) Fill(new Rect(r.xMax - t + i, r.y + 6 * s + i, t - i, 1), fc);
+                for (float i = 0; i < t; i += 1) Fill(new Rect(r.xMax - t + i - 2 * s, r.y + 2 * s + i, t - i, 1), fc);
             }
 
-            float x = r.x + 7 * s, w = r.width - 14 * s, y = r.y + 12 * s;
-            // top row: family tile, then costs (tires, Momentum, Heat)
+            float x = r.x + 7 * s, w = r.width - 14 * s, y = r.y + 6 * s;
+            // top row, on the band: the family tile (white, the icon in the family colour), then costs (tires, Momentum, Heat)
             var tile = new Rect(x, y, 19 * s, 19 * s);
-            Fill(tile, fam, 3 * s);
-            Fill(new Rect(tile.x, tile.yMax - 2 * s, tile.width, 2 * s), new Color(0, 0, 0, 0.25f));
-            Icon(new Rect(tile.x + 3.5f * s, tile.y + 3.5f * s, 12 * s, 12 * s), Fam(f.Family), Color.white);
-            float cx = r.xMax - 7 * s;
+            Fill(new Rect(tile.x, tile.y + 1.5f * s, tile.width, tile.height), new Color(0, 0, 0, 0.3f), 4 * s);
+            Fill(tile, Color.white, 4 * s);
+            Icon(new Rect(tile.x + 3.5f * s, tile.y + 3.5f * s, 12 * s, 12 * s), Fam(f.Family), fam.grayscale > 0.8f ? CardInk : fam);
+            float cx = r.xMax - 9 * s;
             if (f.Heats) cx = CostChip(cx, y + 2 * s, "heat", "+1", Hex("#ffe1d6"), Hex("#a3330d"));
             if (f.MomCost > 0) cx = CostChip(cx, y + 2 * s, "mom", "-" + f.MomCost, CardChip, CardChipInk);
             if (f.TireCost > 0) cx = CostChip(cx, y + 2 * s, "tire", f.TireCost + "%", CardChip, CardChipInk);
-            y += 22 * s;
+            y = r.y + 31 * s;
 
             // the odds: the big number, the bands, wreck risk, the odds changers
             if (f.Block != null) Text(new Rect(x, y + 4 * s, w, 50 * s), f.Block, F.BodyBold, 12.5f * s, CardMuted, TextAnchor.MiddleCenter, true);
             else if (!desk.ShowOdds) Text(new Rect(x, y, w, 46 * s), "?", F.Display, 44 * s, CardMuted, TextAnchor.MiddleCenter);
             else
             {
-                Text(new Rect(r.x, y - 2 * s, r.width, 48 * s), f.Succ + "%", F.Display, 44 * s, OddsInk(f.Odds.Succ), TextAnchor.MiddleCenter);
+                // the number with a soft drop under it, as printed card stock
+                var nr = new Rect(r.x, y - 2 * s, r.width, 48 * s);
+                Text(new Rect(nr.x, nr.y + 2 * s, nr.width, nr.height), f.Succ + "%", F.Display, 44 * s, new Color(0.07f, 0.09f, 0.14f, 0.14f), TextAnchor.MiddleCenter);
+                Text(nr, f.Succ + "%", F.Display, 44 * s, OddsInk(f.Odds.Succ), TextAnchor.MiddleCenter);
                 var band = new Rect(x, y + 48 * s, w, 6 * s);
                 if (f.Wreck >= 5)
                 {
@@ -295,7 +297,7 @@ namespace GreenFlag.Presentation
                 // the three biggest odds changers, as coloured chips with their icons
                 float tot = 0;
                 foreach (var m in f.Chips) tot += ModW(m) + 3 * s;
-                float mx = r.center.x - (tot - 3 * s) / 2, my = y + 62 * s;
+                float mx = r.center.x - (tot - 3 * s) / 2, my = y + 61 * s;
                 foreach (var m in f.Chips)
                 {
                     float mw = ModW(m);
@@ -309,17 +311,19 @@ namespace GreenFlag.Presentation
                 }
             }
 
-            // bottom: the name, what it does, what it sets up
-            float ny = r.y + 116 * s;
+            // bottom: the name, what it does (kept above the footer: it shrinks, then ends in an ellipsis), and in the footer
+            // what it sets up
+            float ny = r.y + 112 * s;
             float nh = Height(f.Name, F.Display, 15 * s, w) > 20 * s ? 34 * s : 18 * s;
             Text(new Rect(x - 2 * s, ny, w + 4 * s, nh), f.Name, F.Display, 15 * s, CardInk, TextAnchor.MiddleCenter, true);
-            ny += nh + 2 * s;
-            Text(new Rect(x, ny, w, r.yMax - 20 * s - ny), f.Text ?? "", F.Body, 10.5f * s, CardMuted, TextAnchor.UpperCenter, true);
+            ny += nh + 1 * s;
+            float foot = r.yMax - UiArt.CardFoot * s;
+            TextFit(new Rect(x, ny, w, foot - 2 * s - ny), f.Text ?? "", F.Body, 10.5f * s, 9 * s, CardMuted);
             if (f.SetsUp.Count > 0)
             {
                 int n = Mathf.Min(3, f.SetsUp.Count);
                 float iw = 11 * s, lw = 10 * s + n * (iw + 3 * s);
-                float lx = r.center.x - lw / 2, ly = r.yMax - 16 * s;
+                float lx = r.center.x - lw / 2, ly = foot + (UiArt.CardFoot * s - iw) / 2;
                 Text(new Rect(lx, ly, 10 * s, iw), "▸", F.Mono, 10 * s, CardMuted);
                 for (int i = 0; i < n; i++) Icon(new Rect(lx + 10 * s + i * (iw + 3 * s), ly, iw, iw), Fam(f.SetsUp[i]), C(CardStyle.Family(f.SetsUp[i])));
             }
