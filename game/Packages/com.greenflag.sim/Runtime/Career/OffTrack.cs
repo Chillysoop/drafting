@@ -594,12 +594,19 @@ namespace GreenFlag.Sim
 
         /// <summary>Which event fills an open slot: the ones that fit the last race and this series, weighted, minus the ones
         /// held this season (the press can come back) and the openers of stories you've already had. An event you've had n
-        /// times before in your career weighs 1/(n + 1) as much, so the career keeps meeting new ones. Null when nothing fits.</summary>
-        public static string Pick(Career c, CheckCtx x, ICollection<string> held, SimRng rng, ICollection<string> storiesHad = null, bool openers = true, IDictionary<string, int> seen = null)
+        /// times before in your career weighs 1/(n + 1)^RepeatPow as much, so the career keeps meeting new ones. Null when nothing fits.</summary>
+        public static string Pick(Career c, CheckCtx x, ICollection<string> held, SimRng rng, ICollection<string> storiesHad = null, bool openers = true, IDictionary<string, int> seen = null) => PickFrom(c, x, held, rng, storiesHad, openers, seen);
+
+        /// <summary>How much less likely an event is after it has come up k times in the career: (1 + k)^RepeatPow. Was 1 (1 / (1 + k)) in
+        /// PR #45; 4 since PR #46: an event that already came up is 16x less likely, so a career meets the rest of the pool before repeats.</summary>
+        public static double RepeatPow = 4;
+        static double Repeat(int k) => Math.Pow(1 + k, RepeatPow);
+
+        static string PickFrom(Career c, CheckCtx x, ICollection<string> held, SimRng rng, ICollection<string> storiesHad, bool openers, IDictionary<string, int> seen)
         {
             var pool = all.Where(e => e.Weight != null && (e.Repeats || !held.Contains(e.Id)) && (e.Only == null || e.Only.Contains(c.Series))
                     && (e.Story == null || (openers && e.Part == 0 && (storiesHad == null || !storiesHad.Contains(e.Story)))))
-                .Select(e => (e.Id, w: e.Weight(c, x) / (1 + (seen != null && seen.TryGetValue(e.Id, out var k) ? k : 0)))).Where(p => p.w > 0).ToList();
+                .Select(e => (e.Id, w: e.Weight(c, x) / Repeat(seen != null && seen.TryGetValue(e.Id, out var k) ? k : 0))).Where(p => p.w > 0).ToList();
             double tot = pool.Sum(p => p.w);
             if (tot <= 0) return null;
             double r = rng.NextDouble() * tot;

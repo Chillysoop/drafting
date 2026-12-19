@@ -545,6 +545,9 @@ namespace GreenFlag.View
             nx.Row(t.Name, $"{t.Type} · {t.Laps} laps");
             nx.Row("Expected finish (car ratings)", "P" + c.ExpectedFinish().ToString(inv));
             nx.Row("Points", c.SeasonResults.Count > 0 ? $"P{c.MyRank()} · {c.MyPoints} pts" : "Season starts here");
+            // board Q171: the playoff (stock cars)
+            var pl = c.PlayoffLine();
+            if (pl != null) nx.Text(pl, c.PlayoffNow != null && c.PlayoffNow.Stage == PlayoffStage.Final && c.PlayoffNow.Final.Contains(c.MeEntrant.Id) ? Amber : (Rgb?)null);
             nx.Row("Team", $"{c.TeamName} · rating {c.SeriesTeams[c.Team].Rating}{(c.Contract.Per > 0 ? " · " + Money(c.Contract.Per) + " a race" : " · no salary yet")}");
             if (t.VariantText != null) nx.Text(t.VariantText, Amber);
             var rules = TrackRules.Text(t);
@@ -593,7 +596,7 @@ namespace GreenFlag.View
             }
             foreach (var id in c.Spares) { var part = Parts.Get(id); eq.Add(new MenuItem { Kind = MenuKind.Part, Id = "equip:" + id, Label = part.Name, Value = "spare · " + CareerRules.SlotName(part.Slot), Note = part.Text }); }
 
-            StandingsSection(p, 1, $"Season {c.Season} standings", c.StandingsTop(10), c.SeasonResults.Count == 0 ? "No races yet. A win pays 40 points, 2nd 35, then one less per place." : null);
+            StandingsSection(p, 1, $"Season {c.Season} standings", c.StandingsTop(10), c.SeasonResults.Count == 0 ? "No races yet. A win pays 40 points, 2nd 35, then one less per place." : c.PlayoffNow != null ? "The Chase leads the table on playoff points; everyone else on season points." : null);
             // board Q168: the season's calendar, with the variants called out (night, wet, reverse, long, sprint)
             var cal = p.Section($"Season {c.Season} calendar", 1, c.Series == Series.Stock ? "The premier calendar changes every season: 13 venues, 10 a season." : null);
             for (int i = 0; i < c.SeasonLength; i++)
@@ -701,6 +704,7 @@ namespace GreenFlag.View
             if (res.Wages > 0) pay.Row("Crew wages", "−" + Money(res.Wages), Red);
             pay.Row("Total", (res.Total >= 0 ? "+" : "") + Money(res.Total), res.Total >= 0 ? Green : Red);
             pay.Row($"Points +{res.Pts}", $"P{res.Rank} in points · {res.PtsTotal} pts{(res.RankBefore != res.Rank && res.RaceNo > 1 ? $" (was P{res.RankBefore})" : "")}", res.Rank < res.RankBefore ? Green : (Rgb?)null);
+            if (res.Po != null) pay.Text(res.Po, res.Po.StartsWith("Champion", StringComparison.Ordinal) || res.Po.StartsWith("You're in", StringComparison.Ordinal) || res.Po.StartsWith("You won", StringComparison.Ordinal) ? Amber : res.Po.StartsWith("Missed", StringComparison.Ordinal) || res.Po.StartsWith("Eliminated", StringComparison.Ordinal) ? Red : (Rgb?)null);
             pay.Row("Bank", Money(c.Money));
             if (res.Penalty == "survive") pay.Text($"Survive token used: the DNF would have ended your run. It still cost {Money(CareerRules.DnfFine)}{(res.LostPart != null ? " and your spare " + Parts.Get(res.LostPart).Name : "")}. No tokens left.", Amber);
             else if (res.Penalty == "ironman") pay.Text($"Ironman penalty: the DNF cost {Money(CareerRules.DnfFine)}{(res.LostPart != null ? " and your spare " + Parts.Get(res.LostPart).Name : "")}.", Red);
@@ -825,6 +829,17 @@ namespace GreenFlag.View
         {
             var s = p.Section(title, column, note);
             int lead = rows.Count > 0 ? rows[0].Pts : 0;
+            // board Q171: once the Chase is set it heads the table on playoff points
+            if (rows.Any(r => r.Po != PlayoffStanding.None))
+            {
+                foreach (var r in rows)
+                {
+                    string tag = r.Po == PlayoffStanding.Champion ? "Champion" : r.Po == PlayoffStanding.Final ? "Championship 4" : r.Po == PlayoffStanding.Chase ? $"Chase · {r.PPts} playoff pts" : $"{r.Pts} pts";
+                    s.Row($"{r.Pos}. {(r.IsMe ? r.Name + " (you)" : r.Name)}", $"{tag}{(r.Wins > 0 ? $" · {r.Wins} win{(r.Wins > 1 ? "s" : "")}" : "")} · {r.Team}",
+                        r.IsMe ? Green : r.Po == PlayoffStanding.Champion || r.Po == PlayoffStanding.Final ? Amber : (Rgb?)null);
+                }
+                return;
+            }
             foreach (var r in rows)
                 s.Row($"{r.Pos}. {(r.IsMe ? r.Name + " (you)" : r.Name)}", $"{r.Pts} pts{(r.Wins > 0 ? $" · {r.Wins} win{(r.Wins > 1 ? "s" : "")}" : "")}{(r.Pos > 1 && lead > 0 ? $" · −{lead - r.Pts}" : "")} · {r.Team}", r.IsMe ? Green : (Rgb?)null);
         }
@@ -909,9 +924,12 @@ namespace GreenFlag.View
             {
                 Screen = CareerScreen.Season, Eyebrow = $"Season {rv.Season} complete · {SeasonRules.SeriesName(rv.Series)}", Title = rv.Rank == 1 ? "Champion!" : $"P{rv.Rank} in the final standings",
                 TitleColor = rv.Rank == 1 ? Amber : (Rgb?)null, Money = Money(c.Money), Notice = Toast,
-                Sub = rv.Rank == 1 ? $"You win the title with {rv.Pts} points." : $"{champ.Name} ({champ.Team}) wins the title with {champ.Pts} points, {champ.Pts - rv.Pts} ahead of you.",
+                Sub = rv.Po != PlayoffStanding.None
+                    ? (rv.Rank == 1 ? $"You beat the rest of the Championship 4 at {rv.TitleAt} to win the title." : $"{champ.Name} ({champ.Team}) wins the title at {rv.TitleAt}, best of the Championship 4." + (rv.Po == PlayoffStanding.Final ? " You were one of the four." : rv.Po == PlayoffStanding.Chase ? " You made the Chase." : " You missed the Chase."))
+                    : rv.Rank == 1 ? $"You win the title with {rv.Pts} points." : $"{champ.Name} ({champ.Team}) wins the title with {champ.Pts} points, {champ.Pts - rv.Pts} ahead of you.",
             };
             StandingsSection(p, 0, "Final standings", rv.Table);
+            if (rv.Purse > 0) p.Section("Title purse", 0, null, Amber).Row(rv.Po == PlayoffStanding.Champion ? "Champion" : rv.Po == PlayoffStanding.Final ? "Championship 4" : "Made the Chase", "+" + Money(rv.Purse), Green);
             SillyRows(p);
             if (rv.Sponsor != null)
             {

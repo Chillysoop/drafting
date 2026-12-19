@@ -107,6 +107,9 @@ namespace GreenFlag.Sim
         public int Pos, Id, Pts, Wins, Best;
         public string Name, Team;
         public bool IsMe;
+        /// <summary>Board Q171: where the car stands in the playoff (None before the cut) and its playoff points.</summary>
+        public PlayoffStanding Po;
+        public int PPts;
     }
 
     /// <summary>A season that's over, for the career history.</summary>
@@ -131,6 +134,11 @@ namespace GreenFlag.Sim
         public string Sponsor, Goal, Prog;
         public bool Met;
         public int Bonus, RenewPer, RenewBonus;
+        /// <summary>Board Q171: how your playoff went (None: no playoff this season), the title purse it paid, and where the
+        /// champion clinched it (the last race's track).</summary>
+        public PlayoffStanding Po;
+        public int Purse;
+        public string TitleAt;
         public StandRow Champion => Table.Count > 0 ? Table[0] : null;
     }
 

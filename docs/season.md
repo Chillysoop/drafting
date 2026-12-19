@@ -30,3 +30,7 @@ A full season now plays start to finish through the career menus: sign a sponsor
 ## What is not verified
 
 No Unity editor has run this (Unity isn't installed; step 25, and the engine feel check, step 36, is still open). `QualiHud` and the `CareerFlow` changes compile against UnityEngine 2021.3.33 module stubs, and the screens render in the harness's HTML, but nobody has held the brake in the engine yet, so the bar's feel at 60 fps, the mouse hold and the controller A hold are untested by hand.
+
+## Playoff (board Q171)
+
+Stock car seasons end in a playoff: the top 8 after race 7 (winners first) make the Chase, two races cut it to the Championship 4, and the best of them in the last race is the champion. Karts and late models keep the points title. See [playoffs.md](playoffs.md).

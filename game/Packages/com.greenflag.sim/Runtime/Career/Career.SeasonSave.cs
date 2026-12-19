@@ -27,8 +27,31 @@ namespace GreenFlag.Sim
             return a;
         }
 
-        static JsonValue RowJson(StandRow r) => JsonValue.Obj().Set("pos", r.Pos).Set("id", r.Id).Set("name", r.Name).Set("team", r.Team).Set("pts", r.Pts).Set("wins", r.Wins).Set("best", r.Best).Set("me", r.IsMe);
-        static StandRow RowFrom(JsonValue j) => new StandRow { Pos = j["pos"].Int(), Id = j["id"].Int(), Name = j["name"].Str(""), Team = j["team"].Str(""), Pts = j["pts"].Int(), Wins = j["wins"].Int(), Best = j["best"].Int(99), IsMe = j["me"].Bool() };
+        static JsonValue RowJson(StandRow r) => JsonValue.Obj().Set("pos", r.Pos).Set("id", r.Id).Set("name", r.Name).Set("team", r.Team).Set("pts", r.Pts).Set("wins", r.Wins).Set("best", r.Best).Set("me", r.IsMe)
+            .Set("po", r.Po.ToString()).Set("ppts", r.PPts);
+        static StandRow RowFrom(JsonValue j) => new StandRow { Pos = j["pos"].Int(), Id = j["id"].Int(), Name = j["name"].Str(""), Team = j["team"].Str(""), Pts = j["pts"].Int(), Wins = j["wins"].Int(), Best = j["best"].Int(99), IsMe = j["me"].Bool(),
+            Po = j["po"].Enum(PlayoffStanding.None), PPts = j["ppts"].Int() };
+
+        static JsonValue PlayoffJson(Playoff p)
+        {
+            if (p == null) return JsonValue.Null;
+            var pp = JsonValue.Obj();
+            foreach (var kv in p.PPts.OrderBy(kv => kv.Key)) pp.Set(kv.Key.ToString(System.Globalization.CultureInfo.InvariantCulture), kv.Value);
+            return JsonValue.Obj().Set("season", p.Season).Set("chase", Ints(p.Chase)).Set("ppts", pp).Set("locked", Ints(p.Locked))
+                .Set("final", p.Final == null ? JsonValue.Null : Ints(p.Final)).Set("champ", p.Champ);
+        }
+
+        Playoff PlayoffFrom(JsonValue j)
+        {
+            if (j.IsNull) return null;
+            var p = new Playoff { Season = j["season"].Int(), Chase = IntsFrom(j["chase"]), Locked = IntsFrom(j["locked"]), Final = j["final"].IsNull ? null : IntsFrom(j["final"]), Champ = j["champ"].Int(-1) };
+            foreach (var kv in j["ppts"].Fields) p.PPts[int.Parse(kv.Key, System.Globalization.CultureInfo.InvariantCulture)] = kv.Value.Int();
+            var ids = p.Chase.Concat(p.Locked).Concat(p.Final ?? new List<int>()).Concat(p.PPts.Keys).Concat(p.Champ >= 0 ? new[] { p.Champ } : new int[0]);
+            foreach (var id in ids) if (!Field.Any(e => e.Id == id)) throw new FormatException($"Save file: the playoff names car {id}, which isn't in the field");
+            if (p.Chase.Count > PlayoffRules.ChaseSize || p.Chase.Distinct().Count() != p.Chase.Count) throw new FormatException("Save file: the Chase needs up to 8 different cars");
+            if (p.Locked.Concat(p.Final ?? new List<int>()).Any(id => !p.Chase.Contains(id))) throw new FormatException("Save file: a car in the Championship 4 isn't in the Chase");
+            return p;
+        }
 
         void SeasonToJson(JsonValue j)
         {
@@ -52,7 +75,8 @@ namespace GreenFlag.Sim
                 var t = JsonValue.Arr();
                 foreach (var row in r.Table) t.Add(RowJson(row));
                 j.Set("review", JsonValue.Obj().Set("season", r.Season).Set("series", r.Series.ToString()).Set("rank", r.Rank).Set("pts", r.Pts).Set("fieldUp", r.FieldUp).Set("fieldAns", r.FieldAns).Set("table", t)
-                    .Set("sponsor", r.Sponsor).Set("goal", r.Goal).Set("prog", r.Prog).Set("met", r.Met).Set("bonus", r.Bonus).Set("renewPer", r.RenewPer).Set("renewBonus", r.RenewBonus));
+                    .Set("sponsor", r.Sponsor).Set("goal", r.Goal).Set("prog", r.Prog).Set("met", r.Met).Set("bonus", r.Bonus).Set("renewPer", r.RenewPer).Set("renewBonus", r.RenewBonus)
+                    .Set("po", r.Po.ToString()).Set("purse", r.Purse).Set("titleAt", r.TitleAt));
             }
             if (Offers == null) j.Set("offers", JsonValue.Null);
             else
@@ -79,6 +103,7 @@ namespace GreenFlag.Sim
                     .Set("pos", q.Pos).Set("time", q.Time).Set("skip", q.Skip).Set("card", q.Card).Set("avg", q.Avg).Set("best", q.Best).Set("counts", Ints(q.Counts)));
             }
             j.Set("qualRunning", QualRunning);
+            j.Set("playoff", PlayoffJson(Playoff));
         }
 
         void SeasonFromJson(JsonValue j)
@@ -111,6 +136,7 @@ namespace GreenFlag.Sim
             {
                 Season = r["season"].Int(), Series = r["series"].Enum(Series.Stock), Rank = r["rank"].Int(), Pts = r["pts"].Int(), FieldUp = r["fieldUp"].Int(), FieldAns = r["fieldAns"].IsNull ? 0 : r["fieldAns"].Int(), Table = r["table"].Items.Select(RowFrom).ToList(),
                 Sponsor = r["sponsor"].Str(), Goal = r["goal"].Str(), Prog = r["prog"].Str(), Met = r["met"].Bool(), Bonus = r["bonus"].Int(), RenewPer = r["renewPer"].Int(), RenewBonus = r["renewBonus"].Int(),
+                Po = r["po"].Enum(PlayoffStanding.None), Purse = r["purse"].Int(), TitleAt = r["titleAt"].Str(),
             };
             Offers = j["offers"].IsNull ? null : j["offers"].Items.Select(o => new ContractOffer
             {
@@ -128,6 +154,7 @@ namespace GreenFlag.Sim
             if (Qual != null && (Qual.Counts.Length != 5 || Qual.Grid.Count != Field.Count || Qual.Grid.Any(id => !Field.Any(e => e.Id == id))))
                 throw new FormatException("Save file: the qualifying grid doesn't match the field");
             QualRunning = j["qualRunning"].Bool();
+            Playoff = PlayoffFrom(j["playoff"]);
         }
 
         /// <summary>The stock car calendar before step 42: Millbrook, Pinewood, Carver, Ridgeback and Talon Ridge.</summary>

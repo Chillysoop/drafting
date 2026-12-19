@@ -119,6 +119,30 @@ namespace GreenFlag.View
                 prev[c] = c.Dist - (step < -1e-9 || step > typical + 0.004 ? typical : step);
             }
             foreach (var e in Race.Events) { OnEvent(e); Motion.OnEvent(e); EventHook?.Invoke(e); }
+            TitleSwing();
+        }
+
+        /// <summary>Board Q171: the car holding the title in the finale (the best placed of the Championship 4), -1 before green.</summary>
+        public int TitleHolder { get; private set; } = -1;
+        double titleAt = -99;
+
+        /// <summary>Board Q171: in the finale, a banner whenever the title changes hands on green (at most one every 6 s, so a
+        /// side by side doesn't flicker it), and a booth line.</summary>
+        void TitleSwing()
+        {
+            if (Race.TitleIds == null || Race.Phase == RacePhase.Start || Race.Done) return;
+            int h = TitleBox.Holder(Race);
+            if (h < 0 || h == TitleHolder) return;
+            bool first = TitleHolder < 0;
+            if (!first && Race.T - titleAt < 6) return;
+            TitleHolder = h; titleAt = Race.T;
+            if (first) return;
+            var c = Car(h);
+            if (c == null) return;
+            if (c.IsMe) Raise("TITLE: YOU HOLD IT", Gold, Ink, 2.6);
+            else Raise("TITLE: " + Pylon.ShortName(c) + " HOLDS IT", Purple, White, 2.6);
+            Booth.Add(c.IsMe ? "You hold the title as they run!" : Label(c) + " holds the title as they run");
+            if (Booth.Count > 4) Booth.RemoveAt(0);
         }
 
         /// <summary>Hands on the events a call between ticks raised (answering the radio), from index <paramref name="from"/> of
@@ -129,7 +153,7 @@ namespace GreenFlag.View
         }
 
         static readonly Rgb Green = Rgb.Hex("#2fb36a"), Yellow = Rgb.Hex("#e9b52f"), White = Rgb.Hex("#ffffff"), Black = Rgb.Hex("#000000"), Ink = Rgb.Hex("#0b0f18"),
-            Purple = Rgb.Hex("#a98bff"), Red = Rgb.Hex("#d64545");
+            Purple = Rgb.Hex("#a98bff"), Red = Rgb.Hex("#d64545"), Gold = Rgb.Hex("#f2c94c");
 
         /// <summary>The stat that decided a side by side, for a banner: " on Power, 7 vs 5" becomes ": ON POWER, 7 VS 5".</summary>
         static string Why(string why) => string.IsNullOrWhiteSpace(why) ? "" : ":" + why.ToUpperInvariant();

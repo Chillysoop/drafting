@@ -133,6 +133,11 @@ namespace GreenFlag.Harness
                 rv = MenuBot.Run(new CareerMenu { PickPersona = "brawler", NewSeed = sd }, 8, null, new MenuBot { SkipRivals = true });
             if (rv.Career.Unanswered == 0 || rv.Career.Series != Series.Late) throw new InvalidOperationException("no unanswered message in late models");
             Write("brawler-late-models-rivals-inbox", rv);
+            // board Q171 (format 13): a stock car season in the round of 8, and one with the Championship 4 finale next
+            Write("drafter-playoff-round-of-8", MenuBot.Run(new CareerMenu { PickPersona = "drafter", NewSeed = 46 }, 8));
+            var fin = MenuBot.Run(new CareerMenu { PickPersona = "bully", NewSeed = 47 }, 9);
+            if (fin.Career.PlayoffNow?.Stage != PlayoffStage.Final) throw new InvalidOperationException("no Championship 4 set before the finale");
+            Write("bully-playoff-finale-next", fin);
             return 0;
         }
     }

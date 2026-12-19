@@ -40,6 +40,8 @@ namespace GreenFlag.Sim
         public int FieldUp;
         /// <summary>Board Q164: answer points the field earned from your winning seasons (Career.FieldAns, part of FieldUp).</summary>
         public int FieldAns;
+        /// <summary>Board Q171: the Championship 4 in the season finale, for the race HUD's title box (the sim doesn't read it). Null = none.</summary>
+        public List<int> TitleIds;
 
         /// <summary>A race on a fresh field for the track's series, everything rolled from one seed.</summary>
         public static RaceSetup Quick(TrackDef track, uint seed, CarStats myStats = null)

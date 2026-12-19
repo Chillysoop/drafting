@@ -17,7 +17,7 @@ namespace GreenFlag.Sim
             [typeof(Career)] = new[] { "Name", "Persona", "Series", "Diff", "Info", "Stakes", "Survive", "Money", "Season", "RaceIdx", "Over", "Base", "Collection", "Deck", "PartsOwned", "Equipped", "Tune", "Hist", "TrackDecks", "Results", "ShopPart", "ShopRerolls", "shopRolled", "Reward", "DeckNote", "deckFor", "Seed", "Rng", "StartCar", "FieldUp", "FieldAns",
                 "Field", "Pts", "Contract", "Sponsor", "SponsorOffers", "Objectives", "RivalId", "Past", "Review", "Offers", "Ladder", "Qual", "QualRunning", "-ContractNote", "Cal",
                 "Driver", "Event", "EventsHeld", "Stories", "EventsSeen", "Staff", "Hire", "hireFor", "Poach", "Poached",
-                "Class", "ClassRng", "Inbox", "msgN", "News", "-RivalsOn" },
+                "Class", "ClassRng", "Inbox", "msgN", "News", "-RivalsOn", "Playoff" },
             // Deck, Parts and Tune on the career's base loadout are always empty or unused: Loadout() fills them from the career
             [typeof(PlayerLoadout)] = new[] { "Car", "CrewChief", "Spotter", "Engineer", "PitCrew", "PitDeck", "Grit", "Wits", "Radio", "Crew", "-Deck", "-Parts", "-Tune", "-DriverMom" },
             [typeof(CarStats)] = new[] { "Power", "Handling", "Aero", "Durability", "Racecraft", "Defense", "Consistency", "TireMgmt" },
@@ -28,7 +28,7 @@ namespace GreenFlag.Sim
             // a finished race's top 10 and play log are only shown on its reward screen, so older results keep the summary
             [typeof(RaceReport)] = new[] { "Season", "RaceNo", "TrackId", "TrackName", "Start", "Finish", "Expected", "Dnf", "Tier", "Mul", "Purse", "Bonus", "Total", "Plays", "Succ", "Crits", "BestChain", "Calls", "CallsWon", "Order", "Log", "Penalty", "LostPart",
                 "ObjE", "BestPos", "BeatMate", "BeatRival", "Rival", "Objectives", "ObjMet", "TierFrom", "Sponsor", "Retainer", "Salary", "Pts", "PtsTotal", "Rank", "RankBefore",
-                "Dmg", "DrvMom", "Hype", "Xp", "LvlUp", "HypeWhy", "Wages", "CrewXp", "CrewUp", "RvWreck", "RvPaid", "Paybacks", "InboxNew", "RvWeek", "Rivals", "Gear" },
+                "Dmg", "DrvMom", "Hype", "Xp", "LvlUp", "HypeWhy", "Wages", "CrewXp", "CrewUp", "RvWreck", "RvPaid", "Paybacks", "InboxNew", "RvWeek", "Rivals", "Gear", "Po" },
             // the Upgrade report rides with the reward screen's full report only, like the top 10 and the play log
             [typeof(UpgradeReport)] = new[] { "Ups", "Pace", "Cards", "Succ", "Battles", "Held", "Won" },
             [typeof(StatUp)] = new[] { "Stat", "From", "To" },
@@ -42,9 +42,11 @@ namespace GreenFlag.Sim
             [typeof(SponsorDeal)] = new[] { "Id", "Per", "Bonus", "Renew", "Since", "Trust" },
             [typeof(Contract)] = new[] { "Per", "Team", "Since", "Series", "Clauses" },
             [typeof(ContractOffer)] = new[] { "Kind", "Series", "Team", "Rating", "Per", "Sign", "Name", "Neg", "Ride" },
-            [typeof(StandRow)] = new[] { "Pos", "Id", "Pts", "Wins", "Best", "Name", "Team", "IsMe" },
+            [typeof(StandRow)] = new[] { "Pos", "Id", "Pts", "Wins", "Best", "Name", "Team", "IsMe", "Po", "PPts" },
             [typeof(PastSeason)] = new[] { "Season", "Rank", "Pts", "Series", "Sponsor", "Met" },
-            [typeof(SeasonReview)] = new[] { "Season", "Rank", "Pts", "FieldUp", "FieldAns", "Series", "Table", "Sponsor", "Goal", "Prog", "Met", "Bonus", "RenewPer", "RenewBonus" },
+            [typeof(SeasonReview)] = new[] { "Season", "Rank", "Pts", "FieldUp", "FieldAns", "Series", "Table", "Sponsor", "Goal", "Prog", "Met", "Bonus", "RenewPer", "RenewBonus", "Po", "Purse", "TitleAt" },
+            // board Q171: the stock car playoff
+            [typeof(Playoff)] = new[] { "Season", "Chase", "PPts", "Locked", "Final", "Champ" },
             [typeof(QualiResult)] = new[] { "Season", "RaceIdx", "Pos", "Best", "TrackId", "Card", "Grid", "Times", "Time", "Avg", "Skip", "Counts" },
             // step 38: the driver. A rolled check keeps its dice and its lines; its sums, odds and tier are worked out again on load.
             [typeof(Driver)] = new[] { "Bg", "Attr", "Prof", "Lvl", "Xp", "Pts", "Hype", "Fans", "Respect", "ImgX", "ImgY", "Trail", "Log", "NextMom" },
@@ -204,6 +206,9 @@ namespace GreenFlag.Sim
             }
             return c;
         }
+        /// <summary>Format 12 to 13 (board Q171): no playoff yet. A stock car season already past the cut finishes as a plain points
+        /// title; the next season has the playoff.</summary>
+        public static JsonValue MigrateV12(JsonValue c) { if (c["playoff"].IsNull) c.Set("playoff", JsonValue.Null); return c; }
         public static JsonValue MigrateV10(JsonValue c) { if (c["fieldAns"].IsNull) c.Set("fieldAns", JsonValue.Obj()); return c; }
         public static JsonValue MigrateV9(JsonValue c) { if (c["fieldUp"].IsNull) c.Set("fieldUp", JsonValue.Obj()); return c; }
         public static JsonValue MigrateV8(JsonValue c) { if (c["startCar"].IsNull) c.Set("startCar", c["base"]["car"]); return c; }
@@ -259,7 +264,7 @@ namespace GreenFlag.Sim
                 .Set("pts", r.Pts).Set("ptsTotal", r.PtsTotal).Set("rank", r.Rank).Set("rankBefore", r.RankBefore)
                 .Set("dmg", r.Dmg).Set("drvMom", r.DrvMom).Set("hype", r.Hype).Set("hypeWhy", JsonValue.Of(r.HypeWhy)).Set("xp", r.Xp).Set("lvlUp", r.LvlUp)
                 .Set("wages", r.Wages).Set("crewXp", CrewXpJson(r.CrewXp)).Set("crewUp", JsonValue.Of(r.CrewUp.Select(x => x.ToString())))
-                .Set("rvWreck", r.RvWreck).Set("rvPaid", r.RvPaid).Set("paybacks", r.Paybacks).Set("inboxNew", r.InboxNew).Set("rvWeek", r.RvWeek);
+                .Set("rvWreck", r.RvWreck).Set("rvPaid", r.RvPaid).Set("paybacks", r.Paybacks).Set("inboxNew", r.InboxNew).Set("rvWeek", r.RvWeek).Set("po", r.Po);
             var objs = JsonValue.Arr();
             foreach (var o in r.Objectives) objs.Add(JsonValue.Obj().Set("id", o.Id).Set("name", o.Name).Set("ask", o.Ask).Set("ok", o.Ok).Set("pay", o.Pay));
             j.Set("objectives", objs);
@@ -299,7 +304,7 @@ namespace GreenFlag.Sim
                 Retainer = j["retainer"].Int(), Salary = j["salary"].Int(), Pts = j["pts"].Int(), PtsTotal = j["ptsTotal"].Int(), Rank = j["rank"].Int(), RankBefore = j["rankBefore"].Int(),
                 Dmg = j["dmg"].Int(), DrvMom = j["drvMom"].Int(), Hype = j["hype"].Int(), HypeWhy = j["hypeWhy"].Strings(), Xp = j["xp"].Int(), LvlUp = j["lvlUp"].Int(),
                 Wages = j["wages"].Int(), CrewXp = CrewXpFrom(j["crewXp"]), CrewUp = j["crewUp"].IsNull ? new List<CrewRole>() : j["crewUp"].Strings().Select(s => JsonValue.Of(s).Enum(CrewRole.CrewChief)).ToList(),
-                RvWreck = j["rvWreck"].Bool(), RvPaid = j["rvPaid"].Bool(), Paybacks = j["paybacks"].Int(), InboxNew = j["inboxNew"].Int(), RvWeek = j["rvWeek"].Str(), Rivals = RivalLinesFrom(j["rivals"]),
+                RvWreck = j["rvWreck"].Bool(), RvPaid = j["rvPaid"].Bool(), Paybacks = j["paybacks"].Int(), InboxNew = j["inboxNew"].Int(), RvWeek = j["rvWeek"].Str(), Po = j["po"].Str(), Rivals = RivalLinesFrom(j["rivals"]),
             };
             foreach (var o in j["objectives"].Items)
                 r.Objectives.Add(new ObjectiveResult { Id = o["id"].Str(), Name = o["name"].Str(""), Ask = o["ask"].Bool(), Ok = o["ok"].Bool(), Pay = o["pay"].Int() });

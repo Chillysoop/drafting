@@ -16,6 +16,8 @@ namespace GreenFlag.Presentation
     {
         readonly RaceView view;
         readonly List<PylonRow> rows = new List<PylonRow>();
+        readonly List<TitleRow> titleRows = new List<TitleRow>();
+        float pylonBottom;
         float scale = 1;
 
         static readonly Color PanelC = Hex("#090d18", 0.92f), Row = new Color(1, 1, 1, 0.035f), MeRow = Hex("#2fb36a", 0.22f);
@@ -37,6 +39,7 @@ namespace GreenFlag.Presentation
             if (view.Look.Broadcast && Event.current.type == EventType.Repaint) Crt();
             CarTags(d);
             PylonBox(d.Race);
+            TitleBoxDraw(d.Race);
             Banner(d);
             Booth(d);
             Controls(d);
@@ -124,6 +127,30 @@ namespace GreenFlag.Presentation
                 Text(new Rect(x + 50 * s, ry, 40 * s, rh), "#" + row.Number, F.MonoMed, 12 * s, row.IsMe ? Ink : Muted);
                 Text(new Rect(x + 90 * s, ry, 96 * s, rh), row.IsMe ? "You" : row.Name, F.DisplayBold, 14 * s, ink);
                 Text(new Rect(x + 150 * s, ry, w - 158 * s, rh), row.Gap, F.Mono, 12 * s, row.Dnf || row.InPit ? Amber : Muted, TextAnchor.MiddleRight);
+                ry += rh;
+            }
+            pylonBottom = box.yMax;
+        }
+
+        /// <summary>Board Q171: the Championship 4 under the pylon in the season finale. Gold row = holds the title right now.</summary>
+        void TitleBoxDraw(Race r)
+        {
+            TitleBox.Rows(r, titleRows);
+            if (titleRows.Count == 0) return;
+            float s = scale, x = 10 * s, y = pylonBottom + 8 * s, w = 236 * s, rh = 25 * s, hh = 26 * s;
+            var box = new Rect(x, y, w, hh + titleRows.Count * rh + 4 * s);
+            Shadow(box, 3 * s, s, 0.4f, 3);
+            Fill(box, PanelC, 3 * s);
+            Fill(new Rect(x, y, w, hh), Amber, 3 * s);
+            Text(new Rect(x + 8 * s, y, w - 16 * s, hh), TitleBox.Header, F.Display, 13 * s, Hex("#121722"));
+            float ry = y + hh;
+            foreach (var t in titleRows)
+            {
+                if (t.Leads) Fill(new Rect(x, ry, w, rh), Hex("#f2c94c", 0.22f)); else if (t.IsMe) Fill(new Rect(x, ry, w, rh), MeRow);
+                Text(new Rect(x + 6 * s, ry, 30 * s, rh), "P" + t.Pos, F.Display, 13 * s, t.Dnf ? Muted : Ink);
+                Fill(new Rect(x + 40 * s, ry + 5 * s, 6 * s, rh - 10 * s), Kit.C(Looks.Team(t.Team).Body), 1 * s);
+                Text(new Rect(x + 52 * s, ry, 100 * s, rh), (t.IsMe ? "YOU" : t.Name), F.DisplayBold, 13 * s, t.Dnf ? Muted : Ink);
+                Text(new Rect(x + 140 * s, ry, w - 148 * s, rh), t.Dnf ? "OUT" : t.Leads ? "TITLE" : "", F.Display, 12 * s, t.Leads ? Amber : Muted, TextAnchor.MiddleRight);
                 ry += rh;
             }
         }
