@@ -33,6 +33,15 @@ namespace GreenFlag.Presentation
         string ringOn;
         bool ringFollow;
 
+        /// <summary>The menus follow the race's TV broadcast switch (board Q189 art): glossy broadcast panels when it is on.</summary>
+        UiTheme Theme => flow.Menu != null && flow.Menu.BroadcastOn ? UiTheme.Broadcast : UiTheme.Clean;
+        static bool tvNow;
+        /// <summary>Secondary text: the slice's grey in Clean, a pale blue that reads on the broadcast's blue glass.</summary>
+        static Color Dim => tvNow ? Hex("#b4c3e8") : Muted;
+        /// <summary>A colour text is written in (a family's, a rival's): lifted toward white on the broadcast's blue so it reads.</summary>
+        static Color Lift(Color c) => tvNow ? Color.Lerp(c, Color.white, 0.45f) : c;
+        UiTheme builtTheme = (UiTheme)(-1);
+
         // sizes at 1080 lines (the frame is scaled to the screen)
         const float TextPx = 15, SmallPx = 13, RowPx = 15, BtnPx = 15, H3Px = 19, BarH = 72;
 
@@ -96,6 +105,13 @@ namespace GreenFlag.Presentation
             bar.style.alignItems = Align.Center;
             bar.style.justifyContent = Justify.Center;
             frame.Add(bar);
+            // the flag motif: a strip of checks along the top of the action bar
+            var checks = new VisualElement { name = "bar-checks", pickingMode = PickingMode.Ignore };
+            checks.style.position = Position.Absolute;
+            checks.style.left = 0; checks.style.right = 0; checks.style.top = -7; checks.style.height = 6;
+            checks.style.backgroundImage = Kit.Tex(UiArt.Checker(3840, 12, 6, 0.85f));
+            checks.style.opacity = 0.55f;
+            bar.Add(checks);
             barRow = new VisualElement { name = "action-row" };
             barRow.style.flexDirection = FlexDirection.Row;
             barRow.style.alignItems = Align.Center;
@@ -149,7 +165,8 @@ namespace GreenFlag.Presentation
             }
             var page = flow.Menu.Page();
             if (flow.PadActive) flow.Focus.Current(page);
-            string sig = Signature(page);
+            string sig = Signature(page) + "|" + Theme;
+            if (Theme != builtTheme) Backdrop(Theme);
             if (sig != signature)
             {
                 if (lastScreen != page.Screen) { scrollY = 0; lastScreen = page.Screen; }
@@ -222,8 +239,21 @@ namespace GreenFlag.Presentation
 
         // ------------------------------------------------------------------ building a page
 
+        /// <summary>The frame's backdrop and the action bar's fill for a look (board Q189 art: UiArt images).</summary>
+        void Backdrop(UiTheme th)
+        {
+            builtTheme = th;
+            tvNow = th == UiTheme.Broadcast;
+            frame.style.backgroundImage = Kit.Tex(UiArt.Backdrop(th));
+            glow.style.display = DisplayStyle.None;
+            bar.style.backgroundImage = Kit.Tex(UiArt.Bar(th));
+            bar.style.borderTopColor = tvNow ? Hex("#9cbcff", 0.6f) : LineC;
+            keysLabel.style.color = Dim;
+        }
+
         void Build(MenuPage page)
         {
+            tvNow = Theme == UiTheme.Broadcast;
             byId.Clear();
             rings.Clear();
             ringOn = null;
@@ -232,16 +262,26 @@ namespace GreenFlag.Presentation
             barRow.Clear();
 
             // header: eyebrow, title (the title page's last word in green), bank, sub line and notice
-            header.Add(Text((page.Eyebrow ?? "").ToUpperInvariant(), F.Mono, 12, Muted, 18));
             bool titlePage = page.Screen == CareerScreen.Title;
+            if (!string.IsNullOrEmpty(page.Eyebrow)) header.Add(PlateLabel(page.Eyebrow, 12, null));
             float tpx = titlePage ? 76 : 34;
             var trow = new VisualElement();
             trow.style.flexDirection = FlexDirection.Row;
             trow.style.alignItems = Align.Center;
             trow.style.marginTop = 2;
-            trow.style.height = titlePage ? 82 : 44;
+            trow.style.height = titlePage ? 82 : 48;
             var tc = page.TitleColor is Rgb tcol ? Kit.C(tcol) : Ink;
             string title = page.Title ?? "";
+            if (titlePage)
+            {
+                // the game's flag mark beside the name
+                var mark = new VisualElement { pickingMode = PickingMode.Ignore };
+                var mt = UiArt.FlagMark(76);
+                mark.style.width = mt.W / UiArt.D; mark.style.height = mt.H / UiArt.D;
+                mark.style.backgroundImage = Kit.Tex(mt);
+                mark.style.marginRight = 14; mark.style.flexShrink = 0;
+                trow.Add(mark);
+            }
             if (titlePage && title.LastIndexOf(' ') > 0)
             {
                 int k = title.LastIndexOf(' ');
@@ -259,12 +299,17 @@ namespace GreenFlag.Presentation
                 var gap = new VisualElement();
                 gap.style.flexGrow = 1;
                 trow.Add(gap);
-                trow.Add(Text(page.Money, F.Display, 30, Amber));
+                // the bank on a scoreboard: amber figures behind LCD glass
+                var bank = new VisualElement { pickingMode = PickingMode.Ignore };
+                bank.style.paddingLeft = 14; bank.style.paddingRight = 14; bank.style.height = 40; bank.style.justifyContent = Justify.Center;
+                Backing(bank, UiArt.Lcd(Theme), UiArt.LcdMargin);
+                bank.Add(Text(page.Money, F.Display, 28, Amber));
+                trow.Add(bank);
             }
             header.Add(trow);
             if (!string.IsNullOrEmpty(page.Sub))
             {
-                var sub = Text(page.Sub, F.Body, titlePage ? 15 : 13, Muted, wrap: true);
+                var sub = Text(page.Sub, F.Body, titlePage ? 15 : 13, Dim, wrap: true);
                 if (titlePage) sub.style.maxWidth = 620;
                 sub.style.marginBottom = 10;
                 header.Add(sub);
@@ -321,18 +366,19 @@ namespace GreenFlag.Presentation
 
         VisualElement Section(MenuSection sec)
         {
+            // board Q189 art: a UiArt panel (cut corners, glossy blue glass on the broadcast), the title on a slanted plate
+            // across its top edge as on the HUD's dash modules
             var box = new VisualElement();
-            box.style.backgroundColor = Panel2;
-            Border(box, sec.Border is Rgb b ? Kit.C(b) : LineC, 1);
-            Round(box, 6);
-            box.style.paddingLeft = 16; box.style.paddingRight = 16; box.style.paddingTop = 14; box.style.paddingBottom = 10;
-            box.style.marginBottom = 18;
-            var h = Text(sec.Title, F.Display, H3Px, Ink, 26);
-            h.style.marginBottom = 4;
+            Backing(box, UiArt.Panel(Theme, sec.Border, tall: true), UiArt.PanelMargin);
+            box.style.paddingLeft = 16; box.style.paddingRight = 16; box.style.paddingTop = 24; box.style.paddingBottom = 10;
+            box.style.marginBottom = 24; box.style.marginTop = 6;
+            var h = PlateLabel(sec.Title, H3Px - 3, sec.Border);
+            h.style.position = Position.Absolute;
+            h.style.left = 12; h.style.top = -12;
             box.Add(h);
             if (!string.IsNullOrEmpty(sec.Note))
             {
-                var n = Text(sec.Note, F.Body, SmallPx, Muted, wrap: true);
+                var n = Text(sec.Note, F.Body, SmallPx, Dim, wrap: true);
                 n.style.marginBottom = 8;
                 box.Add(n);
             }
@@ -366,7 +412,7 @@ namespace GreenFlag.Presentation
             switch (i.Kind)
             {
                 case MenuKind.Text:
-                    return Text(i.Label, F.Body, TextPx, c ?? Ink, wrap: true);
+                    return Text(i.Label, F.Body, TextPx, c.HasValue ? Lift(c.Value) : Ink, wrap: true);
                 case MenuKind.Row:
                 {
                     var row = new VisualElement();
@@ -375,9 +421,9 @@ namespace GreenFlag.Presentation
                     row.style.minHeight = 28;
                     row.style.paddingTop = 2; row.style.paddingBottom = 6;
                     row.style.borderBottomWidth = 1; row.style.borderBottomColor = new Color(1, 1, 1, 0.06f);
-                    var l = Text(i.Label, F.Body, RowPx, c ?? Ink, wrap: true);
+                    var l = Text(i.Label, F.Body, RowPx, c.HasValue ? Lift(c.Value) : Ink, wrap: true);
                     l.style.flexGrow = 1; l.style.flexShrink = 1; l.style.marginRight = 12;
-                    var v = Text(i.Value ?? "", F.MonoMed, 14, c ?? Ink, wrap: true);
+                    var v = Text(i.Value ?? "", F.MonoMed, 14, c.HasValue ? Lift(c.Value) : Ink, wrap: true);
                     v.style.maxWidth = Length.Percent(60);
                     v.style.unityTextAlign = TextAnchor.UpperRight;
                     v.style.flexShrink = 0;
@@ -399,7 +445,7 @@ namespace GreenFlag.Presentation
             var line = new VisualElement();
             line.style.flexDirection = FlexDirection.Row;
             var main = new VisualElement();
-            main.style.flexGrow = 1;
+            main.style.flexGrow = 1; main.style.flexBasis = 0;
             main.style.flexDirection = FlexDirection.Row;
             Round(main, 4);
             main.style.paddingTop = 6; main.style.paddingBottom = 8; main.style.paddingRight = 10; main.style.paddingLeft = 8;
@@ -416,16 +462,17 @@ namespace GreenFlag.Presentation
             top.style.alignItems = Align.Center;
             bool alt = i.AltId != null;
             bool dim = i.Id != null && !i.Enabled;
-            var name = Text((i.Id != null && i.Kind == MenuKind.Card && alt ? "+ " : "") + i.Label, F.BodyBold, RowPx, dim ? Muted : Ink, 22);
+            var name = Text((i.Id != null && i.Kind == MenuKind.Card && alt ? "+ " : "") + i.Label, F.BodyBold, RowPx, dim ? Dim : Ink, 22);
             name.style.flexGrow = 1; name.style.flexShrink = 1;
             top.Add(name);
-            if (!string.IsNullOrEmpty(i.Value)) { var v = Text(i.Value, F.Mono, 12, Muted); v.style.marginLeft = 8; top.Add(v); }
+            if (!string.IsNullOrEmpty(i.Value)) { var v = Text(i.Value, F.Mono, 12, Dim); v.style.marginLeft = 8; top.Add(v); }
             body.Add(top);
-            if (!string.IsNullOrEmpty(i.Note)) { var n = Text(i.Note, F.Body, 12, Muted, wrap: true); n.style.marginTop = 2; body.Add(n); }
+            if (!string.IsNullOrEmpty(i.Note)) { var n = Text(i.Note, F.Body, 12, Dim, wrap: true); n.style.marginTop = 2; body.Add(n); }
             main.Add(body);
-            Color fill = i.On ? Hex("#2fb36a", 0.14f) : Panel3, edge = i.On ? Green : LineC;
-            Paint(main, fill, edge, 1);
-            if (i.Pressable) Hover(main, on => Paint(main, on ? (i.On ? fill : Hex("#202c4d")) : fill, on ? (i.On ? edge : A(Accent, 0.6f)) : edge, 1));
+            var kind = i.On ? UiButton.ChipOn : UiButton.Dash;
+            Rgb? tint = i.On ? new Rgb(Green.r, Green.g, Green.b) : (Rgb?)null;
+            var art = Backing(main, UiArt.Button(Theme, kind, tint, false, 4), UiArt.ButtonMargin);
+            if (i.Pressable) Hover(main, on => Skin9(art, UiArt.Button(Theme, kind, tint, on && !i.On, 4)));
             Press(main, i.Pressable ? i.Id : null);
             line.Add(main);
             AddRing(i.Id, main, 7);
@@ -455,13 +502,11 @@ namespace GreenFlag.Presentation
                 b.style.alignItems = Align.Center;
                 b.style.minHeight = 40;
                 b.style.paddingLeft = 14; b.style.paddingRight = 10; b.style.paddingTop = 8; b.style.paddingBottom = 8;
-                Round(b, 4);
-                Color fill = i.On ? Hex("#2fb36a", 0.16f) : Panel3;
-                if (!i.Pressable) fill = A(fill, 0.55f);
-                Color edge = i.On ? Green : LineC;
-                float ew = i.On ? 1.5f : 1;
-                Paint(b, fill, edge, ew);
-                if (i.Pressable) Hover(b, on => Paint(b, on ? (i.On ? fill : Hex("#202c4d")) : fill, on && !i.On ? A(Accent, 0.6f) : edge, ew));
+                var kind = i.On ? UiButton.ChipOn : UiButton.Normal;
+                Rgb? tint = i.On ? new Rgb(Green.r, Green.g, Green.b) : (Rgb?)null;
+                var art = Backing(b, UiArt.Button(Theme, kind, tint, false, 4), UiArt.ButtonMargin);
+                if (!i.Pressable) art.style.opacity = 0.55f;
+                if (i.Pressable) Hover(b, on => Skin9(art, UiArt.Button(Theme, kind, tint, on && !i.On, 4)));
                 if (i.On)
                 {
                     var dot = new VisualElement();
@@ -470,18 +515,18 @@ namespace GreenFlag.Presentation
                     Round(dot, 4);
                     b.Add(dot);
                 }
-                var ink = !i.Pressable && i.Id != null ? Muted : i.On ? Hex("#7ee2a8") : c ?? Ink;
+                var ink = !i.Pressable && i.Id != null ? Dim : i.On ? Hex("#7ee2a8") : c.HasValue ? Lift(c.Value) : Ink;
                 var l = Text(i.Label, F.BodyBold, BtnPx, ink, wrap: true);
                 l.style.flexGrow = 1; l.style.flexShrink = 1;
                 b.Add(l);
-                if (i.Value != null) { var v = Text(i.Value, F.MonoMed, 13, i.On ? Hex("#7ee2a8") : Muted); v.style.marginLeft = 8; b.Add(v); }
+                if (i.Value != null) { var v = Text(i.Value, F.MonoMed, 13, i.On ? Hex("#7ee2a8") : Dim); v.style.marginLeft = 8; b.Add(v); }
                 Press(b, i.Pressable ? i.Id : null);
             }
             wrapEl.Add(b);
             AddRing(i.Id, b, 7);
             if (!string.IsNullOrEmpty(i.Note))
             {
-                var n = Text(i.Note, F.Body, 12, Muted, wrap: true);
+                var n = Text(i.Note, F.Body, 12, Dim, wrap: true);
                 n.style.marginTop = 4; n.style.marginLeft = 2; n.style.marginRight = 2;
                 wrapEl.Add(n);
             }
@@ -515,30 +560,30 @@ namespace GreenFlag.Presentation
         VisualElement SmallButton(string label, string id, float px, B kind, Color? tint = null)
         {
             bool enabled = id != null;
-            Color bg, edge, ink;
+            Color ink;
             switch (kind)
             {
-                case B.Primary: bg = Green; edge = Green; ink = GreenInk; break;
-                case B.On: bg = Ink; edge = Ink; ink = Bg; break;
-                case B.ChipOn: bg = tint.HasValue ? A(tint.Value, 0.3f) : Ink; edge = tint ?? Ink; ink = tint.HasValue ? Ink : Bg; break;
-                case B.Ghost: bg = new Color(0, 0, 0, 0); edge = LineC; ink = Muted; break;
-                case B.Danger: bg = A(Red, 0.18f); edge = Red; ink = Ink; break;
-                default: bg = Panel3; edge = LineC; ink = Ink; break;
+                case B.Primary: ink = GreenInk; break;
+                case B.On: ink = Bg; break;
+                case B.ChipOn: ink = tint.HasValue ? Ink : Bg; break;
+                case B.Ghost: ink = Dim; break;
+                case B.Chip: ink = tvNow ? Hex("#dce6ff") : Ink; break;
+                default: ink = Ink; break;
             }
-            if (!enabled) { bg = A(bg, 0.45f); edge = A(edge, 0.5f); ink = A(ink, 0.45f); }
+            if (!enabled) ink = A(ink, 0.45f);
             var b = new VisualElement();
             b.style.justifyContent = Justify.Center;
             b.style.alignItems = Align.Center;
-            Round(b, kind == B.Chip || kind == B.ChipOn ? 3 : 4);
-            Paint(b, bg, edge, 1);
+            // board Q189 art: a UiArt key face (cut corners, glossy on the broadcast); hover swaps in the lit face
+            var uk = (UiButton)(int)kind;
+            Rgb? t = tint.HasValue ? new Rgb(tint.Value.r, tint.Value.g, tint.Value.b) : (Rgb?)null;
+            int cut = kind == B.Chip || kind == B.ChipOn ? 4 : 5;
+            var art = Backing(b, UiArt.Button(Theme, uk, t, false, cut), UiArt.ButtonMargin);
+            if (!enabled) art.style.opacity = 0.5f;
             var l = Text(label, F.DisplayBold, px, ink);
             l.style.unityTextAlign = TextAnchor.MiddleCenter;
             b.Add(l);
-            if (enabled)
-            {
-                Color hbg = kind == B.Primary ? Hex("#3cc77a") : Color.Lerp(bg, Color.white, 0.07f), hedge = kind == B.Primary ? edge : Color.Lerp(edge, Accent, 0.5f);
-                Hover(b, on => Paint(b, on ? hbg : bg, on ? hedge : edge, 1));
-            }
+            if (enabled) Hover(b, on => Skin9(art, UiArt.Button(Theme, uk, t, on, cut)));
             Press(b, id);
             return b;
         }
@@ -571,6 +616,52 @@ namespace GreenFlag.Presentation
         {
             e.RegisterCallback<PointerEnterEvent>(_ => on(true));
             e.RegisterCallback<PointerLeaveEvent>(_ => on(false));
+        }
+
+        /// <summary>
+        /// Puts a UiArt 9-slice behind an element (board Q189 art): an absolutely placed child at the back, grown by the image's
+        /// margin (its shadow or glow) on every side, so the element's own box is what the art frames. Returns the child.
+        /// </summary>
+        static VisualElement Backing(VisualElement e, Slice9 s9, float margin)
+        {
+            var art = new VisualElement { name = "art", pickingMode = PickingMode.Ignore };
+            art.style.position = Position.Absolute;
+            art.style.left = -margin; art.style.right = -margin; art.style.top = -margin; art.style.bottom = -margin;
+            Skin9(art, s9);
+            e.Insert(0, art);
+            return art;
+        }
+
+        /// <summary>Sets an element's background to a 9-slice image (texels; drawn at 1/Density on Unity 6).</summary>
+        static void Skin9(VisualElement e, Slice9 s9)
+        {
+            var st = e.style;
+            st.backgroundImage = Kit.Tex(s9.Tex);
+            st.unitySliceLeft = s9.L; st.unitySliceTop = s9.T; st.unitySliceRight = s9.R; st.unitySliceBottom = s9.B;
+#if UNITY_6000_0_OR_NEWER
+            st.unitySliceScale = 1f / s9.Density;
+#endif
+        }
+
+        /// <summary>A slanted plate with a label on it (eyebrows, section titles): red with white text on the broadcast, the
+        /// slice's yellow with dark text in Clean, or the given colour.</summary>
+        VisualElement PlateLabel(string text, float px, Rgb? fill)
+        {
+            var p = new VisualElement { pickingMode = PickingMode.Ignore };
+            p.style.alignSelf = Align.FlexStart;
+            p.style.flexDirection = FlexDirection.Row;
+            p.style.height = px + 10;
+            p.style.paddingLeft = 10 + px * 0.2f; p.style.paddingRight = 12 + px * 0.2f;
+            p.style.justifyContent = Justify.Center;
+            p.style.marginBottom = 4;
+            Backing(p, UiArt.Plate(Theme, fill, Mathf.RoundToInt(px + 10)), UiArt.PlateMargin);
+            Color ink;
+            if (fill is Rgb f) ink = 0.299f * f.R + 0.587f * f.G + 0.114f * f.B > 0.55f ? PlateInk : Color.white;
+            else ink = tvNow ? Color.white : PlateInk;
+            var l = Text(text, F.Display, px, ink);
+            l.style.unityTextAlign = TextAnchor.MiddleLeft;
+            p.Add(l);
+            return p;
         }
 
         static void Paint(VisualElement e, Color fill, Color edge, float width)

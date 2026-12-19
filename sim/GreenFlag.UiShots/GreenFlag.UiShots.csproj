@@ -5,6 +5,7 @@
     <LangVersion>9.0</LangVersion>
     <Nullable>disable</Nullable>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DefineConstants>$(DefineConstants);UNITY_6000_0_OR_NEWER</DefineConstants>
     <NoWarn>CS0618;CS0414;CS0649;CS0169;CS0067</NoWarn>
   </PropertyGroup>
   <ItemGroup>

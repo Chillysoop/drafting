@@ -188,9 +188,9 @@ namespace GreenFlag.View
         /// right corners cut. Clean: the slice's dark dash gradient, a 2 px grey edge and a faint bevel line, same corners.
         /// 'edge' replaces the edge colour (a warning module); 'glow' adds a soft halo of it outside.
         /// </summary>
-        public static Slice9 Panel(UiTheme th, Rgb? edge = null, bool glow = false)
+        public static Slice9 Panel(UiTheme th, Rgb? edge = null, bool glow = false, bool tall = false)
         {
-            string key = $"panel/{th}/{(edge is Rgb e ? K(e) : "-")}/{glow}";
+            string key = $"panel/{th}/{(edge is Rgb e ? K(e) : "-")}/{glow}/{tall}";
             return Cached(key, () =>
             {
                 const int S = 48, m = 4, cut = 12;      // 48 x 48 design px with a 4 px margin for the shadow and glow
@@ -206,7 +206,9 @@ namespace GreenFlag.View
                 var edgeShape = Cut(x0 + 1, y0 + 1, x1 - 1, y1 - 1, cut - 0.4, 1.6, cut - 0.4, 1.6);
                 cv.Shape(edgeShape, tv ? VGrad(y0, y1, (0, Mix(ec, White, 0.35f)), (0.5, ec), (1, Mix(ec, Black, 0.35f))) : (x, y) => ec);
                 var glass = Cut(x0 + 3, y0 + 3, x1 - 3, y1 - 3, cut - 1.2, 0.8, cut - 1.2, 0.8);
-                if (tv) cv.Shape(glass, VGrad(y0 + 3, y1 - 3, (0, TvTop), (0.49, TvUpper), (0.51, TvLower), (1, TvBottom)));
+                // a tall panel (a menu section) keeps its gloss in the top slice, so the stretched middle has no hard break
+                if (tv && tall) cv.Shape(glass, VGrad(y0 + 3, y1 - 3, (0, TvTop), (0.3, TvUpper), (0.36, Mix(TvUpper, TvLower, 0.45f)), (1, TvLower)));
+                else if (tv) cv.Shape(glass, VGrad(y0 + 3, y1 - 3, (0, TvTop), (0.49, TvUpper), (0.51, TvLower), (1, TvBottom)));
                 else cv.Shape(glass, VGrad(y0 + 3, y1 - 3, (0, CleanTop), (0.6, CleanBottom), (1, CleanBottom)));
                 // the glint along the top (and a softer one down the left on the broadcast)
                 cv.Shape(Cut(x0 + 3 + cut - 2, y0 + 4, x1 - 5, y0 + 5, 0, 0, 0, 0), new Rgb(1, 1, 1, tv ? 0.55f : 0.12f));
@@ -486,6 +488,19 @@ namespace GreenFlag.View
                 var t = cv.ToTex("UI backdrop " + th);
                 t.Repeat = false;
                 return t;
+            });
+        }
+
+        /// <summary>The menus' action bar: a vertical gradient (glossy navy on the broadcast, near black in Clean), stretched.</summary>
+        public static ArtTex Bar(UiTheme th)
+        {
+            return Cached("bar/" + th, () =>
+            {
+                var cv = new Canvas(4, 64, 1);
+                bool tv = th == UiTheme.Broadcast;
+                cv.Shape((x, y) => true, tv ? VGrad(0, 64, (0, Rgb.Hex("#2a4f9e")), (0.48, Rgb.Hex("#132c66")), (0.52, Rgb.Hex("#0a1838")), (1, Rgb.Hex("#081430")))
+                    : VGrad(0, 64, (0, Rgb.Hex("#121826")), (1, Rgb.Hex("#05070d"))));
+                return cv.ToTex("UI bar " + th);
             });
         }
 

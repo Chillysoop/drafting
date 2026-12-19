@@ -79,8 +79,17 @@ namespace GreenFlag.UiShots
             if (s.backgroundColor.set) css.Append("background-color:").Append(Css(s.backgroundColor.value)).Append(';');
             if (s.backgroundImage.set && s.backgroundImage.value != null)
             {
-                css.Append("background-image:url(").Append(TexUrl(s.backgroundImage.value)).Append(");background-size:100% 100%;");
-                if (s.unityBackgroundImageTintColor.set) css.Append("background-blend-mode:multiply;");
+                var tex = s.backgroundImage.value;
+                if (s.unitySliceLeft.set || s.unitySliceTop.set || s.unitySliceRight.set || s.unitySliceBottom.set)
+                {
+                    // a 9-slice: CSS border-image draws the same nine parts (slices in texels, drawn at slice x scale)
+                    float k = s.unitySliceScale.set ? s.unitySliceScale.value : 1;
+                    int l = s.unitySliceLeft.value, t = s.unitySliceTop.value, r = s.unitySliceRight.value, b = s.unitySliceBottom.value;
+                    css.Append("border-style:solid;border-image-source:url(").Append(TexUrl(tex)).Append(");border-image-slice:")
+                       .Append(t).Append(' ').Append(r).Append(' ').Append(b).Append(' ').Append(l).Append(" fill;border-image-width:")
+                       .Append(F(t * k)).Append("px ").Append(F(r * k)).Append("px ").Append(F(b * k)).Append("px ").Append(F(l * k)).Append("px;border-image-repeat:stretch;");
+                }
+                else css.Append("background-image:url(").Append(TexUrl(tex)).Append(");background-size:100% 100%;");
             }
             if (s.flexDirection.set) css.Append("flex-direction:").Append(s.flexDirection.value switch { FlexDirection.Row => "row", FlexDirection.RowReverse => "row-reverse", FlexDirection.ColumnReverse => "column-reverse", _ => "column" }).Append(';');
             if (s.flexWrap.set) css.Append("flex-wrap:").Append(s.flexWrap.value == Wrap.Wrap ? "wrap" : s.flexWrap.value == Wrap.WrapReverse ? "wrap-reverse" : "nowrap").Append(';');

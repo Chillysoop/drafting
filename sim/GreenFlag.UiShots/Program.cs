@@ -155,6 +155,8 @@ namespace GreenFlag.UiShots
             m.Press("go");
             Shot("quali-pick");
             m.Press("quali.skip");
+            Shot("quali-results");
+            m.Press("quali.race");
             var take = m.TakeRace();
             if (take != null)
             {
@@ -166,11 +168,17 @@ namespace GreenFlag.UiShots
                 m.Press("reward.go");
             }
             Shot("garage-2");
+            if (m.Career.Event != null) { m.Press("ev.open"); Shot("event"); var opt = m.Career.EventRound().Opts.First(o => !o.Auto); m.Press("ev.opt:" + opt.Id); Shot("event-roll"); m.Press("ev.next"); }
             m.Press("crew");
             Shot("crew-hq");
             m.Press("crew.back");
             m.Press("drv");
             Shot("driver-sheet");
+            m.Press("drv.back");
+            m.Press("quit");
+            m.BroadcastOn = false;
+            Shot("title-clean");
+            m.BroadcastOn = true;
             Console.WriteLine($"wrote {n} menu pages to {outDir}");
             return 0;
         }

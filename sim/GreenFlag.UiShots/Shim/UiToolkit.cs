@@ -104,6 +104,8 @@ namespace UnityEngine.UIElements
             marginLeft, marginRight, marginTop, marginBottom, paddingLeft, paddingRight, paddingTop, paddingBottom,
             borderTopLeftRadius, borderTopRightRadius, borderBottomLeftRadius, borderBottomRightRadius, fontSize, letterSpacing,
             unityParagraphSpacing;
+        public StyleInt unitySliceLeft, unitySliceTop, unitySliceRight, unitySliceBottom;
+        public StyleFloat unitySliceScale;
         public StyleFloat flexGrow, flexShrink, borderLeftWidth, borderRightWidth, borderTopWidth, borderBottomWidth, opacity, unityTextOutlineWidth;
         public StyleColor color, backgroundColor, borderLeftColor, borderRightColor, borderTopColor, borderBottomColor, unityBackgroundImageTintColor, unityTextOutlineColor;
         public StyleEnum<FlexDirection> flexDirection;
