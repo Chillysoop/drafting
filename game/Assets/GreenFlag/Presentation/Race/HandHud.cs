@@ -26,6 +26,7 @@ namespace GreenFlag.Presentation
 
         static Rect R(Box b) => new Rect((float)b.X, (float)b.Y, (float)b.W, (float)b.H);
         static Color C(Rgb c) => Kit.C(c);
+        static readonly Rgb AmberRgb = Rgb.Hex("#e9b52f");
         static string Fam(CardFamily f) => f.ToString().ToLowerInvariant();
 
         /// <summary>The big odds number's colour on a white card (pc hi/md/lo).</summary>
@@ -592,9 +593,8 @@ namespace GreenFlag.Presentation
                 Fill(new Rect(tx, ty, tw, th), A(tc, 0.85f), 3 * s);
                 Stroke(new Rect(tx, ty, tw, th), new Color(0, 0, 0, 0.5f), 1, 3 * s);
             }
-            Fill(body, A(bc, 0.22f), bw * 0.42f);
-            Stroke(body, bc, 2 * s, bw * 0.42f);
-            Fill(new Rect(body.x + bw * 0.2f, body.y + bh * 0.3f, bw * 0.6f, bh * 0.28f), new Color(0, 0, 0, 0.35f), 4 * s);
+            // board Q189 art: the painted top-down car (UiArt.CarTop), tinted with the body's condition colour
+            Art(body, UiArt.CarTop(d.Kart), bc);
             float cy = body.y + bh * 0.12f;
             var tl = new Rect(body.x - 6 * s, cy, bw + 12 * s, 38 * s);
             Fill(tl, Hex("#0d1a12", 0.92f), 4 * s); Stroke(tl, A(tc, 0.8f), 1, 4 * s);
@@ -676,6 +676,7 @@ namespace GreenFlag.Presentation
             Text(new Rect(x, y, w, 24 * s), g.Title, F.Display, 20 * s, g.Has ? Amber : Muted);
             y += 26 * s;
             var arc = new Rect(r.center.x - 92 * s, y, 184 * s, 98 * s);
+            Art(arc, UiArt.GaugeFace(Theme));
             GaugeArc(arc);
             if (g.Has && view.Desk.ShowOdds)
             {
@@ -702,7 +703,7 @@ namespace GreenFlag.Presentation
             else Text(new Rect(x, arc.y + 40 * s, w, 46 * s), g.Has ? "?" : "—", F.Display, 44 * s, Muted, TextAnchor.MiddleCenter);
             var pb = R(lay.PlayButton);
             var aim = view.Desk.Aim;
-            if (aim != null) { Fill(pb, aim.Out ? A(Red, 0.6f) : Green, 4 * s); Text(pb, aim.Out ? "Let go to cancel" : g.PlayLabel, F.Display, 16 * s, aim.Out ? Ink : GreenInk, TextAnchor.MiddleCenter); }
+            if (aim != null) { ButtonFace(pb, aim.Out ? "Let go to cancel" : g.PlayLabel, s, aim.Out ? B.Danger : B.Primary, true, null, null, true, 16 * s); }
             else ButtonFace(pb, g.PlayLabel, s, g.CanPlay ? B.Primary : B.Dash, g.CanPlay, null, null, Hover(pb), 16 * s);
         }
 
@@ -716,8 +717,8 @@ namespace GreenFlag.Presentation
             // the dial: a ring with a sweeping hand
             float d = r.height - 34 * s;
             var dial = new Rect(r.x + 12 * s, r.y + 12 * s, d, d);
-            Fill(dial, new Color(0, 0, 0, 0.35f), d / 2);
-            Ring(dial, A(col, 0.9f));
+            Art(dial, UiArt.Dial(Theme));
+            Ring(dial.Expand(-4 * s), A(col, 0.9f));
             float ang = Mathf.PI / 2 - Mathf.PI * 2 * (float)c.Frac;
             LineSeg(dial.center, dial.center + new Vector2(Mathf.Cos(ang), -Mathf.Sin(ang)) * (d * 0.38f), 3 * s, Ink);
             Fill(new Rect(dial.center.x - 3 * s, dial.center.y - 3 * s, 6 * s, 6 * s), Ink, 3 * s);
@@ -752,9 +753,10 @@ namespace GreenFlag.Presentation
                 if (hit.Kind == HitKind.PitButton)
                 {
                     // the big PIT key: amber on dark, lit when requested
-                    Fill(b, on ? Amber : Hex("#2a1d05"), 4 * s);
-                    Stroke(b, live ? Amber : A(Amber, 0.4f), 1.5f * s, 4 * s);
-                    if (hover && !on) Fill(b, A(Amber, 0.12f), 4 * s);
+                    float f0 = Fade;
+                    if (!live) Fade = f0 * 0.5f;
+                    Slice(b, UiArt.Button(Theme, on ? UiButton.Primary : UiButton.ChipOn, AmberRgb, hover && !on), s, UiArt.ButtonMargin);
+                    Fade = f0;
                     Text(b, label, F.Display, 18 * s, on ? PlateInk : live ? Amber : A(Amber, 0.5f), TextAnchor.MiddleCenter);
                 }
                 else
@@ -777,9 +779,10 @@ namespace GreenFlag.Presentation
             var b = R(lay.SkipButton);
             bool on = desk.Skipping, hover = Hover(b);
             float pulse = on ? 0.75f + 0.25f * Mathf.Sin(Time.unscaledTime * 6) : 1;
-            Fill(b, on ? A(FocusBlue, pulse) : Hex("#0c1a2b", 0.94f), 4 * s);
-            Stroke(b, FocusBlue, 1.5f * s, 4 * s);
-            if (hover && !on) Fill(b, A(FocusBlue, 0.12f), 4 * s);
+            float f0 = Fade;
+            if (on) Fade = f0 * pulse;
+            Slice(b, UiArt.Button(Theme, on ? UiButton.Primary : UiButton.ChipOn, new Rgb(FocusBlue.r, FocusBlue.g, FocusBlue.b), hover && !on), s, UiArt.ButtonMargin);
+            Fade = f0;
             var key = view.Pad != null && view.Pad.Active ? PadGlyphs.Of(view.Pad.Style, PadButton.Skip) : "K";
             Text(new Rect(b.x + 12 * s, b.y, b.width - 60 * s, b.height), on ? "SKIPPING » TAKE OVER" : desk.Race.SkipToRestart ? "SKIP TO THE RESTART »" : "SKIP TO NEXT BATTLE »", F.Display, 14 * s, on ? Bg : FocusBlue);
             Text(new Rect(b.x, b.y, b.width - 10 * s, b.height), key, F.Mono, 11 * s, on ? Bg : Muted, TextAnchor.MiddleRight);
@@ -839,8 +842,7 @@ namespace GreenFlag.Presentation
                 {
                     var b = R(box);
                     bool inWin = p.Elapsed >= p.Total && p.Elapsed <= p.Total + p.Window;
-                    Fill(b, inWin ? Green : Hex("#2a1d05"), 5 * s);
-                    Stroke(b, inWin ? Green : Amber, 2 * s, 5 * s);
+                    Slice(b, UiArt.Button(Theme, inWin ? UiButton.Primary : UiButton.ChipOn, inWin ? (Rgb?)null : AmberRgb, false, 7), s, UiArt.ButtonMargin);
                     Text(b, "Release", F.Display, 24 * s, inWin ? GreenInk : Amber, TextAnchor.MiddleCenter);
                 }
             }

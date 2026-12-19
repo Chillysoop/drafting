@@ -514,7 +514,7 @@ namespace GreenFlag.Presentation
         public static void Module(Rect r, float s, string plate = null, string icon = null, Color? edge = null, bool glow = false)
         {
             Rgb? e = edge.HasValue ? new Rgb(edge.Value.r, edge.Value.g, edge.Value.b, 1) : (Rgb?)null;
-            Slice(r, UiArt.Panel(Theme, e, glow), s, UiArt.PanelMargin);
+            Slice(r, UiArt.Panel(Theme, e, glow, r.height > 130 * s), s, UiArt.PanelMargin);
             if (plate != null) PlateTab(r.x + 9 * s, r.y - 8 * s, plate, icon, s);
         }
 

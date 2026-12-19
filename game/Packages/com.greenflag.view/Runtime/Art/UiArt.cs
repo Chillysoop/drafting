@@ -270,7 +270,7 @@ namespace GreenFlag.View
                 Rgb fill, edge;
                 switch (kind)
                 {
-                    case UiButton.Primary: fill = Rgb.Hex("#2fb36a"); edge = Rgb.Hex("#7ee2a8"); break;
+                    case UiButton.Primary: fill = tint ?? Rgb.Hex("#2fb36a"); edge = tint is Rgb pt ? Mix(pt, White, 0.45f) : Rgb.Hex("#7ee2a8"); break;
                     case UiButton.On: fill = Rgb.Hex("#eef1f7"); edge = White; break;
                     case UiButton.ChipOn: fill = tint is Rgb tc ? Mix(Rgb.Hex("#121a2c"), tc, 0.35f) : Rgb.Hex("#eef1f7"); edge = tint ?? White; break;
                     case UiButton.Ghost: fill = new Rgb(0, 0, 0, 0.25f); edge = tv ? Mix(TvEdge, Black, 0.4f) : Rgb.Hex("#26304a"); break;
@@ -281,7 +281,7 @@ namespace GreenFlag.View
                 }
                 if (hover)
                 {
-                    fill = kind == UiButton.Primary ? Rgb.Hex("#3cc77a") : Mix(fill, White, 0.09f);
+                    fill = kind == UiButton.Primary && tint == null ? Rgb.Hex("#3cc77a") : Mix(fill, White, 0.09f);
                     edge = kind == UiButton.Primary || kind == UiButton.On ? edge : Mix(edge, tv ? Gold : Rgb.Hex("#6ea8ff"), 0.6f);
                 }
                 var shape = Cut(x0, y0, x1, y1, cut, cut, cut, cut);
@@ -488,6 +488,117 @@ namespace GreenFlag.View
                 var t = cv.ToTex("UI backdrop " + th);
                 t.Repeat = false;
                 return t;
+            });
+        }
+
+        // ------------------------------------------------------------------ dials
+
+        /// <summary>
+        /// The beat clock's dial: a chrome bezel (light at the top, dark below) round a dark face with twelve ticks, longer at
+        /// the quarters. 'd' is its diameter in design pixels.
+        /// </summary>
+        public static ArtTex Dial(UiTheme th, int d = 64)
+        {
+            return Cached($"dial/{th}/{d}", () =>
+            {
+                var cv = new Canvas(d * D, d * D, D);
+                double c = d / 2.0, ro = c - 0.5;
+                bool tv = th == UiTheme.Broadcast;
+                cv.Shape(Disc(c, c + 1, ro), new Rgb(0, 0, 0, 0.5f));
+                cv.Shape(Disc(c, c, ro), VGrad(0, d, (0, tv ? Rgb.Hex("#e9f0ff") : Rgb.Hex("#9aa4b8")), (0.5, tv ? Rgb.Hex("#6d86bd") : Rgb.Hex("#4a5366")), (1, tv ? Rgb.Hex("#1a2c5c") : Rgb.Hex("#1a1f2b"))));
+                double rf = ro - Math.Max(2.5, d * 0.06);
+                cv.Shape(Disc(c, c, rf), (x, y) =>
+                {
+                    double k = Math.Sqrt((x - c) * (x - c) + (y - c * 0.7) * (y - c * 0.7)) / rf;
+                    return Mix(tv ? Rgb.Hex("#16295a") : Rgb.Hex("#1a2130"), tv ? Rgb.Hex("#050b1c") : Rgb.Hex("#07090e"), (float)Math.Min(1, k * 0.8));
+                });
+                for (int i = 0; i < 12; i++)
+                {
+                    double a = i * Math.PI / 6, len = i % 3 == 0 ? d * 0.13 : d * 0.07, w = i % 3 == 0 ? 1.4 : 0.9;
+                    double ca = Math.Cos(a), sa = Math.Sin(a), r1 = rf - 1.5, r0 = r1 - len;
+                    cv.Shape((x, y) =>
+                    {
+                        double u = (x - c) * sa - (y - c) * -ca, v = (x - c) * ca + (y - c) * sa;   // u along the tick, v across
+                        return u >= r0 && u <= r1 && Math.Abs(v) <= w;
+                    }, new Rgb(1, 1, 1, i % 3 == 0 ? 0.75f : 0.4f));
+                }
+                cv.Shape((x, y) => Disc(c, c, rf)(x, y) && y < c * 0.85 && (x - c) * (x - c) / (rf * rf) + (y - c * 0.35) * (y - c * 0.35) / (rf * rf * 0.3) < 1, new Rgb(1, 1, 1, 0.06f));
+                return cv.ToTex("UI dial " + th + " " + d);
+            });
+        }
+
+        /// <summary>
+        /// The live odds gauge's face, under the coloured half ring Skin draws: a dark half disc with a chrome rim along the arc
+        /// and a tick every 10% inside the ring (longer at 0, 50 and 100). w x h in design pixels, the ring's centre 8/136 of the
+        /// height above the bottom and its outer radius 126/256 of the width, as Skin.GaugeArc.
+        /// </summary>
+        public static ArtTex GaugeFace(UiTheme th, int w = 184, int h = 98)
+        {
+            return Cached($"gauge/{th}/{w}/{h}", () =>
+            {
+                var cv = new Canvas(w * D, h * D, D);
+                double cx = w / 2.0, cy = h - h * 8.0 / 136, ro = w * 126.0 / 256, ky = h / 136.0 / (w / 256.0), ri = ro * 0.8;
+                bool tv = th == UiTheme.Broadcast;
+                Func<double, double, double> rad = (x, y) => Math.Sqrt((x - cx) * (x - cx) + ((y - cy) / ky) * ((y - cy) / ky));
+                cv.Shape((x, y) => y <= cy + 2 && rad(x, y) <= ro + 3, VGrad(0, h, (0, tv ? Rgb.Hex("#c9d8ff") : Rgb.Hex("#6b7488")), (1, tv ? Rgb.Hex("#1a2c5c") : Rgb.Hex("#1a1f2b"))));
+                cv.Shape((x, y) => y <= cy + 1 && rad(x, y) <= ro + 1.2, (x, y) => Mix(tv ? Rgb.Hex("#132552") : Rgb.Hex("#161c28"), tv ? Rgb.Hex("#040915") : Rgb.Hex("#07090e"), (float)Math.Min(1, rad(x, y) / ro)));
+                for (int i = 0; i <= 10; i++)
+                {
+                    double a = Math.PI * (1 - i / 10.0), len = i % 5 == 0 ? ro * 0.13 : ro * 0.07, wd = i % 5 == 0 ? 1.3 : 0.8;
+                    double ca = Math.Cos(a), sa = Math.Sin(a), r1 = ri - 2, r0 = r1 - len;
+                    cv.Shape((x, y) =>
+                    {
+                        double dx = x - cx, dy = -(y - cy) / ky;
+                        double u = dx * ca + dy * sa, v = -dx * sa + dy * ca;
+                        return u >= r0 && u <= r1 && Math.Abs(v) <= wd;
+                    }, new Rgb(1, 1, 1, i % 5 == 0 ? 0.7f : 0.35f));
+                }
+                return cv.ToTex("UI gauge " + th);
+            });
+        }
+
+        /// <summary>
+        /// The dash's top-down car, in white so the engine tints it with the body's condition colour: a see-through body that
+        /// tapers to the nose, a 2 px outline, dark windscreen and rear window, a lighter roof and the spoiler across the tail
+        /// (a kart: an open tray with side pods and a nose cone). Stretched over the body box (about 48 x 120).
+        /// </summary>
+        public static ArtTex CarTop(bool kart)
+        {
+            return Cached("cartop/" + kart, () =>
+            {
+                const int W = 48, H = 120;
+                var cv = new Canvas(W * D, H * D, D);
+                Func<double, double, bool> body;
+                if (!kart)
+                    body = (x, y) =>
+                    {
+                        // narrower at the nose (top) and a little at the tail
+                        double t = y / H, half = W / 2.0 - 1 - (t < 0.12 ? (0.12 - t) * 40 : 0) - (t > 0.92 ? (t - 0.92) * 30 : 0);
+                        return y >= 1 && y <= H - 1 && Math.Abs(x - W / 2.0) <= half && Round(1, 1, W - 1, H - 1, 12)(x, y);
+                    };
+                else
+                    body = (x, y) => Round(W * 0.3, 2, W * 0.7, H - 2, 6)(x, y) || Round(3, H * 0.4, W - 3, H * 0.72, 5)(x, y);
+                var inner = Minus(body, (x, y) => !(body(x - 2, y) && body(x + 2, y) && body(x, y - 2) && body(x, y + 2)));
+                cv.Shape(body, White);                       // the outline: everything, then the inside over it
+                cv.Shape(inner, new Rgb(1, 1, 1, 0.26f), alpha: 1);
+                // the inside replaces the outline's white: paint it again as a cut-out by drawing the see-through fill only
+                var c2 = new Canvas(W * D, H * D, D);
+                c2.Shape(Minus(body, inner), White);
+                c2.Shape(inner, new Rgb(1, 1, 1, 0.24f));
+                if (!kart)
+                {
+                    c2.Shape(Round(W * 0.2, H * 0.26, W * 0.8, H * 0.36, 4), new Rgb(0, 0, 0, 0.55f));   // windscreen
+                    c2.Shape(Round(W * 0.22, H * 0.36, W * 0.78, H * 0.62, 3), new Rgb(1, 1, 1, 0.2f));  // roof
+                    c2.Shape(Round(W * 0.24, H * 0.62, W * 0.76, H * 0.7, 3), new Rgb(0, 0, 0, 0.5f));   // rear window
+                    c2.Shape(Round(W * 0.08, H * 0.92, W * 0.92, H * 0.95, 1), new Rgb(1, 1, 1, 0.8f));  // spoiler
+                    c2.Shape(Round(W * 0.44, H * 0.04, W * 0.56, H * 0.26, 1), new Rgb(1, 1, 1, 0.22f)); // hood stripe
+                }
+                else
+                {
+                    c2.Shape(Disc(W / 2.0, H * 0.5, W * 0.14), new Rgb(0, 0, 0, 0.55f));                 // the driver's helmet
+                    c2.Shape(Round(W * 0.36, H * 0.6, W * 0.64, H * 0.66, 2), new Rgb(1, 1, 1, 0.6f));   // the seat back
+                }
+                return c2.ToTex("UI car top " + (kart ? "kart" : "car"));
             });
         }
 
