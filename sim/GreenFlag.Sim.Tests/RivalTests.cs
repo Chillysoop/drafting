@@ -70,6 +70,15 @@ namespace GreenFlag.Sim.Tests
             c.WrapSeason();
         }
 
+        /// <summary>Board Q172: a rung takes two seasons. Ends one season with this order, stays, and ends the next the same way.</summary>
+        static void EndRung(Career c, params int[] first)
+        {
+            EndSeason(c, first);
+            Assert.DoesNotContain(c.Offers, o => o.Kind == OfferKind.Promote);
+            Assert.True(c.SignContract(c.Offers.FindIndex(o => o.Kind == OfferKind.Stay)));
+            EndSeason(c, first);
+        }
+
         static int Promote(Career c) => c.Offers.FindIndex(o => o.Kind == OfferKind.Promote);
 
         [Fact]
@@ -270,14 +279,21 @@ namespace GreenFlag.Sim.Tests
             int me = c.MeEntrant.Id;
             var names = c.Field.Select(e => e.Name).ToList();
             EndSeason(c, ninaCar.Id, me);
+            // board Q172: the kart champion stays in karts for a second season
+            Assert.Equal(Series.Kart, nina.Series);
+            Assert.DoesNotContain(c.News, n => n.Contains("steps up"));
+            Assert.True(c.SignContract(c.Offers.FindIndex(o => o.Kind == OfferKind.Stay)));
+            ninaCar = c.SeatOf(nina);
+            Assert.NotNull(ninaCar);
+            EndSeason(c, ninaCar.Id, me);
             Assert.Equal(Series.Late, nina.Series);
             Assert.Null(c.SeatOf(nina));
             Assert.Contains(c.News, n => n.StartsWith("Nina Valdez (P1 in karts) steps up to late models"));
             Assert.Contains(c.News, n => n.Contains("Rookie"));
             Assert.True(c.Field.Count(e => !names.Contains(e.Name)) >= 3, "at least three new faces");
-            Assert.Equal(1, nina.Titles);
-            Assert.Equal(2, nina.Path.Count);
-            Assert.StartsWith("Signed for season 2", nina.Path[1]);
+            Assert.Equal(2, nina.Titles);
+            Assert.Equal(2, nina.SeasonsIn(Series.Kart));
+            Assert.StartsWith("Signed for season 3", nina.Path.Last());
             FieldOk(c);
             // you step up too, and she is in your late model field
             Assert.True(c.SignContract(Promote(c)));
@@ -296,12 +312,12 @@ namespace GreenFlag.Sim.Tests
             var nina = c.ClassById("prodigy");
             Assert.Equal(Series.Kart, nina.Series);
             nina.Met = 1;
-            EndSeason(c, c.MeEntrant.Id, c.SeatOf(nina).Id);
+            EndRung(c, c.MeEntrant.Id, c.SeatOf(nina).Id);
             Assert.True(c.SignContract(Promote(c)));
             Assert.Equal(Series.Late, c.Series);
             Assert.NotNull(c.SeatOf(nina));
             Assert.Contains(c.Inbox, m => m.Rid == "prodigy" && (m.Kind == "arrive" || m.Kind == "mate"));
-            EndSeason(c, c.MeEntrant.Id, c.SeatOf(nina).Id);
+            EndRung(c, c.MeEntrant.Id, c.SeatOf(nina).Id);
             Assert.Equal(Series.Stock, nina.Series);
             Assert.True(c.SignContract(Promote(c)));
             Assert.Equal(Series.Stock, c.Series);

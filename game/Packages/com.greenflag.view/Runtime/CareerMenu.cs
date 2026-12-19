@@ -87,6 +87,20 @@ namespace GreenFlag.View
     /// </summary>
     public sealed partial class CareerMenu
     {
+        /// <summary>Board Q172: where you are on a two-season rung, for the garage calendar.</summary>
+        static string LadderNote(Career c)
+        {
+            var nx = SeasonRules.Next(c.Series);
+            if (nx == null) return null;
+            int min = SeasonRules.MinSeasons(c.Series), here = c.SeriesSeason;
+            string one = SeasonRules.SeriesOne(c.Series), up = SeasonRules.SeriesOne(nx.Value);
+            return here < min ? $"{SeasonRules.SeriesName(c.Series)} season {here} of {min}. {Cap(up)} offers open after your {Ordinal(min)} {one} season."
+                : $"{SeasonRules.SeriesName(c.Series)} season {here}. The top 14 in points get {up} offers at the season end.";
+        }
+
+        static string Cap(string s) => string.IsNullOrEmpty(s) ? s : char.ToUpperInvariant(s[0]) + s.Substring(1);
+        static string Ordinal(int n) => n == 1 ? "first" : n == 2 ? "second" : n == 3 ? "third" : n + "th";
+
         public Career Career { get; private set; }
         public CareerScreen Screen { get; private set; } = CareerScreen.Title;
         /// <summary>Set by Go racing (and Retry): the race the engine should run now. The flow clears it when it starts the race.</summary>
@@ -464,7 +478,7 @@ namespace GreenFlag.View
             if (!Personas.Get(PickPersona).Kart)
             {
                 var st = p.Section("Start in", 1, "A stock car persona can start one rung lower, in late models.");
-                st.Chip("title.series:Late", "Late models", PickSeries == Series.Late, note: "Short ovals, a figure-8 and a road course. Pit stops and tire strategy start here. 8 races, then stock car offers for the top 14.");
+                st.Chip("title.series:Late", "Late models", PickSeries == Series.Late, note: "Short ovals, a figure-8 and a road course. Pit stops and tire strategy start here. Two 8-race seasons, then stock car offers for the top 14.");
                 st.Chip("title.series:Stock", "Stock cars", PickSeries != Series.Late, note: "The full stock car schedule, 10 races.");
             }
             BackgroundSection(p);
@@ -598,7 +612,7 @@ namespace GreenFlag.View
 
             StandingsSection(p, 1, $"Season {c.Season} standings", c.StandingsTop(10), c.SeasonResults.Count == 0 ? "No races yet. A win pays 40 points, 2nd 35, then one less per place." : c.PlayoffNow != null ? "The Chase leads the table on playoff points; everyone else on season points." : null);
             // board Q168: the season's calendar, with the variants called out (night, wet, reverse, long, sprint)
-            var cal = p.Section($"Season {c.Season} calendar", 1, c.Series == Series.Stock ? "The premier calendar changes every season: 13 venues, 10 a season." : null);
+            var cal = p.Section($"Season {c.Season} calendar", 1, c.Series == Series.Stock ? "The premier calendar changes every season: 13 venues, 10 a season." : LadderNote(c));
             for (int i = 0; i < c.SeasonLength; i++)
             {
                 var ct = Tracks.ById(c.Calendar[i]);
@@ -946,12 +960,20 @@ namespace GreenFlag.View
                 f.Text((rv.FieldAns > 0 ? $"You won {wins} races, and the field went to work on it over the winter." : "The field found speed over the winter to answer your car.")
                     + $" Every card reads {SimBalance.Engine().GrowRead * up + SimBalance.Engine().AnsRead * ans:0} lower against them (\"Field +{up} on your pace\"). Every upgrade still gains on them.");
             }
+            // board Q172: a lower rung's field finds speed over the winter before your second season there
+            if (!SeasonRules.Grows(rv.Series) && rv.FieldUp > 0)
+            {
+                int up = c.FieldUp.TryGetValue(rv.Series, out var u2) ? u2 : 0;
+                var f = p.Section($"The field got quicker · now +{up} on your pace", 0, null, Red);
+                f.Text($"The {SeasonRules.SeriesOne(rv.Series)} drivers who stayed found speed over the winter. If you stay too, every card reads {SeasonRules.StayRead(rv.Series) * up:0} lower against them (\"Field +{up} on your pace\") and their cars are +{up * SeasonRules.StayCar} on Power, Handling and Aero. It only happens once.");
+            }
             var res = p.Section("Results", 1);
             foreach (var r in c.Results.Where(r => r.Season == rv.Season)) res.Row($"{r.RaceNo}. {r.TrackName}", $"P{r.Finish}{(r.Dnf ? " (DNF)" : "")} from P{r.Start}, expected P{r.Expected} · {CareerRules.TierName(r.Tier)}", TierColor(r.Tier));
             var nx = SeasonRules.Next(rv.Series);
             int ups = c.Offers.Count(o => o.Kind == OfferKind.Promote);
             bool ride = c.Offers.Exists(o => o.Ride);
-            var off = p.Section("Contract offers for next season", 1, nx == null ? "Stay or move to a better team." : ride ? $"Only the top 14 in points get a regular {SeasonRules.SeriesOne(nx.Value)} offer, but one {SeasonRules.SeriesOne(nx.Value)} team has a spare seat for you." : ups > 0 ? $"{ups} {SeasonRules.SeriesOne(nx.Value)} team{(ups > 1 ? "s" : "")} want{(ups > 1 ? "" : "s")} you." : $"No {SeasonRules.SeriesOne(nx.Value)} team called: the top 14 in points get step-up offers.", Amber);
+            bool shut = nx != null && !SeasonRules.StepUpOpen(rv.Series, c.Past.Count(x => x.Series == rv.Series));
+            var off = p.Section("Contract offers for next season", 1, nx == null ? "Stay or move to a better team." : shut ? $"{Cap(SeasonRules.SeriesOne(nx.Value))} teams are watching. Step-up offers open after your {Ordinal(SeasonRules.MinSeasons(rv.Series))} {SeasonRules.SeriesOne(rv.Series)} season, for the top 14 in points." : ride ? $"Only the top 14 in points get a regular {SeasonRules.SeriesOne(nx.Value)} offer, but one {SeasonRules.SeriesOne(nx.Value)} team has a spare seat for you." : ups > 0 ? $"{ups} {SeasonRules.SeriesOne(nx.Value)} team{(ups > 1 ? "s" : "")} want{(ups > 1 ? "" : "s")} you." : $"No {SeasonRules.SeriesOne(nx.Value)} team called: the top 14 in points get step-up offers.", Amber);
             var teams = c.SeriesTeams;
             for (int i = 0; i < c.Offers.Count; i++)
             {

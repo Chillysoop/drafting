@@ -143,10 +143,27 @@ namespace GreenFlag.Sim
         /// course, a reversed road course, a long race and a sprint), on three calendars that rotate by your stock season. Each
         /// calendar keeps the step 42 mix, two superspeedway races, three intermediates, three short tracks and two road courses,
         /// with no venue twice; every venue has come up by the end of your second stock season.</remarks>
+        /// <remarks>Board Q172: karts and late models now run two seasons before the step-up offers, so each has a second
+        /// calendar for its even seasons: the same venues in a new order with a new finale (karts end at Bramble Hill, late
+        /// models at the Crossroads figure-8).</remarks>
         public static IReadOnlyList<string> Calendar(Series s, int season = 1) =>
-            s == Series.Kart ? new[] { "pinek", "bramble", "hollow", "lake", "bramble", "lake" }
-            : s == Series.Late ? new[] { "cedar", "gran", "milll", "cross", "cedar", "ridgel", "milll", "gran" }
+            s == Series.Kart ? KartCalendars[(Math.Max(1, season) - 1) % KartCalendars.Length]
+            : s == Series.Late ? LateCalendars[(Math.Max(1, season) - 1) % LateCalendars.Length]
             : StockCalendars[(Math.Max(1, season) - 1) % StockCalendars.Length];
+
+        /// <summary>Board Q172: the kart calendars, odd seasons then even.</summary>
+        public static readonly string[][] KartCalendars =
+        {
+            new[] { "pinek", "bramble", "hollow", "lake", "bramble", "lake" },
+            new[] { "lake", "hollow", "pinek", "bramble", "lake", "bramble" },
+        };
+
+        /// <summary>Board Q172: the late model calendars, odd seasons then even.</summary>
+        public static readonly string[][] LateCalendars =
+        {
+            new[] { "cedar", "gran", "milll", "cross", "cedar", "ridgel", "milll", "gran" },
+            new[] { "milll", "ridgel", "gran", "cedar", "milll", "gran", "cedar", "cross" },
+        };
 
         /// <summary>Board Q168: the premier calendars, used in turn (season 1, 2, 3, then 1 again).</summary>
         public static readonly string[][] StockCalendars =

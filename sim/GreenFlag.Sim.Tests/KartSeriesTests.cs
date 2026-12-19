@@ -202,8 +202,8 @@ namespace GreenFlag.Sim.Tests
             var k = m.Career;
             Assert.Equal(Career.KartCalendarV4.Skip(had), k.Results.Where(r => r.Season == 1).Skip(had).Select(r => r.TrackId));
             Assert.Equal(2, k.Season);
-            Assert.Equal(CareerRules.Calendar(k.Series), k.Calendar);
-            Assert.Equal(CareerRules.Calendar(k.Series)[0], k.Results.Last().TrackId);
+            Assert.Equal(CareerRules.Calendar(k.Series, k.SeriesSeason), k.Calendar);
+            Assert.Equal(CareerRules.Calendar(k.Series, k.SeriesSeason)[0], k.Results.Last().TrackId);
         }
 
         [Fact]

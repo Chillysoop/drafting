@@ -282,6 +282,15 @@ namespace GreenFlag.Sim
             int wins = SeasonResults.Count(r => !r.Dnf && r.Finish == 1), ans = FieldAns.TryGetValue(Series, out var fa) ? fa : 0;
             if (SeasonRules.Grows(Series) && wins >= SeasonRules.AnsWins && ans < SeasonRules.AnsCap) { FieldAns[Series] = ans + 1; rv.FieldAns = 1; }
             rv.FieldUp = FieldGrow();
+            // board Q172: a lower rung's field gets quicker over the winter too (the stock field grows with your car instead)
+            // (once: past a rung's second season a struggling career doesn't sink further)
+            int su = FieldUp.TryGetValue(Series, out var su0) ? su0 : 0, sd = Math.Max(0, Math.Min(SeasonRules.StayUp, SeasonRules.StayCap(Series) - su));
+            if (!SeasonRules.Grows(Series) && sd > 0)
+            {
+                FieldUp[Series] = su + sd;
+                GrowField(sd * SeasonRules.StayCar);
+                rv.FieldUp = sd;
+            }
             var offers = new List<SponsorDeal>();
             if (rv.Met) offers.Add(new SponsorDeal { Id = sp.Id, Per = rv.RenewPer, Bonus = rv.RenewBonus, Renew = true });
             offers.AddRange(SeasonRules.RollSponsorOffers(Rng, rk, sp?.Id, CareerRules.Econ(Series)));
