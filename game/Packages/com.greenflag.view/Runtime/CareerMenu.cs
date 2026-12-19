@@ -305,7 +305,13 @@ namespace GreenFlag.View
                     Quali = c.StartQuali(QualiCard);
                     Screen = CareerScreen.QualiRun;
                     return true;
-                case "quali.skip": case "quali.giveup":
+                case "quali.skip":
+                    // board Q215: the same tidy, average simmed run as fast weekends, so skipping costs no places
+                    Quali = null;
+                    c.TidyQuali();
+                    Screen = CareerScreen.QualiDone;
+                    return true;
+                case "quali.giveup":
                     Quali = null;
                     c.FinishQuali(null);
                     Screen = CareerScreen.QualiDone;
@@ -886,7 +892,7 @@ namespace GreenFlag.View
                 Sub = $"A rolling start, then {pl.Laps} timed laps ({pl.Checks.Count} corners). At every corner a needle sweeps the brake bar: let go of Space (A on a controller, or the BRAKE button) when it is in the green zone, gold is Perfect. Hold it down early for slow-mo while your Focus lasts. Clean corners in a row build a chain up to ×4. Your time sets where you start.",
             };
             p.Actions.Add(new MenuItem { Kind = MenuKind.Button, Id = "quali.start", Label = "Start the run", Primary = true, Note = QualiCard != null ? CardBook.Get(QualiCard).Name + " starts the race in your discard pile" : null });
-            p.Actions.Add(new MenuItem { Kind = MenuKind.Button, Id = "quali.skip", Label = "Skip: sim an average lap", Note = "The same odds as a grid by car ratings" });
+            p.Actions.Add(new MenuItem { Kind = MenuKind.Button, Id = "quali.skip", Label = "Skip: the crew sims a tidy run", Note = "An average, clean lap: the same as fast weekends" });
             p.Actions.Add(new MenuItem { Kind = MenuKind.Button, Id = "quali.back", Label = "Back to the garage" });
             p.Default = "quali.start";
             var car = p.Section("Your car", 0, "Power, Aero, Handling and Racecraft set your base lap, like the AI's. Driver coaching (Racecraft and Consistency) makes every car quicker here.");
