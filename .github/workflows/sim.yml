@@ -141,6 +141,15 @@ jobs:
             dotnet run --project sim/GreenFlag.Harness -c Release --no-build -- classarc 2 61 6 2
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Off-track events (board Q170, many different events, stories told over several races, a schedule that changes each season)
+        run: |
+          set -o pipefail
+          {
+            echo '### Off-track events: careers through the menus, nights per season, different events, stories and their gaps'
+            echo '```'
+            dotnet run --project sim/GreenFlag.Harness -c Release --no-build -- events 2 40 61
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Saves (step 35, closing and reopening the game after every press must change nothing; old saves load in the tests above)
         run: |
           set -o pipefail

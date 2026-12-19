@@ -135,10 +135,22 @@ namespace GreenFlag.View
                 return;
             }
             var o = p.Section($"Off track tonight · {E.Name}: {E.Who(c, ev)}", 0, $"{E.Blurb} {E.Rounds.Count} question{(E.Rounds.Count > 1 ? "s" : "")}, each a d20 check. Every answer shows its odds and where each bonus comes from.", Amber);
+            var st = c.StoryOf(ev);
+            if (st != null) o.Text(StoryNote(st, E), Violet);
             if (ev.Ri > 0 || ev.Cur != null) o.Text($"Question {ev.Ri + 1} of {E.Rounds.Count}{(ev.Cur != null ? ": a roll is waiting" : "")}.", Dim);
             o.Button("ev.open", ev.Ri > 0 || ev.Cur != null ? "Back to the " + E.Name.ToLowerInvariant() : E.Go, primary: true);
             var walk = c.MoneyFx(E.Walk);
             if (ev.Cur == null) o.Button("ev.walk", E.WalkName + (walk.Empty ? "" : " · " + FxText(walk, ev)));
+        }
+
+        /// <summary>Which part of which story tonight's event is, and how it's gone so far.</summary>
+        static string StoryNote(StoryState st, EventDef E)
+        {
+            var S = OffTrack.StoryById(st.Id);
+            var head = $"Story: {S.Name}, part {E.Part + 1} of {S.Parts.Length}.";
+            if (E.Part == 0) return head + " Walk away and the story ends here.";
+            var line = StoryRules.SoFar(st, S);
+            return head + (line == null ? " Even so far: no bonus or penalty." : $" {(line.V > 0 ? "+1" : "−1")} on every check here: {(line.V > 0 ? "it's gone your way" : "it's gone badly")} so far.") + " Walk away and the story ends.";
         }
 
         // ------------------------------------------------------------------ the event page
@@ -155,7 +167,9 @@ namespace GreenFlag.View
                 Screen = CareerScreen.Event, Eyebrow = $"Off track · {E.Name} · question {ev.Ri + 1} of {E.Rounds.Count}", Title = E.Who(c, ev), Money = Money(c.Money), Notice = Toast,
                 Sub = (x.Fin > 0 ? $"After P{x.Fin}{(x.Dnf ? " (DNF)" : "")} at {x.Track} · expected P{x.Exp} · " : "") + $"{c.Name} · {d.Background.Name} · {(im != null ? DriverRules.Image(im).Name : "Fresh face")} · Hype {d.Hype} of {DriverRules.HypeMax}",
             };
-            var q = p.Section(r.Q, 0, null, Amber);
+            var st = c.StoryOf(ev);
+            if (st != null) p.Eyebrow = $"Off track · {OffTrack.StoryById(st.Id).Name}, part {E.Part + 1} of {OffTrack.StoryById(st.Id).Parts.Length} · question {ev.Ri + 1} of {E.Rounds.Count}";
+            var q = p.Section(r.Q, 0, st != null ? StoryNote(st, E) : null, Amber);
             bool full = c.Info == InfoLevel.Full;
             if (ev.Cur == null)
             {
@@ -282,6 +296,11 @@ namespace GreenFlag.View
             rd.Row($"Grit {d.Score(DAttr.Grit)} ({DriverRules.Sgn(g)})", g != 0 ? $"{DriverRules.Sgn(g * 2)} on every card in the last third of the race" : "no late-race effect");
             rd.Row($"Wits {d.Score(DAttr.Wits)} ({DriverRules.Sgn(w)})", w != 0 ? $"crew calls stay up {DriverRules.Sgn(w)} s" : "no radio effect");
 
+            if (c.Stories.Count > 0)
+            {
+                var sto = p.Section("Stories", 1, "Off-track stories told over several races. How the earlier parts went adds +1 or −1 to every check in the later ones.");
+                foreach (var st in c.Stories) { var S = OffTrack.StoryById(st.Id); sto.Row(S.Name + (st.Who != null ? " · " + st.Who : ""), StoryRules.Status(st, S, c.Results.Count), st.Done ? Dim : Violet); }
+            }
             if (d.Log.Count > 0)
             {
                 var lg = p.Section("Recent checks", 0);

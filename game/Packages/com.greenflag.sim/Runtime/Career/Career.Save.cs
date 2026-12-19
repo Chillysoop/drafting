@@ -16,7 +16,7 @@ namespace GreenFlag.Sim
         {
             [typeof(Career)] = new[] { "Name", "Persona", "Series", "Diff", "Info", "Stakes", "Survive", "Money", "Season", "RaceIdx", "Over", "Base", "Collection", "Deck", "PartsOwned", "Equipped", "Tune", "Hist", "TrackDecks", "Results", "ShopPart", "ShopRerolls", "shopRolled", "Reward", "DeckNote", "deckFor", "Seed", "Rng", "StartCar", "FieldUp", "FieldAns",
                 "Field", "Pts", "Contract", "Sponsor", "SponsorOffers", "Objectives", "RivalId", "Past", "Review", "Offers", "Ladder", "Qual", "QualRunning", "-ContractNote", "Cal",
-                "Driver", "Event", "EventsHeld", "Staff", "Hire", "hireFor", "Poach", "Poached",
+                "Driver", "Event", "EventsHeld", "Stories", "EventsSeen", "Staff", "Hire", "hireFor", "Poach", "Poached",
                 "Class", "ClassRng", "Inbox", "msgN", "News", "-RivalsOn" },
             // Deck, Parts and Tune on the career's base loadout are always empty or unused: Loadout() fills them from the career
             [typeof(PlayerLoadout)] = new[] { "Car", "CrewChief", "Spotter", "Engineer", "PitCrew", "PitDeck", "Grit", "Wits", "Radio", "Crew", "-Deck", "-Parts", "-Tune", "-DriverMom" },
@@ -190,6 +190,20 @@ namespace GreenFlag.Sim
         }
         /// <summary>Save format 9 to 10 (board Q160): no field growth yet (it catches up before the next race).</summary>
         /// <summary>Save format 10 to 11 (board Q164): no answer points yet (the next winning season earns the first).</summary>
+        /// <summary>Format 11 to 12 (board Q170): no stories started yet, and this season's events count as seen. The season's event schedule is drawn from the seed, so
+        /// a season under way just follows the new random schedule from the next race on.</summary>
+        public static JsonValue MigrateV11(JsonValue c)
+        {
+            if (c["stories"].IsNull) c.Set("stories", JsonValue.Arr());
+            if (c["eventsSeen"].IsNull)
+            {
+                // what the save still knows: this season's events count as seen once
+                var o = JsonValue.Obj();
+                foreach (var id in c["eventsHeld"].Strings().Distinct().OrderBy(x => x, StringComparer.Ordinal)) o.Set(id, c["eventsHeld"].Strings().Count(x => x == id));
+                c.Set("eventsSeen", o);
+            }
+            return c;
+        }
         public static JsonValue MigrateV10(JsonValue c) { if (c["fieldAns"].IsNull) c.Set("fieldAns", JsonValue.Obj()); return c; }
         public static JsonValue MigrateV9(JsonValue c) { if (c["fieldUp"].IsNull) c.Set("fieldUp", JsonValue.Obj()); return c; }
         public static JsonValue MigrateV8(JsonValue c) { if (c["startCar"].IsNull) c.Set("startCar", c["base"]["car"]); return c; }

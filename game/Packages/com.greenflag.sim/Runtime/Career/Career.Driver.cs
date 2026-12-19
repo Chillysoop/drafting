@@ -25,6 +25,10 @@ namespace GreenFlag.Sim
         public OffTrackEvent Event;
         /// <summary>The events held this season, so most come once a season.</summary>
         public List<string> EventsHeld = new List<string>();
+        /// <summary>Every story you've started (board Q170): running ones and finished ones. Each comes once a career.</summary>
+        public List<StoryState> Stories = new List<StoryState>();
+        /// <summary>How many times each event has come up in your career (board Q170): the draw favors ones you haven't had.</summary>
+        public Dictionary<string, int> EventsSeen = new Dictionary<string, int>();
 
         /// <summary>Off-track money is written at stock car pay; it scales with the series' pay like everything else (board Q121).</summary>
         public double MoneyK => CareerRules.Econ(Series) / CareerRules.Econ(Series.Stock);
@@ -64,22 +68,54 @@ namespace GreenFlag.Sim
             res.LvlUp = Driver.AddXp(DriverRules.XpRace).Count;
         }
 
-        /// <summary>Puts up tonight's event, if the season has one after this many races: the fixed slots (press, dinner,
-        /// contract talk) or a draw from the events that fit the last race.</summary>
+        /// <summary>This season's off-track schedule (board Q170): the races an event follows, with the dinner and the
+        /// contract talk placed. Drawn from the career's seed and the season, so it never needs saving.</summary>
+        public List<(int after, string fixedId)> EventPlan() => OffTrack.Plan(Series, SeasonLength, Seed * 2654435761u ^ (uint)Season * 0x9E3779B1u ^ 0xE7E47u);
+
+        /// <summary>Puts up tonight's event, if the season's schedule has one after this many races. A story part that is
+        /// due takes an open slot first; the dinner (with a sponsor) and the contract talk keep theirs; any other slot draws
+        /// from the events that fit the last race. A story opener can only come while no other story is running.</summary>
         void RollEvent()
         {
             Event = null;
-            var slot = OffTrack.Slots(Series).FirstOrDefault(s => s.after == RaceIdx);
+            var slot = EventPlan().FirstOrDefault(s => s.after == RaceIdx);
             if (slot.after == 0) return;
             var res = SeasonResults.LastOrDefault();
             var ctx = CtxFrom(res);
             var rng = new SimRng(RaceSeed ^ 0x0FF7A3u);
-            string id = slot.fixedId ?? OffTrack.Pick(this, ctx, EventsHeld, rng);
-            if (id == null || (id == "dinner" && Sponsor == null)) return;
+            string id = slot.fixedId == "dinner" && Sponsor == null ? null : slot.fixedId;
+            var due = id == null ? Stories.FirstOrDefault(s => !s.Done && s.Due <= Results.Count) : null;
+            if (due != null) id = OffTrack.StoryById(due.Id).Parts[due.Part];
+            bool running = Stories.Any(s => !s.Done);
+            if (id == null) id = OffTrack.Pick(this, ctx, EventsHeld, rng, Stories.Select(s => s.Id).ToList(), openers: !running, seen: EventsSeen);
+            if (id == null) return;
             ctx.Ev = id;
             int rating = SeriesTeams[Team].Rating;
             Event = new OffTrackEvent { Id = id, Season = Season, After = RaceIdx, Ctx = ctx, Ceil = R50(SeasonRules.SeriesPay(Series) * rating * (1.4 + 0.6 * rng.NextDouble())) };
             EventsHeld.Add(id);
+            EventsSeen[id] = EventsSeen.TryGetValue(id, out var n) ? n + 1 : 1;
+            var E = Event.Def;
+            if (E.Story != null && E.Part == 0 && Stories.All(s => s.Id != E.Story))
+                Stories.Add(new StoryState { Id = E.Story, Season = Season, Due = Results.Count, Who = OffTrack.StoryById(E.Story).Who?.Invoke(this, ctx) });
+        }
+
+        // ------------------------------------------------------------------ stories (board Q170)
+
+        /// <summary>The story tonight's event belongs to, or null.</summary>
+        public StoryState StoryOf(OffTrackEvent ev) => ev?.Def.Story == null ? null : Stories.FirstOrDefault(s => s.Id == ev.Def.Story);
+
+        /// <summary>A part of a story ends: walking away ends the story; otherwise its score is kept and the next part is due
+        /// 2 or 3 races later (it waits for the next open slot, into next season if it must).</summary>
+        void StoryStep(OffTrackEvent ev)
+        {
+            var st = StoryOf(ev);
+            if (st == null || st.Done || ev.Def.Part != st.Part) return;
+            var S = OffTrack.StoryById(st.Id);
+            if (ev.Walked) { st.Done = st.Walked = true; return; }
+            st.Scores.Add(ev.Hist.Where(h => !h.Auto).Sum(h => StoryRules.Points(h.Tier)));
+            st.Part++;
+            if (st.Part >= S.Parts.Length) { st.Done = true; return; }
+            st.Due = Results.Count + new SimRng(RaceSeed ^ 0x5709u ^ Hash(st.Id)).Range(S.GapLo, S.GapHi + 1);
         }
 
         // ------------------------------------------------------------------ the event
@@ -94,6 +130,12 @@ namespace GreenFlag.Sim
             var b = DriverRules.Start(Driver, o.Skill, o.Dc, ev?.Ctx, o.TX, o.TY, o.Sig);
             var s = ev?.Def.Sit?.Invoke(this, ev, o);
             if (s != null) { b.L.AddRange(s.L); b.Dcl.AddRange(s.Dcl); b.Adv.AddRange(s.Adv); b.Dis.AddRange(s.Dis); }
+            var st = StoryOf(ev);
+            if (st != null && ev.Def.Part > 0)
+            {
+                var line = StoryRules.SoFar(st, OffTrack.StoryById(st.Id));
+                if (line != null) b.L.Add(line);
+            }
             if (hype) b.Adv.Add("Spent 1 Hype");
             return DriverRules.Finish(b);
         }
@@ -168,7 +210,7 @@ namespace GreenFlag.Sim
         {
             var ev = Event;
             ev.Ri++;
-            if (ev.Ri >= ev.Def.Rounds.Count) ev.Done = true;
+            if (ev.Ri >= ev.Def.Rounds.Count) { ev.Done = true; StoryStep(ev); }
         }
 
         /// <summary>Skips the rest of the event at its stated cost (not with a roll on the table).</summary>
@@ -178,6 +220,7 @@ namespace GreenFlag.Sim
             if (ev == null || ev.Done || ev.Cur != null) return false;
             ApplyFx(MoneyFx(ev.Def.Walk), ev);
             ev.Walked = ev.Done = true;
+            StoryStep(ev);
             return true;
         }
 
@@ -206,7 +249,7 @@ namespace GreenFlag.Sim
                 if (fx.Bonus != 0) Sponsor.Bonus = Math.Max(0, Sponsor.Bonus + fx.Bonus);
             }
             if (fx.Sal != null && ev != null) { Contract.Per = R50(ev.Ceil * fx.Sal.Value); Contract.Since = Season; }
-            if (fx.Mom != 0) d.NextMom = Math.Min(DriverRules.MomMax, d.NextMom + fx.Mom);
+            if (fx.Mom != 0) d.NextMom = (int)SimMath.Clamp(d.NextMom + fx.Mom, 0, DriverRules.MomMax);
             if (fx.Clause != null)
             {
                 // since step 39 the crew chief is a person and Base.CrewChief follows them, so the clause levels them up (step 40 fix:

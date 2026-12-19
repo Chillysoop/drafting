@@ -146,7 +146,31 @@ namespace GreenFlag.Sim
         static JsonValue NegJson(NegResult n) => n == null ? JsonValue.Null : JsonValue.Obj().Set("kept", n.Kept).Set("other", n.Other).Set("mod", n.Mod).Set("dc", n.Dc).Set("total", n.Total).Set("tier", n.Tier.ToString()).Set("txt", n.Txt);
         static NegResult NegFrom(JsonValue j) => j.IsNull ? null : new NegResult { Kept = j["kept"].Int(), Other = j["other"].Int(), Mod = j["mod"].Int(), Dc = j["dc"].Int(), Total = j["total"].Int(), Tier = j["tier"].Enum(CheckTier.Mixed), Txt = j["txt"].Str("") };
 
-        void DriverToJson(JsonValue j) => j.Set("driver", DriverJson(Driver)).Set("event", EventJson(Event)).Set("eventsHeld", JsonValue.Of(EventsHeld));
+        void DriverToJson(JsonValue j) => j.Set("driver", DriverJson(Driver)).Set("event", EventJson(Event)).Set("eventsHeld", JsonValue.Of(EventsHeld)).Set("stories", StoriesJson(Stories)).Set("eventsSeen", SeenJson(EventsSeen));
+
+        static JsonValue SeenJson(Dictionary<string, int> d) { var o = JsonValue.Obj(); foreach (var kv in d.OrderBy(k => k.Key, StringComparer.Ordinal)) o.Set(kv.Key, kv.Value); return o; }
+
+        /// <summary>Board Q170: the stories you've started.</summary>
+        public static JsonValue StoriesJson(List<StoryState> ss)
+        {
+            var a = JsonValue.Arr();
+            foreach (var s in ss) a.Add(JsonValue.Obj().Set("id", s.Id).Set("who", s.Who == null ? JsonValue.Null : JsonValue.Of(s.Who)).Set("part", s.Part).Set("due", s.Due).Set("season", s.Season)
+                .Set("done", s.Done).Set("walked", s.Walked).Set("scores", Ints(s.Scores.ToArray())));
+            return a;
+        }
+
+        public static List<StoryState> StoriesFrom(JsonValue j)
+        {
+            var o = new List<StoryState>();
+            foreach (var s in j.Items)
+            {
+                var st = new StoryState { Id = s["id"].Str(), Who = s["who"].IsNull ? null : s["who"].Str(), Part = s["part"].Int(), Due = s["due"].Int(), Season = s["season"].Int(1), Done = s["done"].Bool(), Walked = s["walked"].Bool(), Scores = IntsFrom(s["scores"]) };
+                var S = OffTrack.StoryById(st.Id);
+                if (st.Part < 0 || st.Part > S.Parts.Length || (!st.Done && st.Part >= S.Parts.Length)) throw new FormatException($"Save file: the story {S.Name} has no part {st.Part + 1}");
+                o.Add(st);
+            }
+            return o;
+        }
 
         void DriverFromJson(JsonValue j)
         {
@@ -154,6 +178,9 @@ namespace GreenFlag.Sim
             Event = EventFrom(j["event"]);
             EventsHeld = j["eventsHeld"].Strings();
             foreach (var id in EventsHeld) OffTrack.Get(id);
+            Stories = StoriesFrom(j["stories"]);
+            EventsSeen = new Dictionary<string, int>();
+            foreach (var kv in j["eventsSeen"].Fields) { OffTrack.Get(kv.Key); EventsSeen[kv.Key] = kv.Value.Int(); }
         }
 
         /// <summary>

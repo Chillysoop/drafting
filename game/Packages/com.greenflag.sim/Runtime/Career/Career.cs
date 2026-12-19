@@ -525,6 +525,8 @@ namespace GreenFlag.Sim
             c.Driver = Driver.Clone();
             c.Event = Event == null ? null : EventFrom(EventJson(Event));
             c.EventsHeld = new List<string>(EventsHeld);
+            c.Stories = Stories.Select(x => x.Clone()).ToList();
+            c.EventsSeen = new Dictionary<string, int>(EventsSeen);
             c.Staff = Staff.ToDictionary(kv => kv.Key, kv => kv.Value.Clone());
             c.Hire = Hire.Select(h => h.Clone()).ToList();
             c.Poach = Poach?.Clone();
