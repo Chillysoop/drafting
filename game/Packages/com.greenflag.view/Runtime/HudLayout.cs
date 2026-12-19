@@ -7,7 +7,7 @@ namespace GreenFlag.View
     public enum HitKind
     {
         None, Card, Sort, Family, AllFamilies, FadeRisk, PlayButton, TossBin, Pause,
-        PitButton, Strategy, CautionCall, PitCard, PitAuto, PitGo, PitRelease,
+        PitButton, Strategy, CautionCall, PitCard, PitAuto, PitGo, PitRelease, Skip,
         RadioTake, RadioPass,
     }
 
@@ -33,6 +33,9 @@ namespace GreenFlag.View
         public Box Dash, Gauge, PlayButton, Clock, PitDock, PitButton, Hand, Chips, Console, FocusBar, ComboBar, TossBin, Tiles, Booth, Toast, PitStop, PauseBox;
         /// <summary>The radio lane, just above the console (zero height when the radio is quiet), and its two buttons.</summary>
         public Box Radio;
+        /// <summary>Board Q173: the skip-to-the-next-battle key, just above the pit module (in PitBoxes while it is up).</summary>
+        public Box SkipButton;
+        public bool SkipShown;
         public readonly List<(Hit hit, Box box, string label)> RadioBoxes = new List<(Hit, Box, string)>();
         /// <summary>Let go of a dragged card above this line to play it.</summary>
         public double PlayLine;
@@ -80,6 +83,9 @@ namespace GreenFlag.View
             LayCards(d);
             LayChips(d);
             LayPit(d, ro);
+            SkipButton = new Box(PitDock.X, PitDock.Y - 8 * s - 40 * s, side, 40 * s);
+            SkipShown = d.Race.SkipOn && d.CanSkip && d.Race.PitGame == null;
+            if (SkipShown) PitBoxes.Add((new Hit(HitKind.Skip), SkipButton, d.Skipping ? "Skipping: take over" : d.Race.SkipToRestart ? "Skip to the restart" : "Skip to next battle"));
         }
 
         HudReadouts last;
@@ -212,7 +218,7 @@ namespace GreenFlag.View
         }
     }
 
-    public enum HudKey { Space, Shift, Escape, Pause, Odds, Pit, Release, Digit, RadioTake, RadioPass }
+    public enum HudKey { Space, Shift, Escape, Pause, Odds, Pit, Release, Digit, RadioTake, RadioPass, Skip }
 
     /// <summary>
     /// Turns pointer and key events into PlayDesk calls, through the layout's hit test. The Unity HUD forwards the engine's
@@ -258,6 +264,7 @@ namespace GreenFlag.View
                 case HitKind.PitRelease: desk.PitRelease(); break;
                 case HitKind.RadioTake: desk.TakeCall(); break;
                 case HitKind.RadioPass: desk.PassCall(); break;
+                case HitKind.Skip: desk.Skip(); break;
             }
         }
 
@@ -283,7 +290,7 @@ namespace GreenFlag.View
         }
 
         /// <summary>Space hold-to-play (Shift held cancels the release), Esc, P pause, O odds, B pit, R release, 1-9 cards, Y / N
-        /// answer the radio.</summary>
+        /// answer the radio, K skip to the next battle (board Q173).</summary>
         public void Key(HudKey k, bool down, bool shift = false, int digit = 0)
         {
             switch (k)
@@ -307,6 +314,7 @@ namespace GreenFlag.View
                 case HudKey.Digit: if (down) desk.Key(digit); break;
                 case HudKey.RadioTake: if (down) desk.TakeCall(); break;
                 case HudKey.RadioPass: if (down) desk.PassCall(); break;
+                case HudKey.Skip: if (down) desk.Skip(); break;
             }
         }
     }

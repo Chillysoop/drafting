@@ -150,6 +150,15 @@ jobs:
             dotnet run --project sim/GreenFlag.Harness -c Release --no-build -- ladder 1 32 61 smart
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Fast weekends and skip (board Q173, one-screen race weekend, skip to the next battle and to the restart)
+        run: |
+          set -o pipefail
+          {
+            echo '### Fast weekends and skip: race time skipped and what it costs, presses a race with and without fast weekends'
+            echo '```'
+            dotnet run --project sim/GreenFlag.Harness -c Release --no-build -- weekend 2 61 6
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Off-track events (board Q170, many different events, stories told over several races, a schedule that changes each season)
         run: |
           set -o pipefail

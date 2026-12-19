@@ -30,6 +30,8 @@ namespace GreenFlag.View
         public uint QualiSeed = 1;
         /// <summary>False stops it on the season-end screen instead of signing an offer (for screenshots of that screen).</summary>
         public bool SignContracts = true;
+        /// <summary>Fast weekends (board Q173): run its own qualifying (QualiSkill) instead of the simmed lap Go racing takes.</summary>
+        public bool FastQuali;
         int builtFor = -1;
 
         /// <summary>Presses one button. Returns false when it has nothing to press (a race is waiting to be run).</summary>
@@ -138,8 +140,23 @@ namespace GreenFlag.View
                         .Select(i => (i.Id, cost: c.StatCost(i.Id.Substring(4)))).Where(x => c.Money - x.cost >= Reserve).OrderBy(x => x.cost).ThenBy(x => x.Id, StringComparer.Ordinal).FirstOrDefault();
                     if (buy.Id != null) return buy.Id;
                     if (p.CanPress("part.buy") && c.Money - CareerRules.PartPrice >= Reserve) return "part.buy";
+                    if (c.Fast) return "weekend";   // board Q173: done shopping, back to the one-screen weekend
                     if (builtFor != Key(c)) return "deck";
                     return p.CanPress("go") ? "go" : "deck";
+                }
+                // board Q173: the fast weekend. Answers what waits like the garage does, opens the garage only to shop,
+                // then one Go racing (the crew's deck, an average lap or QualiSkill's own run).
+                case CareerScreen.Weekend:
+                {
+                    if (c.Event != null && !c.Event.Done) return "ev.open";
+                    if (c.Driver.Pts > 0) return "drv";
+                    if ((c.Poach != null && !c.Poach.Done) || c.PerksWaiting > 0) return "crew";
+                    if (!SkipRivals && c.Unanswered > 0) return "rivals";
+                    bool shop = CareerRules.Shop.Any(st => c.CantBuyStat(st.Id) == null && c.Money - c.StatCost(st.Id) >= Reserve)
+                                || (c.ShopPart != null && c.Money >= CareerRules.PartPrice && c.Money - CareerRules.PartPrice >= Reserve);
+                    if (shop) return "garage";
+                    if (FastQuali && QualiSkill != null && p.CanPress("fast.quali")) return "fast.quali";
+                    return "fast.go";
                 }
                 case CareerScreen.Reward:
                 {
