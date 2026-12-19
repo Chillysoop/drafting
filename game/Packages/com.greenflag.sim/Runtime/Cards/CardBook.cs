@@ -21,12 +21,18 @@ namespace GreenFlag.Sim
             ["k_tow"] = "tuck_in", ["k_push"] = "bump_draft", ["k_pullout"] = "side_draft", ["k_show"] = "dive_bomb", ["k_switch"] = "crossover",
             ["k_outside"] = "high_line", ["k_owninside"] = "high_line", ["k_latebrake"] = "send_it", ["k_door"] = "bump_run", ["k_cover"] = "block",
             ["k_smooth"] = "save_tires", ["k_limit"] = "push_limit", ["k_board"] = "spotter_focus",
+            // board Q169
+            ["k_pair"] = "ride_bumper", ["k_cutback"] = "late_apex", ["k_dummy"] = "fake_switch", ["k_squeeze"] = "pinch_exit", ["k_door_shut"] = "cover_bottom",
+            ["k_tires_in"] = "feather", ["k_kerb"] = "pedal_down", ["k_wrench"] = "cool_brakes", ["k_breath"] = "chief_plan", ["k_kamikaze"] = "apron_dive",
+            ["k_train_boss"] = "freight_train", ["k_smooth_op"] = "long_run_setup", ["k_last_corner"] = "last_lap_lunge",
         };
 
         static CardBook()
         {
             foreach (var c in StockCards.All()) Add(c);
             foreach (var c in KartCards.All()) { c.Zone = CardRules.ZoneOf(c.Family); Add(c); }
+            foreach (var c in PoolCards.All()) Add(c);
+            foreach (var c in KartPoolCards.All()) { c.Zone = CardRules.ZoneOf(c.Family); Add(c); }
         }
 
         static void Add(CardDef c)

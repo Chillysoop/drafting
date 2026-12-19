@@ -21,7 +21,7 @@ namespace GreenFlag.Sim
         void RulesOdds(CardDef cd, CardCtx c, OddsBuilder R)
         {
             if (!RulesOn) return;
-            var f = cd.Family; var id = cd.Id; var s = c.Seg;
+            var f = cd.Family; var id = cd.RuleId; var s = c.Seg;
             switch (Track.Kind)
             {
                 case TrackKind.Superspeedway:
@@ -65,7 +65,7 @@ namespace GreenFlag.Sim
         /// </summary>
         void CondOdds(CardDef cd, CardCtx c, OddsBuilder R)
         {
-            var f = cd.Family; var id = cd.Id;
+            var f = cd.Family; var id = cd.RuleId;
             switch (Track.Cond)
             {
                 case TrackCond.Night:

@@ -64,8 +64,9 @@ namespace GreenFlag.Harness
                     case "stockseason": return StockSeason.Run(int.Parse(Arg(args, 1, "10")), int.Parse(Arg(args, 2, "2")), uint.Parse(Arg(args, 3, "61")), Arg(args, 4, "on") != "off");
                     case "classarc": return ClassArc.Run(int.Parse(Arg(args, 1, "2")), uint.Parse(Arg(args, 2, "61")), int.Parse(Arg(args, 3, "6")), int.Parse(Arg(args, 4, "2")));
                     case "lateseason": return LateSeason.Run(int.Parse(Arg(args, 1, "10")), int.Parse(Arg(args, 2, "2")), uint.Parse(Arg(args, 3, "61")), Arg(args, 4, "on") != "off");
+                    case "pool": return Pool.Run(int.Parse(Arg(args, 1, "4")), uint.Parse(Arg(args, 2, "61")), Arg(args, 3, "all"));
                     case "json": return Json(int.Parse(Arg(args, 1, "40")), Arg(args, 2, "drafter"), Arg(args, 3, "0,1,2"), Arg(args, 4, "none,smart,spam"), Arg(args, 5, "parity.json"), uint.Parse(Arg(args, 6, "1000")));
-                    default: Console.Error.WriteLine("usage: race [track] [seed] [policy] [persona] | batch [n] [tracks] [policy] [persona] | check [n] | parity [baseline] [n] [styles] | json [n] [personas] [tracks] [styles] [out] [seed] | frames [track] [seed] [out.html] [n] [style] | wrecks [track] [seed] [out.html] [style] [n] | mouse [tracks] [n] [persona] [seed] | pad [tracks] [n] [persona] [seed] [xbox|playstation|nintendo|keyboard] | hud [track] [seed] [out.html] [n] | career [races] [persona] [seed] | menus [persona] [seed] [out.html] | kartseason [n] [seasons] [seed] [on|off] | lateseason [n] [seasons] [seed] [on|off] | stockseason [n] [seasons] [seed] [on|off] | classarc [n] [seed] [maxSeasons] [grudgeSeasons]"); return 2;
+                    default: Console.Error.WriteLine("usage: race [track] [seed] [policy] [persona] | batch [n] [tracks] [policy] [persona] | check [n] | parity [baseline] [n] [styles] | json [n] [personas] [tracks] [styles] [out] [seed] | frames [track] [seed] [out.html] [n] [style] | wrecks [track] [seed] [out.html] [style] [n] | mouse [tracks] [n] [persona] [seed] | pad [tracks] [n] [persona] [seed] [xbox|playstation|nintendo|keyboard] | hud [track] [seed] [out.html] [n] | career [races] [persona] [seed] | menus [persona] [seed] [out.html] | kartseason [n] [seasons] [seed] [on|off] | lateseason [n] [seasons] [seed] [on|off] | stockseason [n] [seasons] [seed] [on|off] | classarc [n] [seed] [maxSeasons] [grudgeSeasons] | pool [n] [seed] [htl,sprint,packs]"); return 2;
                 }
             }
             catch (Exception e) { Console.Error.WriteLine(e); return 1; }
@@ -87,6 +88,8 @@ namespace GreenFlag.Harness
             var bot = new GreenFlag.View.MenuBot { QualiSkill = quali == "skip" ? null : quali };
             Console.WriteLine("race track    fin exp start tier          purse bonus total    bank  plays  obj  pts rank   then: card pick, part pick, cards owned");
             int bad = 0, shown = 0;
+            var plays = new Dictionary<string, Dictionary<string, int>>();
+            var racesIn = new Dictionary<string, int>();
             void Show()
             {
                 var c = m.Career;
@@ -138,6 +141,13 @@ namespace GreenFlag.Harness
                 if (m.RaceWanted == null) { Console.Error.WriteLine("the menus stalled on " + m.Screen); return 1; }
                 var (desk, _) = GreenFlag.View.MousePlayer.Play(new Race(m.TakeRace()));
                 if (!desk.Race.Done) bad++;
+                {
+                    // board Q169: card plays by series (the Hold the Line share, how much of the new pool gets played)
+                    var sr = desk.Race.Track.Kart ? "karts" : desk.Race.Track.Late ? "late" : "stock";
+                    if (!plays.TryGetValue(sr, out var pd)) plays[sr] = pd = new Dictionary<string, int>();
+                    foreach (var kv in desk.Race.CardStats.ByCard) { pd.TryGetValue(kv.Key, out int v); pd[kv.Key] = v + kv.Value[5]; }
+                    racesIn[sr] = (racesIn.TryGetValue(sr, out int rn) ? rn : 0) + 1;
+                }
                 var res = m.RaceFinished(desk.Race);
                 var c = m.Career; var R = c.Reward;
                 int bought = bot.Bought;
@@ -146,6 +156,14 @@ namespace GreenFlag.Harness
                 Console.WriteLine($"     {"",-62} {(R.Picked == "skip" ? "skip +$1,000" : CardBook.Get(R.Picked).Name),-21} {(R.PartPicked != null ? Parts.Get(R.PartPicked).Name : "-"),-17} {c.Collection.Count,3} cards owned");
             }
             var k = m.Career;
+            foreach (var kv in plays)
+            {
+                int tot = kv.Value.Values.Sum(), n = racesIn[kv.Key];
+                kv.Value.TryGetValue("hold_line", out int hl);
+                int pool = kv.Value.Where(x => !CardBookSlice.Has(x.Key)).Sum(x => x.Value);
+                Console.WriteLine($"card plays, {kv.Key}: {n} races, {(double)tot / Math.Max(1, n):F1} a race, Hold the Line {100.0 * hl / Math.Max(1, tot):F0}%, new pool cards {100.0 * pool / Math.Max(1, tot):F0}%, {kv.Value.Count} different; "
+                    + string.Join(", ", kv.Value.OrderByDescending(x => x.Value).Take(10).Select(x => $"{x.Key} {100.0 * x.Value / Math.Max(1, tot):F0}%")));
+            }
             Console.WriteLine($"ladder: {string.Join(" > ", k.Ladder.Select(SeasonRules.SeriesName))}; season {k.Season} race {k.RaceIdx + 1}; qualifying runs {bot.QualiRuns}, average start P{k.Results.Average(r => r.Start):F1}; contracts signed {bot.Contracts}");
             Console.WriteLine($"after {k.Results.Count} races: {k.Money:N0} in the bank, {k.Collection.Count} cards, parts {string.Join(", ", k.PartsOwned)}, upgrades bought {bot.Bought}, dealer parts {bot.PartsBought}, menu presses {bot.Presses}");
             Console.WriteLine($"car: power {k.Car.Power} handling {k.Car.Handling} aero {k.Car.Aero} durability {k.Car.Durability} racecraft {k.Car.Racecraft} defense {k.Car.Defense} consistency {k.Car.Consistency} tires {k.Car.TireMgmt}");
@@ -154,6 +172,19 @@ namespace GreenFlag.Harness
             Console.WriteLine($"driver: {dv.Background.Name} level {dv.Lvl} ({dv.Xp} XP), {string.Join(" ", Enum.GetValues(typeof(DAttr)).Cast<DAttr>().Select(x => DriverRules.AttrAbbr[(int)x] + " " + dv.Score(x)))}, image {(dv.Image != null ? DriverRules.Image(dv.Image).Name : "fresh face")} ({dv.ImgX},{dv.ImgY}), Hype {dv.Hype}, fans {dv.Fans}, respect {dv.Respect}; off-track checks {bot.Checks} (made {dv.Log.Count(l => l.Tier <= CheckTier.Success)} of the last {dv.Log.Count}), negotiations {bot.Negotiations}, points spent {bot.Points}");
             Console.WriteLine($"crew: {string.Join(", ", CrewRules.Roles.Select(r => { var cm = k.Staff[r]; return $"{CrewRules.Name(r).ToLowerInvariant()} {cm.Name} L{cm.Lvl}{(cm.Trait != null ? " " + cm.Trait : "")}{(cm.Wage > 0 ? $" ${cm.Wage}" : "")} perks {string.Concat(cm.Perks)}"; }))}; wages paid {k.Results.Sum(r => r.Wages):N0}; crew XP {k.Results.Sum(r => r.CrewXp.Values.Sum())}; perks picked {bot.Perks}; rival offers: talked {bot.Talked}, matched {bot.Matched}, let go {bot.LetGo}; pit deck {k.Base.PitDeck.Count(x => x.EndsWith("+"))} upgraded");
             return bad == 0 ? 0 : 1;
+        }
+
+        /// <summary>The browser slice's 38 cards (everything else is the board Q169 pool).</summary>
+        static class CardBookSlice
+        {
+            static readonly HashSet<string> ids = new HashSet<string>
+            {
+                "tuck_in", "bump_draft", "side_draft", "slingshot", "draft_train", "dive_bomb", "high_line", "bump_run", "crossover", "block", "clear_air",
+                "save_tires", "push_limit", "hot_laps", "spotter_focus", "regroup", "restart_jump", "choose_lane", "fast_stop", "send_it", "stay_out",
+                "evade", "hold_line", "reel_in", "tape_grille",
+                "k_tow", "k_push", "k_pullout", "k_show", "k_switch", "k_outside", "k_owninside", "k_latebrake", "k_door", "k_cover", "k_smooth", "k_limit", "k_board",
+            };
+            public static bool Has(string id) => ids.Contains(id);
         }
 
         /// <summary>Card play styles: hands (holds a hand, never plays; the browser harness's "none") and the browser harness's bots (Bots.Styles).</summary>

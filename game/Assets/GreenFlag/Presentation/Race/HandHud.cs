@@ -609,7 +609,7 @@ namespace GreenFlag.Presentation
             // MOMENTUM and HEAT: state word, LCD count, five cells
             Meter5(mom, "Momentum", "mom", d.Momentum, Amber, d.MomThreat, d.MomAt, d.MomD, d.Momentum >= 5, d.Momentum == 0 ? "Flat" : d.Momentum >= 4 ? "Rolling" : "Building",
                 d.Kart ? $"Tow {d.Tow}/3" : d.Banked);
-            Meter5(heat, "Heat", "heat", d.Heat, d.Heat >= 3 ? Red : Orange, d.HeatThreat, d.HeatAt, d.HeatD, d.Heat >= 5, d.Heat == 0 ? "Cool" : d.Heat >= 3 ? "Hot" : "Warm", null);
+            Meter5(heat, "Heat", "heat", d.Heat, d.Heat >= 3 ? Red : Orange, d.HeatThreat, d.HeatAt, d.HeatD, d.Heat >= 5, d.Heat == 0 ? "Cool" : d.Heat >= 3 ? "Hot" : "Warm", d.Stance);
         }
 
         void Meter5(Rect r, string label, string icon, int n, Color on, Threat? threat, double at, int delta, bool full, string state, string note)

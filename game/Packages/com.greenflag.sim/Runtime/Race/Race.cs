@@ -324,6 +324,7 @@ namespace GreenFlag.Sim
                         if (Bal.Natural) v += baseV * NatAir(c, a, i);
                     }
                     double wearRate = 0.24 * Track.Wear * Diff.Wear * (1 - (c.Stats.TireMgmt - 5) * 0.04) * (c.Trait == Trait.Smooth ? 0.85 : 1) * (c.IsMe ? Mods.Wear * MySetupWear : 1);
+                    if (c.IsMe && Stance != null && Stance.Wear != 1) wearRate *= 1 - (1 - Stance.Wear) * StanceLevel;
                     foreach (var e in c.Effects) if (e.Kind == EffectKind.Wear) wearRate *= e.Mult;
                     c.Tires = Math.Max(5, c.Tires - wearRate * DzWear(c) * dt);
                 }

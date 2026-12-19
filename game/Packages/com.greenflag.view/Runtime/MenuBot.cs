@@ -149,7 +149,7 @@ namespace GreenFlag.View
                     {
                         if (R.Cards.Count == 0) return "reward.skip";
                         var t = c.NextTrack;
-                        var best = R.Cards.OrderByDescending(id => (int)CardBook.Get(id).Rarity).ThenByDescending(id => DeckRules.Score(c, id, t)).ThenBy(id => id, StringComparer.Ordinal).First();
+                        var best = R.Cards.OrderByDescending(id => CardBook.Get(id).Narrow ? 0 : (int)CardBook.Get(id).Rarity).ThenByDescending(id => DeckRules.Score(c, id, t)).ThenBy(id => id, StringComparer.Ordinal).First();
                         return "reward.card:" + best;
                     }
                     if (R.Parts != null && R.PartPicked == null) return "reward.part:" + R.Parts[0];

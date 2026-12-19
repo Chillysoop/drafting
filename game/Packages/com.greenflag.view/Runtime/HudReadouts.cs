@@ -137,6 +137,8 @@ namespace GreenFlag.View
         public int Tires, Body, Pos, Expected, Momentum, Heat, Tow;
         public bool Kart;
         public string Ahead, Behind, Banked;
+        /// <summary>Board Q169: your stance from a signature card, or empty.</summary>
+        public string Stance = "";
         public Threat? CarThreat, PosThreat, MomThreat, HeatThreat;
         /// <summary>Real time each module last changed and whether it got better (the green/red flash and floating delta).</summary>
         public double TiresAt = -9, BodyAt = -9, PosAt = -9, MomAt = -9, HeatAt = -9;
@@ -162,6 +164,7 @@ namespace GreenFlag.View
             var a = r.AheadOf(me); var bh = r.BehindOf(me);
             Ahead = a != null && !me.Dnf ? $"+{r.GapSec(a, me):F1} s to #{a.Ref.Number}" : me.Dnf ? "Out" : "Leading";
             Behind = bh != null ? $"-{r.GapSec(me, bh):F1} s #{bh.Ref.Number}" : "";
+            Stance = r.Stance != null ? $"STANCE {r.Stance.Name.ToUpperInvariant()}{(r.StanceLevel < 1 ? " (HALF)" : "")}" : "";
             Banked = r.Buffs.Count > 0 ? $"BANKED +{r.Buffs[0].V} {(r.Buffs[0].Family is CardFamily f ? CardRules.FamilyName(f) : "next card")}" : "";
 
             CarThreat = PosThreat = MomThreat = HeatThreat = null;

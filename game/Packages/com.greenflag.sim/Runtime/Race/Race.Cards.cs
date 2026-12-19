@@ -104,6 +104,10 @@ namespace GreenFlag.Sim
         /// <summary>Crew Board charges (spare cards turn into fresh ones when it fills).</summary>
         public int Board;
         public List<OddsBuff> Buffs = new List<OddsBuff>();
+        /// <summary>Board Q169: your stance from a signature card (null = none), and how strongly it landed (1, or 0.5 on a neutral).</summary>
+        public StanceDef Stance;
+        public double StanceLevel;
+        public string StanceCard;
         public readonly List<OddsBuff> TossBuffs = new List<OddsBuff>();
         public int Chain;
         public CardFamily? ChainFam, ChainRoot;
@@ -164,7 +168,7 @@ namespace GreenFlag.Sim
             if (c.Car.Pit != null) return "On pit road";
             if (Phase == RacePhase.Start && cd.Family != CardFamily.Restart) return "Wait for the green flag";
             if (Phase == RacePhase.Caution && !cd.Situational && cd.Id != "choose_lane") return "Under caution";
-            if (Phase == RacePhase.Caution && cd.Id == "restart_jump") return "Restarts only";
+            if (Phase == RacePhase.Caution && cd.RuleId == "restart_jump") return "Restarts only";
             if (cd.TireCost > 0 && c.Tires < cd.TireCost * Bal.TireCost + 5) return "Not enough tire left";
             return cd.Can?.Invoke(c);
         }
@@ -232,7 +236,8 @@ namespace GreenFlag.Sim
             DamageOdds(cd, c.Car, R);
             ShapeOdds(cd, c, R);
             RulesOdds(cd, c, R);
-            if (Heat > 0 && (f == CardFamily.Pass || f == CardFamily.Risk)) R.A(-Heat * 3, $"Heat ×{Heat}", "heat");
+            if (Heat > 0 && (f == CardFamily.Pass || f == CardFamily.Risk)) R.A(Stance != null ? -Rd(Heat * 3 * (1 - (1 - Stance.HeatMul) * StanceLevel)) : -Heat * 3, $"Heat ×{Heat}", "heat");
+            StanceOdds(cd, R);
             if ((f == CardFamily.Pass || f == CardFamily.Draft) && c.Ahead != null && c.Ahead.HasEffect(EffectKind.Block)) R.A(-22, "He is blocking", "block");
             DriverOdds(cd, c, R);
             RivalOdds(cd, c, R);
@@ -297,7 +302,7 @@ namespace GreenFlag.Sim
         {
             var s = c.Seg;
             if (!c.Track.IsPath) return;
-            var f = cd.Family; var id = cd.Id; var k = s.Kind;
+            var f = cd.Family; var id = cd.RuleId; var k = s.Kind;
             string w = s.Corner != null ? s.Corner.ToLowerInvariant() : "";
             if (k == TurnKind.Hairpin)
             {
@@ -343,6 +348,22 @@ namespace GreenFlag.Sim
             if (!Track.Kart && !Track.Late && Bal.Natural && FieldUp > 0) R.A(-Rd(FieldUp * Bal.GrowRead + FieldAns * Bal.AnsRead), $"Field +{FieldUp} on your pace", "field");
             int g = (int)Math.Floor((Loadout.Grit - 10) / 2.0);
             if (g != 0 && Me.Dist / Track.Laps >= 0.67) R.A(g * 2, $"Grit {Loadout.Grit} · late race", "drv");
+        }
+
+        /// <summary>Board Q169: your stance's read change for this card (signature cards themselves are left alone).</summary>
+        void StanceOdds(CardDef cd, OddsBuilder R)
+        {
+            if (Stance == null || cd.Stance != null) return;
+            int v = Stance.Helps(cd.Family) ? Rd(Stance.Bonus * StanceLevel) : Stance.Other != 0 ? Rd(Stance.Other * StanceLevel) : 0;
+            if (v != 0) R.A(v, Stance.Name, "stance");
+        }
+
+        /// <summary>Board Q169: a signature card landed. Sets (or replaces) your stance for the rest of the race.</summary>
+        public void SetStance(CardDef cd, double level)
+        {
+            if (cd?.Stance == null || level <= 0) return;
+            Stance = cd.Stance; StanceLevel = level; StanceCard = cd.Id;
+            Emit(RaceEventKind.Stance, Me, null, $"{cd.Stance.Name}{(level < 1 ? " (half strength)" : "")}", cd.Id);
         }
 
         // ---------------------------------------------------------------- drawing
@@ -564,12 +585,18 @@ namespace GreenFlag.Sim
             }
             bool ok = CardRules.Landed(tier);
             double tc = cd.TireCost > 0 ? cd.TireCost * Bal.TireCost * (ok && Bal.Refund != 0 ? 1 - Bal.Refund : 1) : 0;
+            if (tc > 0 && Stance != null && Stance.TireMul != 1) tc *= 1 - (1 - Stance.TireMul) * StanceLevel;
             if (tc > 0) car.Tires = Math.Max(5, car.Tires - tc);
             if (ok)
             {
                 CardStats.Succ++;
                 if (tier == Tier.CritSuccess) AddMomentum(1);
                 var f = cd.Family;
+                if (Stance != null && cd.Stance == null)
+                {
+                    if (Array.IndexOf(Stance.MomOn, f) >= 0 && StanceLevel >= 1) AddMomentum(1);
+                    if (Stance.TowOnDraft && f == CardFamily.Draft && Track.Kart && StanceLevel >= 1) AddTow(1);
+                }
                 if (f == CardFamily.Pass || f == CardFamily.Draft || f == CardFamily.Restart || f == CardFamily.Risk) HoldFor(car, tier == Tier.CritSuccess ? 120 : 75);
             }
             if (tier == Tier.CritFail) CardStats.Crits++;
