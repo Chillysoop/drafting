@@ -23,6 +23,8 @@ namespace GreenFlag.View
         public int Presses, Bought, PartsBought, Rerolls, Skips, QualiRuns, Contracts, Checks, Negotiations, Points, Perks, Matched, Talked, LetGo, Replies;
         /// <summary>Leave rivals' messages unanswered.</summary>
         public bool SkipRivals;
+        /// <summary>Board Q181: book a test day before each race once everything is at 10 and it keeps Reserve (on by default).</summary>
+        public bool TestDays = true;
         /// <summary>Skip every off-track event instead of answering (tests that only care about racing).</summary>
         public bool SkipEvents;
         /// <summary>How well it qualifies: poor, avg, good, great; null skips qualifying.</summary>
@@ -140,6 +142,7 @@ namespace GreenFlag.View
                         .Select(i => (i.Id, cost: c.StatCost(i.Id.Substring(4)))).Where(x => c.Money - x.cost >= Reserve).OrderBy(x => x.cost).ThenBy(x => x.Id, StringComparer.Ordinal).FirstOrDefault();
                     if (buy.Id != null) return buy.Id;
                     if (p.CanPress("part.buy") && c.Money - CareerRules.PartPrice >= Reserve) return "part.buy";
+                    if (TestDays && p.CanPress("test.day") && c.Money - c.TestDayPrice >= Reserve) return "test.day";
                     if (c.Fast) return "weekend";   // board Q173: done shopping, back to the one-screen weekend
                     if (builtFor != Key(c)) return "deck";
                     return p.CanPress("go") ? "go" : "deck";
@@ -154,6 +157,7 @@ namespace GreenFlag.View
                     if (!SkipRivals && c.Unanswered > 0) return "rivals";
                     bool shop = CareerRules.Shop.Any(st => c.CantBuyStat(st.Id) == null && c.Money - c.StatCost(st.Id) >= Reserve)
                                 || (c.ShopPart != null && c.Money >= CareerRules.PartPrice && c.Money - CareerRules.PartPrice >= Reserve);
+                    if (TestDays && p.CanPress("test.day") && c.Money - c.TestDayPrice >= Reserve) return "test.day";
                     if (shop) return "garage";
                     if (FastQuali && QualiSkill != null && p.CanPress("fast.quali")) return "fast.quali";
                     return "fast.go";

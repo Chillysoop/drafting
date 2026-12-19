@@ -328,6 +328,8 @@ namespace GreenFlag.View
                     Screen = Home;
                     return true;
                 case "deck": if (Screen != CareerScreen.DeckBuilder) deckFrom = Screen; Screen = CareerScreen.DeckBuilder; return true;
+                // board Q181: a private test day at the next track, once everything is at 10
+                case "test.day": if (!c.BookTestDay()) return false; Toast = $"Test day booked at {c.NextTrack.Name}: every card reads +{Career.TestRead} this race."; return true;
                 case "buy": if (c.BuyStat(arg)) Toast = $"{CareerRules.ShopStatOf(arg).Name} up to {c.StatLevel(arg)}."; return true;
                 case "part.buy": { var p = c.ShopPart; if (c.BuyShopPart()) Toast = $"{Parts.Get(p).Name} bought{(c.EquippedIn(Parts.Get(p).Slot) == p ? " and fitted" : ". It's in your spares")}."; return true; }
                 case "part.reroll": c.RerollShopPart(); return true;
@@ -613,6 +615,7 @@ namespace GreenFlag.View
                 int lvl = c.StatLevel(st.Id); var no = c.CantBuyStat(st.Id);
                 shop.Add(new MenuItem { Kind = MenuKind.Button, Id = "buy:" + st.Id, Label = $"{st.Group}: {st.Name} {lvl}", Value = lvl >= CareerRules.StatMax ? "Max" : "+1 · " + Money(c.StatCost(st.Id)), Enabled = no == null, Note = st.Text });
             }
+            TestDayItem(shop);
 
             var dealer = p.Section("Parts dealer", 1);
             if (c.ShopPart != null)
@@ -879,6 +882,14 @@ namespace GreenFlag.View
             }
             foreach (var r in rows)
                 s.Row($"{r.Pos}. {(r.IsMe ? r.Name + " (you)" : r.Name)}", $"{r.Pts} pts{(r.Wins > 0 ? $" · {r.Wins} win{(r.Wins > 1 ? "s" : "")}" : "")}{(r.Pos > 1 && lead > 0 ? $" · −{lead - r.Pts}" : "")} · {r.Team}", r.IsMe ? Green : (Rgb?)null);
+        }
+
+        /// <summary>Board Q181: the test day row (garage shop and race weekend). Shown locked until everything is at 10.</summary>
+        void TestDayItem(MenuSection s)
+        {
+            var c = Career; var no = c.CantTestDay;
+            s.Add(new MenuItem { Kind = MenuKind.Button, Id = "test.day", Label = $"Test day at {c.NextTrack.Name}", Value = c.TestDay ? "Booked" : Money(c.TestDayPrice), Enabled = no == null,
+                Note = (c.TestDay ? "" : no != null ? no + ". " : "") + $"A private day of laps at the next track: every card reads +{Career.TestRead} in that race. One race only." });
         }
 
         MenuPage QualiPage()

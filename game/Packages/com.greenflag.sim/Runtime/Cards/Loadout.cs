@@ -116,6 +116,8 @@ namespace GreenFlag.Sim
         public CrewPerks Crew = new CrewPerks();
         /// <summary>Momentum at the green flag that the driver promised off track (step 38), on top of the parts'.</summary>
         public int DriverMom;
+        /// <summary>Board Q181: every card reads this much better after a private test day at the track (Career.TestRead).</summary>
+        public int TestRead;
 
         public int PitSkill => PitCrew > 0 ? PitCrew : CrewChief;
 
